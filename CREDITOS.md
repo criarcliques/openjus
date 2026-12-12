@@ -50,6 +50,7 @@ O OpenJus é um fork do Rito. O que ele incorpora além do que está acima:
 | PDF.js (`pdfjs-dist`) | https://github.com/mozilla/pdf.js | Apache-2.0 | mostrar o PDF na página pública de assinatura (`painel/src/publico/VerPdf.tsx`) |
 | Manrope (fonte) | https://github.com/sharanda/manrope | SIL OFL 1.1 | textos do painel e da landing |
 | DM Mono (fonte) | https://github.com/googlefonts/dm-mono | SIL OFL 1.1 | números, datas e metadados |
+| API de séries temporais do Banco Central (SGS) | https://dadosabertos.bcb.gov.br | dados abertos, sem chave | índices dos cálculos: Selic, IPCA, INPC, IPCA-E, IGP-M, TR e taxa legal (`api/src/indices.js`) |
 
 ### Ilustrações e ícones (v2)
 
