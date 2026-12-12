@@ -10,12 +10,12 @@ import {
 } from '../lib/api-calculos';
 import { formatarCentavosInput, hojeIso, parseReaisParaCentavos } from '../lib/format';
 import { baixarCsv, Botao, Campo, Chips, dataBr, Migalha, Pilula, reais } from '../ui/kit';
-import { SeletorCliente } from '../components/SeletorCliente';
+import { useVinculos, Vinculos } from './CalculoQuadro';
 
 interface LinhaValor { data: string; valor: string; descricao: string }
 interface LinhaPag { data: string; valor: string }
 interface Form {
-  titulo: string; clienteId: string; regime: Regime;
+  titulo: string; clienteId: string; processoId: string; regime: Regime;
   parcelas: LinhaValor[]; dataFinal: string; dataJuros: string; pagamentos: LinhaPag[];
   multa523: boolean; hon523: boolean; honPct: string;
   criterio: 'selic' | 'indice_juros' | 'convencionado'; indice: IndiceCorrecao; jurosAm: string;
@@ -24,7 +24,7 @@ interface Form {
 }
 
 const formNovo = (regime: Regime): Form => ({
-  titulo: '', clienteId: '', regime, parcelas: [{ data: '', valor: '', descricao: '' }], dataFinal: hojeIso(), dataJuros: '', pagamentos: [],
+  titulo: '', clienteId: '', processoId: '', regime, parcelas: [{ data: '', valor: '', descricao: '' }], dataFinal: hojeIso(), dataJuros: '', pagamentos: [],
   multa523: false, hon523: false, honPct: '', criterio: 'selic', indice: 'ipca', jurosAm: '1',
   natureza: 'previdenciaria', selicBase: 'principal', posEc136: 'selic', dataAjuizamento: '', selicConvencao: 'pro_rata',
 });
@@ -32,7 +32,7 @@ const formNovo = (regime: Regime): Form => ({
 function formDoCalculo(c: Calculo): Form {
   const e = c.entrada;
   return {
-    ...formNovo(e.regime), titulo: c.titulo, clienteId: c.cliente_id ? String(c.cliente_id) : '',
+    ...formNovo(e.regime), titulo: c.titulo, clienteId: c.cliente_id ? String(c.cliente_id) : '', processoId: c.processo_id ? String(c.processo_id) : '',
     parcelas: e.parcelas.map((p) => ({ data: p.data, valor: formatarCentavosInput(p.valor_centavos), descricao: p.descricao || '' })),
     dataFinal: e.data_final, dataJuros: e.data_juros || '',
     pagamentos: (e.pagamentos || []).map((p) => ({ data: p.data, valor: formatarCentavosInput(p.valor_centavos) })),
@@ -100,12 +100,8 @@ export function BancadaAtualizacao({ sessao, id, regimeInicial, onFechar, onCria
   const [erroCalc, setErroCalc] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [clientes, setClientes] = useState<Array<{ id: number; nome: string; documento?: string | null }>>([]);
+  const { clientes, processos } = useVinculos();
   const mudar = (m: Partial<Form>) => setF((a) => ({ ...a, ...m }));
-
-  useEffect(() => {
-    calculosApi.clientes().then((r) => setClientes(r.clientes.map((c) => ({ id: c.id, nome: c.nome, documento: c.cpf_cnpj })))).catch(() => {});
-  }, []);
   useEffect(() => {
     if (id === null) return;
     let vivo = true;
@@ -119,7 +115,7 @@ export function BancadaAtualizacao({ sessao, id, regimeInicial, onFechar, onCria
   const chave = montada.entrada ? JSON.stringify(montada.entrada) : '';
   const chaveSalva = useMemo(() => (salvo ? JSON.stringify(entradaDoForm(formDoCalculo(salvo)).entrada) : ''), [salvo]);
   const mudouConta = !!salvo && chave !== chaveSalva;
-  const mudou = !salvo || mudouConta || f.titulo.trim() !== salvo.titulo || (f.clienteId || '') !== (salvo.cliente_id ? String(salvo.cliente_id) : '');
+  const mudou = !salvo || mudouConta || f.titulo.trim() !== salvo.titulo || (f.clienteId || '') !== (salvo.cliente_id ? String(salvo.cliente_id) : '') || (f.processoId || '') !== (salvo.processo_id ? String(salvo.processo_id) : '');
 
   // recalcula sozinho, com um respiro para não chamar a API a cada tecla
   const pedido = useRef(0);
@@ -145,7 +141,7 @@ export function BancadaAtualizacao({ sessao, id, regimeInicial, onFechar, onCria
     if (!montada.entrada) return;
     setOcupado(true); setErro(null);
     try {
-      const dados = { titulo: f.titulo.trim() || tituloSugerido, cliente_id: f.clienteId ? Number(f.clienteId) : null, entrada: montada.entrada };
+      const dados = { titulo: f.titulo.trim() || tituloSugerido, cliente_id: f.clienteId ? Number(f.clienteId) : null, processo_id: f.processoId ? Number(f.processoId) : null, entrada: montada.entrada };
       const r = salvo ? await calculosApi.salvar(salvo.id, dados) : await calculosApi.criar(dados);
       setSalvo(r.calculo); setF(formDoCalculo(r.calculo)); setRes(r.calculo.resultado);
       if (!salvo) onCriado(r.calculo.id);
@@ -301,14 +297,14 @@ export function BancadaAtualizacao({ sessao, id, regimeInicial, onFechar, onCria
           )}
 
           <section className="k-cartao">
-            <h2 className="oj-calc-h">Cumprimento de sentença e vínculo</h2>
+            <h2 className="oj-calc-h">Cumprimento de sentença</h2>
             <label className="oj-calc-check"><input type="checkbox" checked={f.multa523} onChange={(e) => mudar({ multa523: e.target.checked })} /><span>Multa de 10% <small>CPC, art. 523, § 1º</small></span></label>
             <label className="oj-calc-check"><input type="checkbox" checked={f.hon523} onChange={(e) => mudar({ hon523: e.target.checked })} /><span>Honorários de 10% do cumprimento <small>CPC, art. 523, § 1º</small></span></label>
             <div className="k-form k-form-2">
               <Campo rotulo="Honorários de sucumbência (%)"><input className="k-input" inputMode="decimal" placeholder="Ex.: 10" value={f.honPct} onChange={(e) => mudar({ honPct: e.target.value })} /></Campo>
-              <Campo rotulo="Cliente (opcional)"><SeletorCliente clientes={clientes} valor={f.clienteId} onChange={(clienteId) => mudar({ clienteId })} vazio="Sem cliente" largo /></Campo>
             </div>
           </section>
+          <Vinculos clientes={clientes} processos={processos} clienteId={f.clienteId} processoId={f.processoId} onCliente={(clienteId) => mudar({ clienteId })} onProcesso={(processoId) => mudar({ processoId })} />
         </div>
 
         <aside className="oj-calc-res" aria-live="polite">

@@ -7,7 +7,11 @@
 // Os valores são guardados em texto, como a fonte publica: o motor (src/calculo) lê sem ponto flutuante.
 // A tabela é global (todos os escritórios leem a mesma) e só esta rotina escreve nela.
 import { banco, foraDoContexto, query } from './db.js';
-import { SERIES } from './calculo/regimes.js';
+import { SERIES as SERIES_INDICES } from './calculo/regimes.js';
+import { SERIES_TAXAS } from './calculo/bancario.js';
+
+// índices de atualização e taxas médias de mercado (estas, para a revisional bancária)
+const SERIES = { ...SERIES_INDICES, ...SERIES_TAXAS };
 
 const cfg = () => ({
   base: (process.env.BCB_URL || 'https://api.bcb.gov.br').replace(/\/+$/, ''),
@@ -82,7 +86,7 @@ async function sincronizarSerie(serie, { completo, hoje }) {
   const mesAtual = hoje.slice(0, 7);
   const ultimo = completo ? null : await ultimoMes(serie);
   // refaz os 3 últimos meses: o IBGE e o BC às vezes republicam
-  const de = ultimo ? voltar(ultimo, 3) : INICIO;
+  const de = ultimo ? voltar(ultimo, 3) : (def.desde || INICIO);
   if (def.sgs) {
     const dados = await baixarSerie(def.sgs, `${de}-01`, hoje);
     const linhas = dados.map((d) => ({ mes: d.dia.slice(0, 7), valor: d.valor }))
@@ -193,7 +197,9 @@ async function rodada() {
   const r = await banco().query(`SELECT count(*)::int AS n, min(sincronizado_em) AS mais_antiga FROM indices_series`);
   const { n, mais_antiga: antiga } = r.rows[0] || {};
   const vencida = !antiga || Date.now() - new Date(antiga).getTime() > 20 * 3600 * 1000;
-  if (n < Object.keys(SERIES).length || vencida) {
+  // série sem nenhum valor (fonte fora do ar na primeira vez, série nova no catálogo): tenta de novo sem esperar 20 horas
+  const comDados = (await banco().query('SELECT count(DISTINCT serie)::int AS n FROM indices_mensais')).rows[0]?.n || 0;
+  if (n < Object.keys(SERIES).length || comDados < Object.keys(SERIES).length || vencida) {
     const res = await sincronizarIndices();
     if (res.erros.length) console.warn('Índices: falhou em', res.erros.map((x) => x.serie).join(', '));
     else if (res.alteradas) console.log(`Índices: ${res.alteradas} valores novos ou corrigidos.`);

@@ -1,5 +1,6 @@
-// OpenJus: cálculos jurídicos. Etapa 1: atualização monetária e juros (cível, Fazenda Pública, trabalhista e
-// indébito tributário), com multa e honorários do art. 523 do CPC e imputação de pagamentos parciais.
+// OpenJus: cálculos jurídicos. Atualização monetária e juros (cível, Fazenda Pública, trabalhista e indébito
+// tributário) e as calculadoras do catálogo: aposentadoria (tempo e regras), rescisão trabalhista, pensão
+// alimentícia em atraso e revisional bancária.
 //
 // O cálculo em si é do motor (src/calculo), que é puro. Aqui ficam as rotas: simular, guardar, listar, conferir.
 // O resultado guardado não muda quando os índices são atualizados: para recalcular, a pessoa salva de novo.
@@ -10,6 +11,7 @@ import { exigirJuridico, exigirAdvogado } from './auth.js';
 import { atualizar, normalizarEntrada, VERSAO_MOTOR } from './calculo/atualizacao.js';
 import { montarRegime, seriesDoRegime, REGIMES } from './calculo/regimes.js';
 import { ErroCalculo } from './calculo/numeros.js';
+import { TIPOS, catalogo } from './calculo/tipos.js';
 import { carregarIndices, estadoIndices, sincronizarEmSegundoPlano } from './indices.js';
 
 const AVISO = 'Cálculo de apoio: confira os critérios com o título e com o juízo do processo antes de usar em petição.';
@@ -25,6 +27,22 @@ export async function calcularAtualizacao(entrada) {
     throw e;
   }
 }
+
+/** Calcula qualquer tipo: a atualização tem motor próprio; os demais estão no catálogo (src/calculo/tipos.js). */
+export async function calcular(tipo, entrada) {
+  if (tipo === 'atualizacao') return calcularAtualizacao(entrada);
+  const t = TIPOS[tipo];
+  if (!t) falha(400, 'Tipo de cálculo inválido.');
+  try {
+    const indices = t.series.length ? await carregarIndices(t.series) : {};
+    return { ...t.calcular(entrada, indices), aviso: AVISO };
+  } catch (e) {
+    if (e instanceof ErroCalculo) falha(400, e.message);
+    throw e;
+  }
+}
+const subtipoDe = (r) => String(r.regime || r.subtipo || '').slice(0, 40);
+const totalDe = (r) => r.totais?.total_centavos ?? r.total_centavos ?? 0;
 
 const COLUNAS = `c.id, c.tipo, c.titulo, c.regime, c.cliente_id, c.processo_id, c.total_centavos, c.data_final, c.estado, c.conferido_em,
   c.criado_em, c.atualizado_em, cl.nome AS cliente_nome, p.numero_cnj, uc.nome AS criado_por_nome, uf.nome AS conferido_por_nome`;
@@ -53,9 +71,10 @@ export async function rotasCalculos(req, caminho, corpo, u, params) {
     return [202, { iniciada: sincronizarEmSegundoPlano() }];
   }
 
-  // ---------- atualização: simular sem guardar ----------
-  if (caminho === '/api/calculos/atualizacao/simular' && m === 'POST') {
-    return [200, { resultado: await calcularAtualizacao(corpo.entrada ?? corpo) }];
+  // ---------- catálogo das calculadoras e simulação sem guardar ----------
+  if (caminho === '/api/calculos/tipos' && m === 'GET') return [200, { tipos: catalogo() }];
+  if ((r = caminho.match(/^\/api\/calculos\/([a-z]{3,20})\/simular$/)) && m === 'POST') {
+    return [200, { resultado: await calcular(r[1], corpo.entrada ?? corpo) }];
   }
 
   // ---------- cálculos guardados ----------
@@ -66,16 +85,19 @@ export async function rotasCalculos(req, caminho, corpo, u, params) {
     const proc = inteiro(params.get('processo_id') || null, { campo: 'o processo' });
     if (cli) { args.push(cli); filtros.push(`c.cliente_id = $${args.length}`); }
     if (proc) { args.push(proc); filtros.push(`c.processo_id = $${args.length}`); }
+    const tipo = params.get('tipo');
+    if (tipo) { args.push(String(tipo).slice(0, 20)); filtros.push(`c.tipo = $${args.length}`); }
     const itens = await linhas(`SELECT ${COLUNAS} ${JUNCOES} ${filtros.length ? `WHERE ${filtros.join(' AND ')}` : ''} ORDER BY c.atualizado_em DESC LIMIT 500`, args);
     return [200, { calculos: itens, regimes: REGIMES, versao_motor: VERSAO_MOTOR }];
   }
   if (caminho === '/api/calculos' && m === 'POST') {
     const titulo = texto(corpo.titulo, { campo: 'o título', max: 160, obrigatorio: true });
     const { clienteId, processoId } = await vinculos(corpo);
-    const resultado = await calcularAtualizacao(corpo.entrada);
+    const tipo = corpo.tipo === undefined ? 'atualizacao' : String(corpo.tipo);
+    const resultado = await calcular(tipo, corpo.entrada);
     const c = await linha(`INSERT INTO calculos (tipo, titulo, regime, cliente_id, processo_id, entrada, resultado, total_centavos, data_final, criado_por)
-      VALUES ('atualizacao', $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-    [titulo, resultado.regime, clienteId, processoId, JSON.stringify(resultado.entrada), JSON.stringify(resultado), resultado.totais.total_centavos, resultado.data_final, u.id]);
+      VALUES ($10, $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [titulo, subtipoDe(resultado), clienteId, processoId, JSON.stringify(resultado.entrada), JSON.stringify(resultado), totalDe(resultado), resultado.data_final, u.id, tipo]);
     return [201, { calculo: await ler(c.id) }];
   }
   if ((r = caminho.match(/^\/api\/calculos\/(\d+)$/))) {
@@ -87,10 +109,10 @@ export async function rotasCalculos(req, caminho, corpo, u, params) {
       const titulo = texto(corpo.titulo, { campo: 'o título', max: 160, obrigatorio: true });
       const { clienteId, processoId } = await vinculos(corpo);
       // mudou a conta: volta a "a conferir" (quem conferiu, conferiu a versão anterior)
-      const resultado = await calcularAtualizacao(corpo.entrada);
+      const resultado = await calcular(atual.tipo, corpo.entrada);
       await query(`UPDATE calculos SET titulo = $2, regime = $3, cliente_id = $4, processo_id = $5, entrada = $6, resultado = $7, total_centavos = $8, data_final = $9,
         estado = 'a_conferir', conferido_por = NULL, conferido_em = NULL, atualizado_em = now() WHERE id = $1`,
-      [id, titulo, resultado.regime, clienteId, processoId, JSON.stringify(resultado.entrada), JSON.stringify(resultado), resultado.totais.total_centavos, resultado.data_final]);
+      [id, titulo, subtipoDe(resultado), clienteId, processoId, JSON.stringify(resultado.entrada), JSON.stringify(resultado), totalDe(resultado), resultado.data_final]);
       return [200, { calculo: await ler(id) }];
     }
     if (m === 'DELETE') {

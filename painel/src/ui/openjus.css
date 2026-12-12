@@ -475,3 +475,16 @@ html.tema-escuro .oj-rx-reus em { background: var(--oj-paper); }
   .oj-calc-impressao tr { break-inside: avoid; }
   @page { margin: 16mm 14mm; }
 }
+
+/* calculadoras em quadro */
+.oj-calc-total-texto { font-size: 21px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+.oj-calc-lista-linha { display: grid; gap: 10px; align-items: end; }
+.oj-calc-tirar:disabled { opacity: 0.3; pointer-events: none; }
+.oj-calc-tabela-caixa { overflow-x: auto; margin: 0 -4px; }
+.oj-calc-quadro { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.oj-calc-quadro th { text-align: left; font-size: 11.5px; font-weight: 500; color: var(--sl-suave); padding: 0 8px 6px 4px; vertical-align: bottom; }
+.oj-calc-quadro td { padding: 7px 8px 7px 4px; border-top: 1px solid var(--sl-linha); vertical-align: top; line-height: 1.4; }
+.oj-calc-quadro .oj-calc-num { text-align: right; white-space: nowrap; }
+.oj-calc-totais dd { text-align: right; }
+@media (max-width: 640px) { .oj-calc-lista-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; } }
+@media print { .oj-calc-impressao .oj-calc-num { text-align: right; white-space: nowrap; } }

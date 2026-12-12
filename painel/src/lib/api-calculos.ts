@@ -62,13 +62,37 @@ export interface ResultadoAtualizacao {
   aviso?: string;
 }
 
+export type TipoCalculo = 'atualizacao' | 'previdenciario' | 'rescisao' | 'alimentos' | 'bancario';
 export interface CalculoResumo {
-  id: number; tipo: 'atualizacao'; titulo: string; regime: Regime;
+  id: number; tipo: TipoCalculo; titulo: string; regime: string;
   cliente_id: number | null; cliente_nome: string | null; processo_id: number | null; numero_cnj: string | null;
   total_centavos: number; data_final: string; estado: 'a_conferir' | 'conferido'; conferido_em: string | null; conferido_por_nome: string | null;
   criado_por_nome: string | null; criado_em: string; atualizado_em: string;
 }
 export interface Calculo extends CalculoResumo { entrada: EntradaAtualizacao; resultado: ResultadoAtualizacao; aviso: string }
+
+// ---------- calculadoras "em quadro" (aposentadoria, rescisão, alimentos, bancário) ----------
+export type Celula = string | { c: number };
+export interface CampoCalculo {
+  grupo: string; id: string; rotulo: string;
+  tipo: 'data' | 'mes' | 'dinheiro' | 'numero' | 'percentual' | 'texto' | 'opcao' | 'sim_nao' | 'lista';
+  padrao?: string | boolean; obrigatorio?: boolean; ajuda?: string; numero?: boolean; minimo?: number;
+  opcoes?: Array<{ id: string; nome: string }>;
+  se?: { campo: string; em: string[] };
+  colunas?: Array<Omit<CampoCalculo, 'grupo'>>;
+}
+export interface TipoCatalogo { id: Exclude<TipoCalculo, 'atualizacao'>; nome: string; resumo: string; campos: CampoCalculo[] }
+export interface ResultadoQuadro {
+  versao_motor: string; tipo: string; subtipo: string; entrada: Record<string, unknown>; data_final: string; total_centavos: number;
+  destaque: { rotulo: string; centavos?: number; texto?: string };
+  resumo: Array<{ rotulo: string; centavos?: number; texto?: string }>;
+  tabelas: Array<{ titulo: string; colunas: string[]; linhas: Celula[][] }>;
+  avisos: string[];
+  fundamentos: Array<{ rotulo: string; texto: string }>;
+  aviso?: string;
+}
+export interface CalculoQuadro extends CalculoResumo { entrada: Record<string, unknown>; resultado: ResultadoQuadro; aviso: string }
+export interface DadosSalvar { titulo: string; cliente_id: number | null; processo_id: number | null; entrada: unknown; tipo?: TipoCalculo }
 
 export interface SerieIndice {
   serie: string; nome: string; fonte: string; primeiro: string | null; ultimo: string | null; meses: number;
@@ -80,8 +104,12 @@ export const calculosApi = {
   ler: (id: number) => api<{ calculo: Calculo }>(`/api/calculos/${id}`),
   simular: (entrada: EntradaAtualizacao, signal?: AbortSignal) =>
     api<{ resultado: ResultadoAtualizacao }>('/api/calculos/atualizacao/simular', { method: 'POST', body: { entrada }, signal }),
-  criar: (dados: { titulo: string; cliente_id: number | null; entrada: EntradaAtualizacao }) => api<{ calculo: Calculo }>('/api/calculos', { method: 'POST', body: dados }),
-  salvar: (id: number, dados: { titulo: string; cliente_id: number | null; entrada: EntradaAtualizacao }) => api<{ calculo: Calculo }>(`/api/calculos/${id}`, { method: 'PUT', body: dados }),
+  criar: (dados: DadosSalvar) => api<{ calculo: Calculo }>('/api/calculos', { method: 'POST', body: dados }),
+  salvar: (id: number, dados: DadosSalvar) => api<{ calculo: Calculo }>(`/api/calculos/${id}`, { method: 'PUT', body: dados }),
+  tipos: () => api<{ tipos: TipoCatalogo[] }>('/api/calculos/tipos'),
+  simularQuadro: (tipo: string, entrada: unknown, signal?: AbortSignal) =>
+    api<{ resultado: ResultadoQuadro }>(`/api/calculos/${tipo}/simular`, { method: 'POST', body: { entrada }, signal }),
+  processos: () => api<{ processos: Array<{ id: number; numero_cnj: string; classe?: string | null }> }>('/api/processos'),
   conferir: (id: number, conferido: boolean) => api<{ calculo: Calculo }>(`/api/calculos/${id}/conferir`, { method: 'POST', body: { conferido } }),
   apagar: (id: number) => api<{ ok: true }>(`/api/calculos/${id}`, { method: 'DELETE', body: {} }),
   indices: () => api<{ sincronizando: boolean; series: SerieIndice[] }>('/api/calculos/indices'),
@@ -89,6 +117,9 @@ export const calculosApi = {
   clientes: () => api<{ clientes: Array<{ id: number; nome: string; cpf_cnpj: string | null }> }>('/api/clientes'),
 };
 
+export const NOME_TIPO: Record<TipoCalculo, string> = {
+  atualizacao: 'Atualização', previdenciario: 'Aposentadoria', rescisao: 'Rescisão', alimentos: 'Alimentos', bancario: 'Revisional',
+};
 export const NOME_REGIME: Record<Regime, string> = {
   civel: 'Cível', fazenda: 'Fazenda Pública', trabalhista: 'Trabalhista', tributario: 'Indébito tributário',
 };

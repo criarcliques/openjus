@@ -239,6 +239,7 @@ const SERIES_BCB = {
   189: 'erro',
   7811: [['01/08/2024', '0.0707']],
   29543: [['01/08/2024', '0.605306'], ['01/09/2024', '0.676227'], ['01/10/2024', '0.704241'], ['01/11/2024', '0.385874'], ['01/12/2024', '0.171924']],
+  25471: [['01/04/2023', '2.01'], ['01/05/2023', '1.60']],
   432: [['01/05/2012', '9.00'], ['02/05/2012', '9.00'], ['01/06/2012', '8.50'], ['01/01/2013', '7.25'], ['01/02/2022', '10.75']],
 };
 
@@ -417,4 +418,49 @@ test('Rotas: secretaria não acessa cálculos; só o responsável pede sincroniz
   // espera a rodada em segundo plano terminar antes de fechar o banco
   const { sincronizarIndices } = await import('../src/indices.js');
   await sincronizarIndices();
+});
+
+test('Rotas: catálogo, simulação e histórico das novas calculadoras, com vínculo a processo', async () => {
+  await escritorios();
+  const cat = await req('GET', '/api/calculos/tipos', { cookie: A });
+  assert.deepEqual(cat.dados.tipos.map((t) => t.id), ['previdenciario', 'rescisao', 'alimentos', 'bancario']);
+  assert.equal(cat.dados.tipos[0].campos[0].calcular, undefined);
+
+  const resc = { motivo: 'sem_justa_causa', aviso: 'indenizado', salario_centavos: 300000, data_admissao: '2022-03-10', data_desligamento: '2026-06-18', ferias_vencidas: 1, saldo_fgts_centavos: 1200000 };
+  const sim = await req('POST', '/api/calculos/rescisao/simular', { cookie: A, corpo: { entrada: resc } });
+  assert.equal(sim.status, 200);
+  assert.equal(sim.dados.resultado.total_centavos, 1908467);
+  assert.equal((await req('POST', '/api/calculos/rescisao/simular', { cookie: A, corpo: { entrada: { ...resc, salario_centavos: 0 } } })).status, 400);
+  assert.equal((await req('POST', '/api/calculos/inexistente/simular', { cookie: A, corpo: { entrada: {} } })).status, 400);
+
+  // revisional com a taxa média sincronizada do "Banco Central" de teste (SGS 25471, 05/2023 = 1,60% a.m.)
+  const banc = await req('POST', '/api/calculos/bancario/simular', { cookie: A, corpo: { entrada: { valor_financiado_centavos: 5000000, taxa_am: '2.5', parcelas: 48, parcelas_pagas: 12, data_contrato: '2023-05-20', taxa_revisada: 'media', modalidade: 'tm_veiculos_pf' } } });
+  assert.equal(banc.status, 200, JSON.stringify(banc.dados));
+  assert.ok(banc.dados.resultado.resumo.some((x) => x.texto === '1,60% a.m.'));
+  // alimentos usa os índices da base (taxa legal e IPCA de 2024)
+  const ali = await req('POST', '/api/calculos/alimentos/simular', { cookie: A, corpo: { entrada: { base: 'fixo', valor_centavos: 100000, dia_vencimento: 5, mes_inicial: '2024-09', mes_final: '2024-11', data_final: '2024-12-31', criterio: 'legal' } } });
+  assert.equal(ali.status, 200, JSON.stringify(ali.dados));
+  assert.equal(ali.dados.resultado.tabelas[0].linhas.length, 3);
+
+  // guardar ligado a um processo e achar pelo processo e pelo tipo
+  const pr = await req('POST', '/api/processos', { cookie: A, corpo: { numero_cnj: '0000832-35.2018.4.01.3202' } });
+  assert.equal(pr.status, 201, JSON.stringify(pr.dados));
+  const prev = { sexo: 'F', data_nascimento: '1968-05-20', der: '2026-12-12', vinculos: [{ inicio: '1990-03-01', fim: '2005-02-28' }, { inicio: '2006-01-01' }] };
+  const novo = await req('POST', '/api/calculos', { cookie: A, corpo: { tipo: 'previdenciario', titulo: 'Aposentadoria: Joana', processo_id: pr.dados.processo.id, entrada: prev } });
+  assert.equal(novo.status, 201, JSON.stringify(novo.dados));
+  assert.deepEqual([novo.dados.calculo.tipo, novo.dados.calculo.regime, novo.dados.calculo.estado], ['previdenciario', 'geral', 'a_conferir']);
+  assert.ok(novo.dados.calculo.numero_cnj);
+  assert.equal(novo.dados.calculo.resultado.destaque.rotulo, 'Já cumpre 3 regras em 12/12/2026');
+  await req('POST', '/api/calculos', { cookie: A, corpo: { tipo: 'rescisao', titulo: 'Rescisão: João', entrada: resc } });
+  assert.equal((await req('GET', `/api/calculos?processo_id=${pr.dados.processo.id}`, { cookie: A })).dados.calculos.length, 1);
+  assert.deepEqual((await req('GET', '/api/calculos?tipo=rescisao', { cookie: A })).dados.calculos.map((c) => c.titulo), ['Rescisão: João']);
+  assert.equal((await req('GET', '/api/calculos', { cookie: A })).dados.calculos.length, 2);
+  // editar mantém o tipo e recalcula; tipo inválido e processo de outro escritório são recusados
+  const ed = await req('PUT', `/api/calculos/${novo.dados.calculo.id}`, { cookie: A, corpo: { titulo: 'Aposentadoria: Joana', processo_id: pr.dados.processo.id, entrada: { ...prev, der: '2020-01-01' } } });
+  assert.equal(ed.status, 200);
+  assert.equal(ed.dados.calculo.tipo, 'previdenciario');
+  assert.notEqual(ed.dados.calculo.resultado.destaque.rotulo, 'Já cumpre 3 regras em 12/12/2026');
+  assert.equal((await req('POST', '/api/calculos', { cookie: A, corpo: { tipo: 'outro', titulo: 'x', entrada: {} } })).status, 400);
+  assert.equal((await req('POST', '/api/calculos', { cookie: B, corpo: { tipo: 'rescisao', titulo: 'x', processo_id: pr.dados.processo.id, entrada: resc } })).status, 404);
+  assert.equal((await req('GET', '/api/calculos', { cookie: B })).dados.calculos.length, 0);
 });

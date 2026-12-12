@@ -1,26 +1,31 @@
 // CÁLCULOS — central dos cálculos do escritório. Daqui a pessoa abre a bancada (tela cheia) de um cálculo novo ou
 // guardado. Cada cálculo tem endereço próprio (?calculo=12), para abrir em outra aba ou mandar o link.
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Building2, CheckCircle2, Database, Landmark, RefreshCw, Scale, Briefcase } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, Database, HandCoins, HeartHandshake, Hourglass, Landmark, Percent, RefreshCw, Scale, Briefcase } from 'lucide-react';
 import { ErroApi, type SessaoRito } from '../lib/api';
-import { calculosApi, NOME_REGIME, type CalculoResumo, type Regime, type SerieIndice } from '../lib/api-calculos';
-import { Botao, dataBr, Grupo, Modal, Pagina, Pilula, reais, Tabela, Topo, type Coluna } from '../ui/kit';
+import { calculosApi, NOME_REGIME, NOME_TIPO, type CalculoQuadro, type CalculoResumo, type Regime, type SerieIndice, type TipoCalculo, type TipoCatalogo } from '../lib/api-calculos';
+import { Botao, Chips, dataBr, Grupo, Modal, Pagina, Pilula, reais, Tabela, Topo, type Coluna } from '../ui/kit';
 import { BancadaAtualizacao } from './CalculoAtualizacao';
+import { BancadaQuadro } from './CalculoQuadro';
 
-type Aberto = { id: number } | { novo: Regime } | null;
+type TipoQuadro = TipoCatalogo['id'];
+type Aberto = { id: number } | { novo: Regime } | { quadro: TipoQuadro } | null;
 const REGIMES: Regime[] = ['civel', 'fazenda', 'trabalhista', 'tributario'];
+const QUADROS: TipoQuadro[] = ['previdenciario', 'rescisao', 'alimentos', 'bancario'];
+const ICONE_QUADRO: Record<TipoQuadro, typeof Scale> = { previdenciario: Hourglass, rescisao: HandCoins, alimentos: HeartHandshake, bancario: Percent };
 
 function abertoDoEndereco(): Aberto {
   const v = new URL(window.location.href).searchParams.get('calculo');
   if (!v) return null;
   if (/^\d+$/.test(v)) return { id: Number(v) };
-  const r = v.replace(/^novo-/, '') as Regime;
-  return REGIMES.includes(r) ? { novo: r } : null;
+  const r = v.replace(/^novo-/, '');
+  if (REGIMES.includes(r as Regime)) return { novo: r as Regime };
+  return QUADROS.includes(r as TipoQuadro) ? { quadro: r as TipoQuadro } : null;
 }
 function gravarEndereco(a: Aberto, substituir = false) {
   const url = new URL(window.location.href);
   if (!a) url.searchParams.delete('calculo');
-  else url.searchParams.set('calculo', 'id' in a ? String(a.id) : `novo-${a.novo}`);
+  else url.searchParams.set('calculo', 'id' in a ? String(a.id) : `novo-${'novo' in a ? a.novo : a.quadro}`);
   if (substituir) window.history.replaceState(null, '', url); else window.history.pushState(null, '', url);
 }
 
@@ -37,6 +42,9 @@ export function PaginaCalculos({ sessao, onBancada }: { sessao: SessaoRito; onBa
   const [series, setSeries] = useState<SerieIndice[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [verIndices, setVerIndices] = useState(false);
+  const [tipos, setTipos] = useState<TipoCatalogo[] | null>(null);
+  const [filtro, setFiltro] = useState<'todos' | TipoCalculo>('todos');
+  useEffect(() => { calculosApi.tipos().then((r) => setTipos(r.tipos)).catch(() => setTipos([])); }, []);
 
   async function carregar() {
     try {
@@ -55,24 +63,18 @@ export function PaginaCalculos({ sessao, onBancada }: { sessao: SessaoRito; onBa
   const abrir = (a: Aberto) => { gravarEndereco(a); setAberto(a); };
 
   if (aberto) {
-    return (
-      <BancadaAtualizacao
-        key={'id' in aberto ? `c${aberto.id}` : `n${aberto.novo}`}
-        sessao={sessao}
-        id={'id' in aberto ? aberto.id : null}
-        regimeInicial={'novo' in aberto ? aberto.novo : 'civel'}
-        onFechar={() => abrir(null)}
-        onCriado={(id) => { gravarEndereco({ id }, true); setAberto({ id }); }}
-      />
-    );
+    const fechar = () => abrir(null);
+    const criado = (id: number) => { gravarEndereco({ id }, true); setAberto({ id }); };
+    if ('novo' in aberto) return <BancadaAtualizacao key={`n${aberto.novo}`} sessao={sessao} id={null} regimeInicial={aberto.novo} onFechar={fechar} onCriado={criado} />;
+    return <Abrir key={'id' in aberto ? `c${aberto.id}` : `q${aberto.quadro}`} sessao={sessao} aberto={aberto} onFechar={fechar} onCriado={criado} />;
   }
 
   const semIndices = !!series && series.every((s) => s.meses === 0);
   const comErro = series?.filter((s) => s.erro) || [];
   const colunas: Coluna<CalculoResumo>[] = [
-    { id: 'titulo', titulo: 'Cálculo', ordem: (c) => c.titulo.toLowerCase(), celula: (c) => <div className="font-medium">{c.titulo}<small className="block text-[12.5px] font-normal opacity-70">{NOME_REGIME[c.regime]}{c.cliente_nome ? ` · ${c.cliente_nome}` : ''}{c.numero_cnj ? ` · ${c.numero_cnj}` : ''}</small></div> },
-    { id: 'ate', titulo: 'Atualizado até', ordem: (c) => c.data_final, celula: (c) => <span className="oj-mono">{dataBr(c.data_final)}</span> },
-    { id: 'total', titulo: 'Total', classe: 'text-right', ordem: (c) => c.total_centavos, celula: (c) => <span className="oj-mono">{reais(c.total_centavos)}</span> },
+    { id: 'titulo', titulo: 'Cálculo', ordem: (c) => c.titulo.toLowerCase(), celula: (c) => <div className="font-medium">{c.titulo}<small className="block text-[12.5px] font-normal opacity-70">{c.tipo === 'atualizacao' ? `Atualização · ${NOME_REGIME[c.regime as Regime] || ''}` : NOME_TIPO[c.tipo]}{c.cliente_nome ? ` · ${c.cliente_nome}` : ''}{c.numero_cnj ? ` · ${c.numero_cnj}` : ''}</small></div> },
+    { id: 'ate', titulo: 'Data-base', ordem: (c) => c.data_final, celula: (c) => <span className="oj-mono">{dataBr(c.data_final)}</span> },
+    { id: 'total', titulo: 'Resultado', classe: 'text-right', ordem: (c) => c.total_centavos, celula: (c) => <span className="oj-mono">{c.total_centavos ? reais(c.total_centavos) : '—'}</span> },
     { id: 'estado', titulo: 'Situação', ordem: (c) => c.estado, celula: (c) => (c.estado === 'conferido' ? <Pilula tom="ok">Conferido{c.conferido_por_nome ? ` por ${c.conferido_por_nome.split(' ')[0]}` : ''}</Pilula> : <Pilula tom="alerta">A conferir</Pilula>) },
     { id: 'quando', titulo: 'Salvo em', ordem: (c) => c.atualizado_em, celula: (c) => <span className="oj-mono opacity-70">{dataBr(c.atualizado_em)}</span> },
   ];
@@ -103,19 +105,59 @@ export function PaginaCalculos({ sessao, onBancada }: { sessao: SessaoRito; onBa
             </button>
           ))}
         </div>
-        <p className="oj-ajuda">Em todos: várias parcelas, pagamentos parciais com imputação (juros primeiro), multa e honorários do art. 523 do CPC. Próximas etapas: aposentadorias a partir do CNIS, atrasados previdenciários e rescisão trabalhista.</p>
+        <p className="oj-ajuda">Em todos: várias parcelas, pagamentos parciais com imputação (juros primeiro), multa e honorários do art. 523 do CPC. </p>
       </section>
 
-      <Grupo pasta titulo="Cálculos guardados">
+      <section aria-label="Calculadoras">
+        <h2 className="oj-calc-secao">Calculadoras</h2>
+        <div className="oj-calc-cartoes">
+          {(tipos || []).map((t) => {
+            const I = ICONE_QUADRO[t.id] || Scale;
+            return (
+              <button key={t.id} type="button" className="oj-calc-cartao" onClick={() => abrir({ quadro: t.id })}>
+                <span className="oj-calc-cartao-icone"><I className="w-5 h-5" strokeWidth={1.7} /></span>
+                <b>{t.nome}</b>
+                <span>{t.resumo}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <Grupo pasta titulo="Histórico de cálculos" extra={lista && lista.length > 0 ? (
+        <Chips<'todos' | TipoCalculo> valor={filtro} onChange={setFiltro} opcoes={[{ id: 'todos', rotulo: 'Todos', qtd: lista.length },
+          ...(Object.keys(NOME_TIPO) as TipoCalculo[]).filter((t) => lista.some((c) => c.tipo === t)).map((t) => ({ id: t, rotulo: NOME_TIPO[t], qtd: lista.filter((c) => c.tipo === t).length }))]} />
+      ) : undefined}>
         {!lista ? <div className="k-vazio">Carregando…</div> : (
-          <Tabela colunas={colunas} linhas={lista} chave={(c) => c.id} rotulo="cálculos" onLinha={(c) => abrir({ id: c.id })}
-            vazio={<div className="k-vazio"><b>Nenhum cálculo guardado</b>Escolha um regime acima, preencha o valor e as datas e salve para voltar depois.</div>} />
+          <Tabela colunas={colunas} linhas={filtro === 'todos' ? lista : lista.filter((c) => c.tipo === filtro)} chave={(c) => c.id} rotulo="cálculos" reiniciarCom={filtro} onLinha={(c) => abrir({ id: c.id })}
+            vazio={<div className="k-vazio"><b>Nenhum cálculo guardado</b>Escolha um cálculo acima, preencha e salve. Tudo o que for salvo fica aqui, com data e quem fez.</div>} />
         )}
       </Grupo>
 
       {verIndices && <Indices dono={sessao.usuario.papel === 'dono'} onFechar={() => { setVerIndices(false); void carregar(); }} />}
     </Pagina>
   );
+}
+
+/** Abre um cálculo guardado (descobre o tipo) ou uma calculadora nova do catálogo. */
+function Abrir({ sessao, aberto, onFechar, onCriado }: { sessao: SessaoRito; aberto: { id: number } | { quadro: TipoQuadro }; onFechar: () => void; onCriado: (id: number) => void }) {
+  const [tipos, setTipos] = useState<TipoCatalogo[] | null>(null);
+  const [calc, setCalc] = useState<CalculoQuadro | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const id = 'id' in aberto ? aberto.id : null;
+  useEffect(() => {
+    let vivo = true;
+    Promise.all([calculosApi.tipos(), id !== null ? calculosApi.ler(id) : Promise.resolve(null)])
+      .then(([t, c]) => { if (vivo) { setTipos(t.tipos); setCalc(c ? c.calculo as unknown as CalculoQuadro : null); } })
+      .catch((e) => { if (vivo) setErro(e instanceof ErroApi ? e.message : 'Não foi possível abrir o cálculo.'); });
+    return () => { vivo = false; };
+  }, [id]);
+  if (erro) return <Pagina><div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div><div><Botao onClick={onFechar}>Voltar aos cálculos</Botao></div></Pagina>;
+  if (!tipos || (id !== null && !calc)) return <Pagina><div className="k-vazio">Abrindo o cálculo…</div></Pagina>;
+  if (calc && calc.tipo === 'atualizacao') return <BancadaAtualizacao sessao={sessao} id={calc.id} regimeInicial="civel" onFechar={onFechar} onCriado={onCriado} />;
+  const tipo = tipos.find((t) => t.id === (calc ? calc.tipo : 'quadro' in aberto ? aberto.quadro : ''));
+  if (!tipo) return <Pagina><div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />Tipo de cálculo desconhecido.</div><div><Botao onClick={onFechar}>Voltar aos cálculos</Botao></div></Pagina>;
+  return <BancadaQuadro sessao={sessao} tipo={tipo} inicial={calc} onFechar={onFechar} onCriado={onCriado} />;
 }
 
 const brMes = (m: string | null) => (m ? `${m.slice(5, 7)}/${m.slice(0, 4)}` : '—');
