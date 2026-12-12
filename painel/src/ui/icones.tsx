@@ -53,3 +53,4 @@ export const OjApoio = base('Apoio', <><path d="M12 20s-7.5-4.3-7.5-10A4.3 4.3 0
 export const OjAjustes = base('Ajustes', <><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9" /><circle cx="15.2" cy="7" r="2.3" /><circle cx="8.7" cy="17" r="2.3" stroke={A} /></>);
 export const OjImportar = base('Importar', <><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M4 9.5h16M9.5 9.5V20" /><path d="M15 12.5v4.5M12.8 15l2.2 2.2 2.2-2.2" stroke={A} /></>);
 export const OjRaioX = base('RaioX', <><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><path d="M8.5 15.5a5 5 0 0 1 7 0" /><path d="M3.5 12h17" stroke={A} />{no(12, 12, 1.9)}</>);
+export const OjCalculo = base('Calculo', <><rect x="5" y="3.5" width="14" height="17" rx="2.5" /><path d="M8.5 7.5h7" /><path d="M8.5 12h.01M12 12h.01M8.5 16h.01M12 16h.01" /><path d="M15.5 12v4" stroke={A} />{no(15.5, 16.4, 1.6)}</>);

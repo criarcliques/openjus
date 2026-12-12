@@ -54,6 +54,17 @@ Limites conhecidos: o importador reconhece nomes de coluna comuns, mas não foi 
 selo de precatório/RPV é uma leitura de texto das movimentações e precisa de conferência nos autos; com a API oficial do WhatsApp (Meta), a
 mensagem do Bom dia exige modelo aprovado e é cobrada pela Meta.
 
+## Cálculos (etapa 1)
+
+| Recurso | Onde fica | O que faz |
+|---|---|---|
+| Atualizar valor | Jurídico > Cálculos | Correção e juros em quatro regimes: cível (Lei 14.905/2024 e Tema 1.368 do STJ), Fazenda Pública (poupança, EC 113/2021 e a opção da EC 136/2025), trabalhista (ADC 58) e indébito tributário. Várias parcelas, pagamentos parciais com imputação, multa e honorários do art. 523 do CPC. |
+| Memória de cálculo | dentro do cálculo | Cada período com o índice, o fator, a taxa e o fundamento legal. Sai em planilha (CSV) e em versão para imprimir ou salvar em PDF. |
+| Índices oficiais | Cálculos > Índices | Selic, IPCA, INPC, IPCA-E, IGP-M, TR e taxa legal, direto da API pública do Banco Central, sem chave. |
+
+Todo cálculo nasce "a conferir" e só advogado(a) marca "Conferi". As convenções do motor, os fundamentos de cada regime e
+o que ainda precisa de validação estão em [docs/calculos.md](./docs/calculos.md).
+
 ## Ver funcionando em um comando
 
 Para conhecer o sistema sem instalar PostgreSQL nem servidor web. Sobe o banco em arquivo, os dados fictícios, a API e

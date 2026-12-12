@@ -124,6 +124,7 @@ const REGRAS = [
   [/^\/api\/funil$/, 'clientes'],
   [/^\/api\/importar(\/|$)/, 'clientes'],
   [/^\/api\/credito-judicial(\/|$)/, 'processos'],
+  [/^\/api\/calculos(\/|$)/, 'processos'], // cálculos jurídicos (atualização, cumprimento de sentença)
   [/^\/api\/previsao-caixa(\/|$)/, 'financeiro'],
   [/^\/api\/cofre(\/|$)/, null], // o cofre confere a própria permissão (dono ou pessoa liberada no item)
   [/^\/api\/assinaturas(\/|$)/, 'documentos'],
@@ -145,7 +146,8 @@ const REGRAS = [
   [/^\/api\/(ajustes|conexoes|integracoes|webhooks|tokens|meta)(\/|$)/, 'configuracoes'],
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
-const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/];
+const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
+  /^\/api\/calculos\/atualizacao\/simular$/]; // simular um cálculo não grava nada
 const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar|varrer)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];
 // rotas que exigem uma ação especial além do módulo

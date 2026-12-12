@@ -46,10 +46,11 @@ import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import { PaginaPedagio } from './pages/Pedagio';
 import {
-  OjAgenda, OjAjustes, OjApoio, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo, OjRaioX,
+  OjAgenda, OjAjustes, OjApoio, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
 import { PaginaRaioX } from './pages/RaioX';
+import { PaginaCalculos } from './pages/Calculos';
 import { PaginaFunil } from './pages/Funil';
 import { PaginaImportar } from './pages/Importar';
 import { PaginaCreditos } from './pages/Creditos';
@@ -107,6 +108,7 @@ const MENU: ItemMenu[] = [
   { id: 'jurisprudencia', rotulo: 'Jurisprudência', grupo: 'juridico', icone: OjJurisprudencia, visivel: (s) => s.permissoes.juridico },
   { id: 'automacao', rotulo: 'Automação de publicações', grupo: 'juridico', icone: OjAutomacao, visivel: (s) => s.permissoes.juridico },
   { id: 'creditos', rotulo: 'Precatórios e RPV', grupo: 'juridico', icone: OjSelo, visivel: (s) => s.permissoes.juridico },
+  { id: 'calculos', rotulo: 'Cálculos', grupo: 'juridico', icone: OjCalculo, visivel: (s) => s.permissoes.juridico },
   { id: 'jurimetria', rotulo: 'Jurimetria', grupo: 'gestao', icone: OjGrafico, visivel: (s) => s.permissoes.advogado },
 
   // Financeiro é um item só: contratos, recebimentos, horas, despesas e faturas ficam na lista única da tela
@@ -134,7 +136,7 @@ const MENU: ItemMenu[] = [
 // da busca ⌘K (a API recusa de qualquer jeito: api/src/cargos.js). Configurações fica sempre (tem "Minha conta").
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
-  quadro: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', caixa: 'financeiro',
+  quadro: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', caixa: 'financeiro',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
   processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
   financeiro: 'financeiro', honorarios: 'financeiro', horas: 'financeiro', despesas: 'financeiro', faturamento: 'financeiro',
@@ -190,7 +192,9 @@ export function App() {
     }
   });
   const [areasFechadas, setAreasFechadas] = useState<Set<string>>(() => new Set());
-  const [sidebarCurta, setSidebarCurta] = useState<boolean>(() => {
+  // bancada de cálculo aberta: a barra lateral recolhe sozinha para dar largura (a escolha salva da pessoa não muda)
+  const [bancada, setBancada] = useState(false);
+  const [sidebarEscolhida, setSidebarCurta] = useState<boolean>(() => {
     try {
       const salvo = window.localStorage.getItem('rito-sidebar');
       // sem escolha salva: aberta em tela larga (rótulos à vista), curta em tela estreita
@@ -211,11 +215,15 @@ export function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem('rito-sidebar', sidebarCurta ? 'curta' : 'expandida');
+      window.localStorage.setItem('rito-sidebar', sidebarEscolhida ? 'curta' : 'expandida');
     } catch {
       // ignora armazenamento indisponível
     }
-  }, [sidebarCurta]);
+  }, [sidebarEscolhida]);
+  // na bancada o botão da barra abre e fecha só enquanto ela durar
+  const [menuNaBancada, setMenuNaBancada] = useState(false);
+  useEffect(() => { if (!bancada) setMenuNaBancada(false); }, [bancada]);
+  const sidebarCurta = bancada ? !menuNaBancada : sidebarEscolhida;
 
   useEffect(() => {
     const abrir = (e: Event) => {
@@ -285,9 +293,11 @@ export function App() {
   // endereço acompanha a tela (#clientes, #financeiro…): dá para voltar, recarregar e mandar o link
   useEffect(() => {
     const alvo = `#${secao}`;
-    if (window.location.hash !== alvo) {
+    const sobraCalculo = secao !== 'calculos' && new URL(window.location.href).searchParams.has('calculo');
+    if (window.location.hash !== alvo || sobraCalculo) {
       const url = new URL(window.location.href);
       url.hash = alvo;
+      if (sobraCalculo) url.searchParams.delete('calculo'); // o cálculo aberto (?calculo=12) só vale na tela de Cálculos
       window.history.pushState(null, '', url);
     }
   }, [secao]);
@@ -508,7 +518,7 @@ export function App() {
           type="button"
           onClick={() => {
             setTooltipRail(null);
-            setSidebarCurta((v) => !v);
+            if (bancada) setMenuNaBancada((v) => !v); else setSidebarCurta((v) => !v);
           }}
           title={sidebarCurta ? 'Expandir barra lateral' : 'Recolher barra lateral'}
           aria-label={sidebarCurta ? 'Expandir barra lateral' : 'Recolher barra lateral'}
@@ -1008,6 +1018,7 @@ export function App() {
               {secao === 'creditos' && <PaginaCreditos sessao={sessao} />}
               {secao === 'caixa' && <PaginaCaixa sessao={sessao} />}
               {secao === 'raiox' && <PaginaRaioX sessao={sessao} />}
+              {secao === 'calculos' && <PaginaCalculos sessao={sessao} onBancada={setBancada} />}
               {secao === 'bomdia' && <PaginaBomDia sessao={sessao} />}
               {secao === 'cofre' && <PaginaCofre sessao={sessao} />}
               {secao === 'automacao' && <PaginaAutomacao sessao={sessao} />}
