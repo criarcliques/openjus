@@ -503,3 +503,13 @@ html.tema-escuro .oj-rx-reus em { background: var(--oj-paper); }
 .oj-calc-cnis li[data-nivel='bloqueia'] { color: var(--sl-acento); }
 .oj-calc-cnis li[data-nivel='bloqueia'] svg { color: var(--sl-acento); }
 .oj-calc-cnis li[data-nivel='atencao'] svg { color: var(--oj-amber); }
+
+/* Menu em pastas: o alfinete de fixar aparece ao passar o mouse ou focar a linha; em tela de toque fica sempre à vista */
+.oj-menu-fixar { opacity: 0; transition: opacity 0.15s ease; }
+.oj-menu-linha:hover .oj-menu-fixar,
+.oj-menu-fixar:focus-visible,
+.oj-menu-fixar.oj-menu-fixado { opacity: 1; }
+@media (hover: none) { .oj-menu-fixar { opacity: 0.6; } }
+/* o redesenho põe position: relative em todo botão da barra; a setinha e o alfinete ficam por cima da linha */
+aside.rito-sidebar nav button.oj-menu-seta,
+aside.rito-sidebar nav button.oj-menu-fixar { position: absolute; }

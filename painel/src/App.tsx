@@ -12,6 +12,8 @@ import {
   Settings,
     Sun,
               X,
+  Pin,
+  PinOff,
               } from 'lucide-react';
 import { authApi, radarApi, type Notificacao, type SessaoRito } from './lib/api';
 import { atendimentoWhatsappApi } from './lib/api-atendimento';
@@ -158,18 +160,55 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
     { id: 'creditos', rotulo: 'Precatórios e RPV', separar: true },
     { id: 'automacao', rotulo: 'Automação' },
   ],
+  whatsapp: [
+    { id: 'whatsapp', rotulo: 'WhatsApp' }, { id: 'assistente' },
+  ],
+  agenda: [
+    { id: 'agenda', rotulo: 'Calendário' }, { id: 'quadro' },
+  ],
   clientes: [
     { id: 'clientes', rotulo: 'Visão geral' },
-    { id: 'contatos', separar: true }, { id: 'documentos' }, { id: 'campanhas' },
+    { id: 'funil' },
+    { id: 'contatos', separar: true }, { id: 'documentos' }, { id: 'assinaturas' }, { id: 'campanhas' },
     { id: 'importar', rotulo: 'Importar planilha', separar: true },
   ],
+  financeiro: [
+    { id: 'financeiro', rotulo: 'Visão geral' }, { id: 'caixa' },
+  ],
   relatorios: [
-    { id: 'relatorios', rotulo: 'Visão geral' }, { id: 'jurimetria' },
+    { id: 'relatorios', rotulo: 'Visão geral' }, { id: 'raiox' }, { id: 'jurimetria' },
   ],
   equipes: [
-    { id: 'equipes', rotulo: 'Visão geral' }, { id: 'equipe', rotulo: 'Pessoas e acessos' }, { id: 'cargos' }, { id: 'auditoria' },
+    { id: 'equipes', rotulo: 'Visão geral' }, { id: 'chat' }, { id: 'bomdia' },
+    { id: 'equipe', rotulo: 'Pessoas e acessos', separar: true }, { id: 'cargos' }, { id: 'auditoria' },
+  ],
+  configuracoes: [
+    { id: 'configuracoes', rotulo: 'Ajustes' }, { id: 'cofre' }, { id: 'pedagio' },
   ],
 };
+
+// nome da pasta no menu quando difere do nome da tela líder (a busca ⌘K continua achando a tela pelo nome dela)
+const ROTULO_PASTA: Partial<Record<SecaoDestino, string>> = { whatsapp: 'Conversas' };
+
+// preferências do menu ficam no navegador, como o tema e a largura da barra
+const CHAVE_PASTAS = 'rito-menu-pastas';
+const chaveFixos = (usuarioId: number) => `rito-menu-fixos-${usuarioId}`;
+const MAX_FIXOS = 4;
+function lerLista(chave: string): string[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(chave) || '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function gravarLista(chave: string, lista: string[]) {
+  try {
+    window.localStorage.setItem(chave, JSON.stringify(lista));
+  } catch {
+    // sem armazenamento (aba anônima): a preferência vale só nesta visita
+  }
+}
 
 const SECOES = new Set<string>([...MENU.map((m) => m.id), 'atendimento-whatsapp', 'conexoes']);
 const secaoDoEndereco = (): SecaoDestino | null => {
@@ -191,7 +230,33 @@ export function App() {
       return false;
     }
   });
-  const [areasFechadas, setAreasFechadas] = useState<Set<string>>(() => new Set());
+  // pastas do menu abertas: a pessoa abre e fecha no clique, e o navegador lembra
+  const [pastasAbertas, setPastasAbertas] = useState<Set<string>>(() => new Set(lerLista(CHAVE_PASTAS)));
+  const alternarPasta = (id: string, abrir?: boolean) => setPastasAbertas((atual) => {
+    const quer = abrir ?? !atual.has(id);
+    if (quer === atual.has(id)) return atual;
+    const n = new Set(atual);
+    if (quer) n.add(id); else n.delete(id);
+    gravarLista(CHAVE_PASTAS, [...n]);
+    return n;
+  });
+  // telas fixadas no topo do menu (até MAX_FIXOS), por pessoa
+  const [fixos, setFixos] = useState<SecaoDestino[]>([]);
+  const usuarioId = sessao?.usuario.id;
+  useEffect(() => {
+    setFixos(usuarioId ? (lerLista(chaveFixos(usuarioId)).filter((id) => MENU.some((m) => m.id === id)) as SecaoDestino[]) : []);
+  }, [usuarioId]);
+  const alternarFixo = (id: SecaoDestino) => setFixos((atual) => {
+    const n = atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id].slice(-MAX_FIXOS);
+    if (usuarioId) gravarLista(chaveFixos(usuarioId), n);
+    return n;
+  });
+  // a pasta da tela em que a pessoa está abre sozinha (ela pode fechar; reabre quando mudar de área)
+  const areaAtual = areaDe(secao);
+  useEffect(() => {
+    if ((SUBMODULOS[areaAtual] || []).length > 1) alternarPasta(areaAtual, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaAtual]);
   // bancada de cálculo aberta: a barra lateral recolhe sozinha para dar largura (a escolha salva da pessoa não muda)
   const [bancada, setBancada] = useState(false);
   const [sidebarEscolhida, setSidebarCurta] = useState<boolean>(() => {
@@ -459,26 +524,46 @@ export function App() {
     );
   }
 
-  const itensVisiveis = MENU.filter((item) => item.visivel(sessao) && !AREA_DE[item.id]);
-  const gruposVisiveis = GRUPOS_ORDEM.map((g) => ({
-    ...g,
-    itens: itensVisiveis.filter((i) => i.grupo === g.id),
-  })).filter((g) => g.itens.length > 0);
+  // os números da barra saem das notificações não lidas (o mesmo estado do sino)
+  function badgeDaTela(id: SecaoDestino): number {
+    if (id === 'chat') return chatNaoLidas;
+    const daArea = notificacaoDaArea[id];
+    return daArea ? notif.itens.filter((n) => !n.lida && daArea(n)).length : 0;
+  }
 
   // submódulos de uma área, já filtrados pela permissão (aparecem no menu da esquerda)
   const subDe = (area: SecaoDestino) => (SUBMODULOS[area] || [])
     .map((x) => ({ x, m: MENU.find((i) => i.id === x.id) }))
     .filter((y): y is { x: { id: SecaoDestino; rotulo?: string; separar?: boolean }; m: ItemMenu } => !!y.m && !!sessao && y.m.visivel(sessao))
     .map(({ x, m }) => ({
-      id: m.id, rotulo: x.rotulo || m.rotulo,
-      qtd: m.id === 'prazos' ? resumo.prazos : m.id === 'contatos' ? resumo.leads : 0, urgente: m.id === 'prazos',
+      id: m.id, rotulo: x.rotulo || m.rotulo, separar: !!x.separar,
+      // o número da tela líder já aparece na pasta; o das outras telas aparece na linha delas
+      qtd: m.id === 'prazos' ? resumo.prazos : m.id === 'contatos' ? resumo.leads : m.id !== area ? badgeDaTela(m.id) : 0,
+      urgente: m.id === 'prazos',
     }));
 
-  // os números da barra saem das notificações não lidas (o mesmo estado do sino)
+  // a pasta aparece se a pessoa vê a tela líder ou qualquer tela de dentro (o cargo pode liberar só uma delas);
+  // sobrando uma tela só, o menu mostra essa tela direto, com o nome e o ícone dela
+  const itensVisiveis = MENU.filter((item) => !AREA_DE[item.id]).flatMap((item) => {
+    const subs = subDe(item.id);
+    if (subs.length > 1) return [{ ...item, rotulo: ROTULO_PASTA[item.id] || item.rotulo }];
+    if (item.visivel(sessao)) return [item];
+    const unica = subs[0] && MENU.find((m) => m.id === subs[0].id);
+    return unica ? [{ ...item, rotulo: unica.rotulo, icone: unica.icone }] : [];
+  });
+  const gruposVisiveis = GRUPOS_ORDEM.map((g) => ({
+    ...g,
+    itens: itensVisiveis.filter((i) => i.grupo === g.id),
+  })).filter((g) => g.itens.length > 0);
+  const itensFixos = fixos
+    .map((id) => MENU.find((m) => m.id === id))
+    .filter((m): m is ItemMenu => !!m && m.visivel(sessao));
+
+  // número da pasta: o da tela líder mais o das telas de dentro que têm aviso próprio (chat da equipe)
   function badgePara(id: SecaoDestino): number {
-    if (id === 'chat') return chatNaoLidas;
-    const daArea = notificacaoDaArea[id];
-    return daArea ? notif.itens.filter((n) => !n.lida && daArea(n)).length : 0;
+    return badgeDaTela(id) + (SUBMODULOS[id] || [])
+      .filter((x) => x.id !== id && MENU.find((m) => m.id === x.id)?.visivel(sessao!))
+      .reduce((soma, x) => soma + badgeDaTela(x.id), 0);
   }
 
   function ehUrgenteBadge(id: SecaoDestino): boolean {
@@ -572,6 +657,70 @@ export function App() {
           }`}
           aria-label="Navegação principal"
         >
+          {itensFixos.length > 0 && (
+            <div className={sidebarCurta ? 'w-full flex flex-col items-center gap-1 mb-2 pb-2 border-b border-black/[0.06] rito-divisor' : ''}>
+              {!sidebarCurta && (
+                <div className="px-2.5 pb-1 text-[10.5px] font-medium text-neutral-400">Fixados</div>
+              )}
+              <div className={sidebarCurta ? 'flex flex-col items-center gap-1' : 'space-y-0.5'}>
+                {itensFixos.map((item) => {
+                  const Icone = item.icone;
+                  const aqui = secao === item.id;
+                  const qtd = badgeDaTela(item.id);
+                  if (sidebarCurta) {
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => irPara(item.id)}
+                        onMouseEnter={(e) => mostrarTooltip(e.currentTarget, item.rotulo, { subtitulo: 'Fixado', badge: qtd > 0 ? qtd : undefined })}
+                        onFocus={(e) => mostrarTooltip(e.currentTarget, item.rotulo, { subtitulo: 'Fixado' })}
+                        onBlur={() => setTooltipRail(null)}
+                        aria-label={`${item.rotulo} (fixado)`}
+                        className={`relative w-10 h-10 rounded-[14px] flex items-center justify-center transition-all duration-180 cursor-pointer shrink-0 ${
+                          aqui
+                            ? 'text-[#17191e] [html.tema-escuro_&]:text-white'
+                            : 'text-[#4d5363] hover:bg-white/50 hover:text-[#17191e] [html.tema-escuro_&]:text-neutral-400 [html.tema-escuro_&]:hover:bg-white/[0.08] [html.tema-escuro_&]:hover:text-white'
+                        }`}
+                      >
+                        <Icone className="w-[17px] h-[17px]" />
+                      </button>
+                    );
+                  }
+                  return (
+                    <div key={item.id} className="oj-menu-linha relative">
+                      <button
+                        type="button"
+                        onClick={() => irPara(item.id)}
+                        className={`w-full flex items-center justify-between gap-2 pl-3 pr-8 py-1.5 rounded-xl text-[13px] font-medium transition cursor-pointer ${
+                          aqui
+                            ? 'text-[#17191e] [html.tema-escuro_&]:text-white'
+                            : 'text-[#4d5363] hover:bg-white/50 hover:text-[#17191e] [html.tema-escuro_&]:text-neutral-400 [html.tema-escuro_&]:hover:bg-white/[0.06] [html.tema-escuro_&]:hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icone className="w-4 h-4 shrink-0 opacity-85" />
+                          <span className="truncate">{item.rotulo}</span>
+                        </span>
+                        {qtd > 0 && (
+                          <span className="min-w-[20px] text-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-neutral-500">{qtd}</span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => alternarFixo(item.id)}
+                        aria-label={`Tirar ${item.rotulo} dos fixados`}
+                        title="Tirar dos fixados"
+                        className="oj-menu-fixar absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg flex items-center justify-center cursor-pointer text-neutral-500 hover:bg-black/[0.06] hover:text-[#17191e] [html.tema-escuro_&]:hover:bg-white/10 [html.tema-escuro_&]:hover:text-white"
+                      >
+                        <PinOff className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {gruposVisiveis.map((grupo, idxGrupo) => (
             <div
               key={grupo.id}
@@ -580,7 +729,7 @@ export function App() {
                   ? `w-full flex flex-col items-center gap-1 ${
                       idxGrupo > 0 ? 'mt-2 pt-2 border-t border-black/[0.06] rito-divisor' : ''
                     }`
-                  : idxGrupo > 0
+                  : idxGrupo > 0 || itensFixos.length > 0
                     ? 'pt-2.5 border-t border-black/[0.06] rito-divisor'
                     : ''
               }
@@ -641,23 +790,18 @@ export function App() {
 
                   const subs = subDe(item.id);
                   const temSubs = subs.length > 1;
-                  const aberto = temSubs && ativo && !areasFechadas.has(item.id);
+                  const aberto = temSubs && pastasAbertas.has(item.id);
                   return (
                     <div key={item.id}>
+                    <div className="relative">
                     <button
                       type="button"
                       onClick={() => {
-                        if (temSubs && ativo) {
-                          // clicar de novo na área aberta recolhe; clicar outra vez abre
-                          setAreasFechadas((f) => { const n = new Set(f); if (n.has(item.id)) n.delete(item.id); else n.add(item.id); return n; });
-                          return;
-                        }
-                        if (temSubs) setAreasFechadas((f) => { if (!f.has(item.id)) return f; const n = new Set(f); n.delete(item.id); return n; });
+                        if (temSubs) alternarPasta(item.id, true);
                         irPara(item.id);
                       }}
-                      aria-expanded={temSubs ? aberto : undefined}
                       aria-current={ativo && secao === item.id ? 'page' : undefined}
-                      className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-[13px] font-medium transition cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 pl-3 ${temSubs ? 'pr-9' : 'pr-3'} py-1.5 rounded-xl text-[13px] font-medium transition cursor-pointer ${
                         aberto
                           ? 'text-[#17191e] [html.tema-escuro_&]:text-white hover:bg-white/50 [html.tema-escuro_&]:hover:bg-white/[0.06]'
                           : ativo
@@ -669,10 +813,9 @@ export function App() {
                         <Icone className="w-4 h-4 shrink-0 opacity-85" />
                         <span className="truncate">{item.rotulo}</span>
                       </span>
-                      <span className="flex items-center gap-1.5 shrink-0">
                       {badge > 0 && (
                         <span
-                          className={`min-w-[20px] text-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                          className={`shrink-0 min-w-[20px] text-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
                             ativo
                               ? urgente
                                 ? 'bg-[var(--r-acento)] text-white'
@@ -685,25 +828,34 @@ export function App() {
                           {badge}
                         </span>
                       )}
-                      {temSubs && (
-                        <ChevronRight className={`w-3.5 h-3.5 shrink-0 opacity-50 transition-transform duration-200 ${aberto ? 'rotate-90' : ''}`} />
-                      )}
-                      </span>
                     </button>
+                    {temSubs && (
+                      <button
+                        type="button"
+                        onClick={() => alternarPasta(item.id)}
+                        aria-expanded={aberto}
+                        aria-label={`${aberto ? 'Fechar' : 'Abrir'} ${item.rotulo}`}
+                        className="oj-menu-seta absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer text-[#4d5363] hover:bg-black/[0.06] hover:text-[#17191e] [html.tema-escuro_&]:text-neutral-400 [html.tema-escuro_&]:hover:bg-white/10 [html.tema-escuro_&]:hover:text-white"
+                      >
+                        <ChevronRight className={`w-3.5 h-3.5 opacity-60 transition-transform duration-200 ${aberto ? 'rotate-90' : ''}`} />
+                      </button>
+                    )}
+                    </div>
                     {temSubs && (
                       <div className={`grid transition-[grid-template-rows,opacity] duration-250 ease-out ${aberto ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} aria-hidden={!aberto}>
                       <div className="overflow-hidden">
                       <div className="relative ml-[19px] mt-1 mb-1.5 space-y-0.5 before:absolute before:left-0 before:top-1 before:bottom-1 before:w-px before:bg-black/[0.12] [html.tema-escuro_&]:before:bg-white/15">
                         {subs.map((sb) => {
-                          const aqui = secao === sb.id || (sb.id === item.id && !subs.some((o) => o.id === secao));
+                          const aqui = secao === sb.id || (ativo && sb.id === item.id && !subs.some((o) => o.id === secao));
+                          const fixado = fixos.includes(sb.id);
                           return (
+                          <div key={sb.id} className={`oj-menu-linha relative ${sb.separar ? 'mt-1.5' : ''}`}>
                           <button
-                            key={sb.id}
                             type="button"
                             onClick={() => irPara(sb.id)}
                             tabIndex={aberto ? 0 : -1}
                             aria-current={aqui ? 'page' : undefined}
-                            className={`relative w-full flex items-center justify-between gap-2 pl-4 pr-2.5 py-[5px] rounded-lg text-[12.5px] transition cursor-pointer ${
+                            className={`relative w-full flex items-center justify-between gap-2 pl-4 pr-7 py-[5px] rounded-lg text-[12.5px] transition cursor-pointer ${
                               aqui
                                 ? 'bg-white/90 text-[#17191e] font-medium ring-1 ring-white shadow-[0_6px_16px_-10px_rgba(60,56,100,0.45)] [html.tema-escuro_&]:bg-white/10 [html.tema-escuro_&]:ring-white/10 [html.tema-escuro_&]:text-white'
                                 : 'text-[#5b6170] hover:bg-white/50 hover:text-[#17191e] [html.tema-escuro_&]:text-neutral-400 [html.tema-escuro_&]:hover:text-white [html.tema-escuro_&]:hover:bg-white/[0.06]'
@@ -716,9 +868,21 @@ export function App() {
                             )}
                             <span className="truncate">{sb.rotulo}</span>
                             {sb.qtd > 0 && (
-                              <span className={`min-w-[18px] text-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${sb.urgente ? 'bg-[var(--r-acento)] text-white' : 'text-neutral-500'}`}>{sb.qtd}</span>
+                              <span className={`oj-menu-qtd min-w-[18px] text-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums ${sb.urgente ? 'bg-[var(--r-acento)] text-white' : 'text-neutral-500'}`}>{sb.qtd}</span>
                             )}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => alternarFixo(sb.id)}
+                            tabIndex={aberto ? 0 : -1}
+                            aria-pressed={fixado}
+                            aria-label={fixado ? `Tirar ${sb.rotulo} dos fixados` : `Fixar ${sb.rotulo} no topo`}
+                            title={fixado ? 'Tirar dos fixados' : 'Fixar no topo'}
+                            className={`oj-menu-fixar ${fixado ? 'oj-menu-fixado' : ''} absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md flex items-center justify-center cursor-pointer text-neutral-500 hover:bg-black/[0.06] hover:text-[#17191e] [html.tema-escuro_&]:hover:bg-white/10 [html.tema-escuro_&]:hover:text-white`}
+                          >
+                            {fixado ? <PinOff className="w-3 h-3" /> : <Pin className="w-3 h-3" />}
+                          </button>
+                          </div>
                           );
                         })}
                       </div>
@@ -952,11 +1116,17 @@ export function App() {
                 {grupo.itens.map((item) => {
                   const Icone = item.icone;
                   const ativo = areaDe(secao) === item.id;
+                  const subs = subDe(item.id);
+                  const temSubs = subs.length > 1;
+                  const aberto = temSubs && pastasAbertas.has(item.id);
                   return (
+                    <div key={item.id}>
                     <button
-                      key={item.id}
                       type="button"
+                      aria-expanded={temSubs ? aberto : undefined}
                       onClick={() => {
+                        // no celular a pasta só abre e fecha; quem navega é a tela de dentro
+                        if (temSubs) { alternarPasta(item.id); return; }
                         irPara(item.id);
                         setMenuAberto(false);
                       }}
@@ -967,8 +1137,30 @@ export function App() {
                       }`}
                     >
                       <Icone className="w-4 h-4" />
-                      {item.rotulo}
+                      <span className="flex-1 text-left">{item.rotulo}</span>
+                      {temSubs && <ChevronRight className={`w-4 h-4 opacity-50 transition-transform ${aberto ? 'rotate-90' : ''}`} />}
                     </button>
+                    {aberto && (
+                      <div className="ml-[22px] mt-0.5 mb-1 pl-3 border-l border-black/10 [html.tema-escuro_&]:border-white/15 space-y-0.5">
+                        {subs.map((sb) => (
+                          <button
+                            key={sb.id}
+                            type="button"
+                            aria-current={secao === sb.id ? 'page' : undefined}
+                            onClick={() => { irPara(sb.id); setMenuAberto(false); }}
+                            className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-[13.5px] cursor-pointer ${
+                              secao === sb.id
+                                ? 'font-medium text-[#17191e] bg-black/[0.05] [html.tema-escuro_&]:bg-white/10 [html.tema-escuro_&]:text-white'
+                                : 'text-neutral-600 [html.tema-escuro_&]:text-neutral-300'
+                            }`}
+                          >
+                            <span className="truncate">{sb.rotulo}</span>
+                            {sb.qtd > 0 && <span className="text-[11px] font-semibold tabular-nums text-neutral-500">{sb.qtd}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    </div>
                   );
                 })}
               </div>
