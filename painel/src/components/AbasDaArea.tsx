@@ -23,6 +23,17 @@ export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   auditoria: 'equipes',
   cargos: 'equipes',
   'atendimento-whatsapp': 'whatsapp',
+  // pastas do menu: telas que eram itens soltos e passaram a morar dentro de uma área
+  assistente: 'whatsapp',
+  quadro: 'agenda',
+  funil: 'clientes',
+  assinaturas: 'clientes',
+  caixa: 'financeiro',
+  raiox: 'relatorios',
+  chat: 'equipes',
+  bomdia: 'equipes',
+  cofre: 'configuracoes',
+  pedagio: 'configuracoes',
 };
 
 /** ordem das abas de cada área */
