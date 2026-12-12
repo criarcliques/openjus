@@ -38,3 +38,15 @@ Tudo que o Rito incorpora de outros projetos e APIs. Adicione uma linha ao pluga
 | Jurídico Open | https://github.com/criptogus/juridico-open | MIT | índice de legislação com fonte verificável e formato da busca por artigo (`api/src/legislacao.js`, `npm run legislacao`) |
 | Leis (acervo de legislação brasileira) | https://github.com/ctresb/leis | MIT (sem garantia de vigência; conversão e OCR podem ter erro) | textos da Constituição, leis federais e jurisprudência indexados pelo Jurídico Open |
 | Plus Jakarta Sans (fonte) | https://github.com/tokotype/PlusJakartaSans | SIL OFL 1.1 | texto do painel (`painel/public/fontes/plus-jakarta-sans*.woff2`) |
+
+## OpenJus
+
+O OpenJus é um fork do Rito. O que ele incorpora além do que está acima:
+
+| projeto | link | licença | para que usamos |
+| --- | --- | --- | --- |
+| Rito | https://github.com/matheusmongarde/rito | MIT | a base inteira do sistema |
+| pdf-lib | https://github.com/Hopding/pdf-lib | MIT | página "Registro de assinaturas" no PDF assinado (`api/src/assinaturas.js`) |
+| PDF.js (`pdfjs-dist`) | https://github.com/mozilla/pdf.js | Apache-2.0 | mostrar o PDF na página pública de assinatura (`painel/src/publico/VerPdf.tsx`) |
+| Manrope (fonte) | https://github.com/sharanda/manrope | SIL OFL 1.1 | textos do painel e da landing |
+| DM Mono (fonte) | https://github.com/googlefonts/dm-mono | SIL OFL 1.1 | números, datas e metadados |
