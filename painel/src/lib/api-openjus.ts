@@ -212,8 +212,15 @@ export type FaixaRX = 'alta' | 'media' | 'baixa' | 'critica';
 export interface ProcessoRX {
   numero_cnj: string; processo_id: number | null; origem: 'cadastrado' | 'djen'; oabs: string[]; tribunal: string | null; classe: string | null; cliente: string | null;
   materia: string; materia_nome: string; fase: 'req' | 'cumpr' | 'rec' | 'conh'; fase_nome: string; reu: string; reu_tipo: string; reu_nome: string | null; polo: string;
-  valor_causa_centavos: number; origem_valor: 'contrato' | 'valor_causa' | 'estimado'; honorarios_centavos: number; conv: number; score: number; faixa: FaixaRX;
+  valor_causa_centavos: number; origem_valor: 'contrato' | 'valor_causa' | 'estimado' | 'documento'; honorarios_centavos: number; conv: number; score: number; faixa: FaixaRX;
   lastro_centavos: number; meses: number; p_exito: number; p_receb: number; liquidez: number; parado: boolean; suspenso: boolean; ultima: string | null;
+  resultado: 'procedente' | 'parcial' | 'improcedente' | 'acordo' | 'extinto' | null; condenacao_centavos: number; sucumbencia_pct: number | null;
+}
+export interface ExitoRX { decididas: number; favoraveis: number; taxa_medida: number | null; taxa_usada: number; confianca: number; por_resultado: Record<string, number> }
+export interface LeituraDocRX {
+  numero_cnj: string; paginas: number; tipo: 'cumprimento' | 'sentenca' | 'inicial' | 'outro'; cita_o_processo: boolean; aviso: string | null;
+  candidatos: Array<{ tipo: 'causa' | 'execucao' | 'condenacao'; rotulo: string; centavos: number; trecho: string }>; sucumbencia: { pct: number; trecho: string } | null;
+  sugestao: { condenacao_centavos: number | null; valor_causa_centavos: number | null; sucumbencia_pct: number | null };
 }
 export interface ResultadoRX {
   oabs: Array<{ id: number; numero: string; uf: string; titular: string | null }>; aguardando: number; n: number; cadastrados: number; so_djen: number;
@@ -222,12 +229,16 @@ export interface ResultadoRX {
   ritmo: { media_mensal: number; estabilidade: number; tendencia: number; score: number; serie: number[] }; exito_premissa: number; sem_valor: number; lastro_estimado_centavos: number;
   fases: Array<{ id: ProcessoRX['fase']; nome: string; n: number; lastro_centavos: number; honorarios_centavos: number; conv: number | null }>;
   materias: Array<{ id: string; nome: string; n: number; lastro_centavos: number }>; reus: Array<{ nome: string; tipo: string; n: number; lastro_centavos: number }>;
-  processos: ProcessoRX[]; avisos: string[];
+  processos: ProcessoRX[]; avisos: string[]; exito: ExitoRX;
 }
 export const raioXApi = {
   tela: () => api<TelaRaioX>('/api/raio-x'),
   incluir: (numero: string, uf: string) => api<{ oab: OabRaioX; varrendo: boolean }>('/api/raio-x/oabs', { method: 'POST', body: { numero, uf } }),
   varrer: (id: number) => api<{ varrendo: boolean }>(`/api/raio-x/oabs/${id}/varrer`, { method: 'POST', body: {} }),
   remover: (id: number) => api<{ ok: true }>(`/api/raio-x/oabs/${id}`, { method: 'DELETE', body: {} }),
+  lerDocumento: (numero_cnj: string, arquivo: { nome: string; base64: string }) => api<LeituraDocRX>('/api/raio-x/documentos/analisar', { method: 'POST', body: { numero_cnj, arquivo } }),
+  salvarValores: (dados: { numero_cnj: string; valor_causa_centavos?: number | null; condenacao_centavos?: number | null; sucumbencia_pct?: number | null; arquivo_nome?: string | null; trechos?: string[] }) =>
+    api<unknown>('/api/raio-x/valores', { method: 'PUT', body: dados }),
+  apagarValores: (numero_cnj: string) => api<unknown>(`/api/raio-x/valores/${numero_cnj.replace(/\D/g, '')}`, { method: 'DELETE', body: {} }),
   resultado: (ids: number[]) => api<ResultadoRX>(`/api/raio-x/resultado${ids.length ? `?oabs=${ids.join(',')}` : ''}`),
 };

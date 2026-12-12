@@ -1,9 +1,10 @@
 // RAIO-X — a carteira do escritório lida de ponta a ponta: processos das OABs escolhidas (a sua e as dos sócios),
 // fase, réu, ritmo de novas ações, score e potencial de limite. Simulação sem compromisso: não há oferta aqui.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, Info, Plus, RefreshCw, ScanSearch, Trash2 } from 'lucide-react';
+import { AlertTriangle, FileUp, Info, Plus, RefreshCw, ScanSearch, Trash2 } from 'lucide-react';
 import { ErroApi, type SessaoRito } from '../lib/api';
-import { raioXApi, type FaixaRX, type OabRaioX, type ProcessoRX, type ResultadoRX, type TelaRaioX } from '../lib/api-openjus';
+import { arquivoParaBase64, raioXApi, type FaixaRX, type LeituraDocRX, type OabRaioX, type ProcessoRX, type ResultadoRX, type TelaRaioX } from '../lib/api-openjus';
+import { formatarCentavosInput, parseReaisParaCentavos } from '../lib/format';
 import { Botao, Campo, Chips, dataBr, MESES_CURTOS, Modal, Pagina, Pilula, reais, Tabela, Topo, type Coluna } from '../ui/kit';
 import { Ilustra } from '../ui/Ilustra';
 
@@ -94,7 +95,7 @@ export function PaginaRaioX({ sessao }: { sessao: SessaoRito }) {
     { id: 'fase', titulo: 'Fase', celula: (p) => <span className="oj-selo" data-tipo={p.fase === 'cumpr' ? 'precatorio' : p.fase === 'req' ? 'rpv' : undefined}>{p.fase_nome}</span>, ordem: (p) => p.fase },
     { id: 'reu', titulo: 'Réu', celula: (p) => p.reu_tipo },
     { id: 'score', titulo: 'Nota', celula: (p) => <Pilula tom={TOM[p.faixa]}><span className="oj-mono">{p.score}</span></Pilula>, ordem: (p) => p.score },
-    { id: 'hon', titulo: 'Honorários', classe: 'text-right', celula: (p) => <span className="oj-mono">{reais(p.honorarios_centavos)}{p.origem_valor === 'estimado' ? ' *' : ''}</span>, ordem: (p) => p.honorarios_centavos },
+    { id: 'hon', titulo: 'Honorários', classe: 'text-right', celula: (p) => <span className="oj-mono">{reais(p.honorarios_centavos)}{p.origem_valor === 'estimado' ? ' *' : ''}{p.origem_valor === 'documento' ? ' ✓' : ''}</span>, ordem: (p) => p.honorarios_centavos },
     { id: 'lastro', titulo: 'Lastro', classe: 'text-right', celula: (p) => <b className="oj-mono font-medium">{reais(p.lastro_centavos)}</b>, ordem: (p) => p.lastro_centavos },
   ];
 
@@ -177,7 +178,7 @@ export function PaginaRaioX({ sessao }: { sessao: SessaoRito }) {
             <div className="flex items-center justify-between gap-3"><h2 className="sl-cab-titulo">Score da carteira</h2><Pilula tom={TOM[res.faixa]}>Faixa {FAIXA[res.faixa].toLowerCase()}</Pilula></div>
             <Medidor fracao={res.score / 1000} grande={String(res.score)} pequeno="de 1000" faixa={res.faixa} />
             {([['Qualidade dos processos', '45%', res.fatores.processos, null], ['Ritmo de novas ações', '20%', res.fatores.ritmo, `${res.ritmo.media_mensal.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por mês`],
-              ['Êxito histórico', '20%', res.fatores.exito, 'premissa de 60%'], ['Diversificação entre réus', '15%', res.fatores.diversificacao, null]] as const).map(([n, peso, v, nota]) => {
+              ['Êxito histórico', '20%', res.fatores.exito, res.exito.decididas ? `${pct(res.exito.taxa_usada)} · medido em ${res.exito.decididas} ${res.exito.decididas === 1 ? 'sentença' : 'sentenças'}` : 'sem sentenças lidas: premissa de 60%'], ['Diversificação entre réus', '15%', res.fatores.diversificacao, null]] as const).map(([n, peso, v, nota]) => {
               const [rot, fx] = nivel(v);
               return <div key={n} className="oj-rx-fator"><span>{n}<small> · peso {peso}{nota ? ` · ${nota}` : ''}</small></span><i><em data-faixa={fx} style={{ width: `${Math.max(3, Math.min(100, v / 10))}%` }} /></i><Pilula tom={TOM[fx]} semPonto>{rot}</Pilula></div>;
             })}
@@ -218,14 +219,14 @@ export function PaginaRaioX({ sessao }: { sessao: SessaoRito }) {
           <div className="k-tabela-caixa" style={{ border: '1px solid var(--sl-linha)' }}>
             <Tabela colunas={colunas} linhas={lista} chave={(p) => p.numero_cnj} onLinha={setAberto} reiniciarCom={fase} rotulo="processos" porPagina={15} />
           </div>
-          {res.sem_valor > 0 && <p className="oj-ajuda">* Sem valor da causa: honorários pela mediana da matéria, com desconto de 50%.</p>}
+          {res.sem_valor > 0 && <p className="oj-ajuda">* Sem valor: honorários pela mediana da matéria, com desconto de 50%. Abra o processo e envie a sentença ou o cumprimento de sentença para usar o valor real.</p>}
         </section>
 
         <section className="oj-nota oj-rx-avisos"><Info className="w-4 h-4 mt-0.5 shrink-0" /><ul>{res.avisos.map((a) => <li key={a}>{a}</li>)}</ul></section>
       </>)}
 
       {novo && tela && <NovaOab onFechar={() => setNovo(false)} onIncluir={(n, uf) => void incluir(n, uf)} restam={tela.limite_oabs - tela.usadas} />}
-      {aberto && <Detalhe p={aberto} onFechar={() => setAberto(null)} />}
+      {aberto && <Detalhe p={aberto} onFechar={() => setAberto(null)} onMudou={() => { setAberto(null); void calcular(sel); }} />}
     </Pagina>
   );
 }
@@ -247,30 +248,99 @@ function NovaOab({ onFechar, onIncluir, restam }: { onFechar: () => void; onIncl
   );
 }
 
-function Detalhe({ p, onFechar }: { p: ProcessoRX; onFechar: () => void }) {
+const RESULTADO: Record<string, string> = { procedente: 'Sentença procedente', parcial: 'Sentença parcialmente procedente', improcedente: 'Sentença improcedente', acordo: 'Acordo homologado', extinto: 'Extinto sem mérito' };
+
+function Detalhe({ p, onFechar, onMudou }: { p: ProcessoRX; onFechar: () => void; onMudou: () => void }) {
+  const [lido, setLido] = useState<LeituraDocRX | null>(null);
+  const [arquivo, setArquivo] = useState<string | null>(null);
+  const [cond, setCond] = useState(p.condenacao_centavos ? formatarCentavosInput(p.condenacao_centavos) : '');
+  const [causa, setCausa] = useState(p.origem_valor !== 'estimado' && p.valor_causa_centavos ? formatarCentavosInput(p.valor_causa_centavos) : '');
+  const [suc, setSuc] = useState(p.sucumbencia_pct ? String(p.sucumbencia_pct) : '');
+  const [editar, setEditar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function enviar(f?: File | null) {
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { setErro('O PDF passa de 5 MB. Envie só a sentença ou o cumprimento de sentença, não os autos inteiros.'); return; }
+    setOcupado(true); setErro(null);
+    try {
+      const r = await raioXApi.lerDocumento(p.numero_cnj, { nome: f.name, base64: await arquivoParaBase64(f) });
+      setLido(r); setArquivo(f.name); setEditar(true);
+      if (r.sugestao.condenacao_centavos) setCond(formatarCentavosInput(r.sugestao.condenacao_centavos));
+      if (r.sugestao.valor_causa_centavos) setCausa(formatarCentavosInput(r.sugestao.valor_causa_centavos));
+      if (r.sugestao.sucumbencia_pct) setSuc(String(r.sugestao.sucumbencia_pct));
+    } catch (e) { setErro(e instanceof ErroApi ? e.message : 'Não foi possível ler o documento.'); }
+    setOcupado(false);
+  }
+  async function salvar() {
+    setOcupado(true); setErro(null);
+    try {
+      await raioXApi.salvarValores({ numero_cnj: p.numero_cnj, condenacao_centavos: cond.trim() ? parseReaisParaCentavos(cond) : null, valor_causa_centavos: causa.trim() ? parseReaisParaCentavos(causa) : null,
+        sucumbencia_pct: suc.trim() ? Number(suc.replace(',', '.')) : null, arquivo_nome: arquivo, trechos: (lido?.candidatos || []).slice(0, 3).map((c) => c.trecho) });
+      onMudou();
+    } catch (e) { setErro(e instanceof ErroApi ? e.message : 'Não foi possível salvar.'); setOcupado(false); }
+  }
+  async function apagar() {
+    try { await raioXApi.apagarValores(p.numero_cnj); onMudou(); } catch (e) { setErro(e instanceof ErroApi ? e.message : 'Não foi possível apagar.'); }
+  }
+
   const barra = (n: string, v: number, peso: string) => <div className="oj-rx-fator" key={n}><span>{n}<small> · {peso}</small></span><i><em data-faixa={p.faixa} style={{ width: `${Math.max(3, v * 100)}%` }} /></i><span className="oj-mono">{pct(v)}</span></div>;
   return (
-    <Modal titulo={p.numero_cnj} sub={[p.cliente, p.reu_nome].filter(Boolean).join(' × ') || p.classe || undefined} onFechar={onFechar} largura={520}
-      rodape={<><span className="flex-1" />{p.processo_id && <Botao onClick={() => { onFechar(); window.dispatchEvent(new CustomEvent('rito:abrir-processo', { detail: p.processo_id })); }}>Abrir processo</Botao>}<Botao escuro onClick={onFechar}>Fechar</Botao></>}>
+    <Modal titulo={p.numero_cnj} sub={[p.cliente, p.reu_nome].filter(Boolean).join(' × ') || p.classe || undefined} onFechar={onFechar} largura={540}
+      rodape={<>
+        {p.origem_valor === 'documento' && !editar && <Botao icone={Trash2} onClick={() => void apagar()}>Voltar à estimativa</Botao>}
+        <span className="flex-1" />
+        {p.processo_id && !editar && <Botao onClick={() => { onFechar(); window.dispatchEvent(new CustomEvent('rito:abrir-processo', { detail: p.processo_id })); }}>Abrir processo</Botao>}
+        {editar ? <><Botao onClick={() => setEditar(false)}>Cancelar</Botao><Botao escuro disabled={ocupado || (!cond.trim() && !causa.trim())} onClick={() => void salvar()}>Confirmar valores</Botao></> : <Botao escuro onClick={onFechar}>Fechar</Botao>}
+      </>}>
       <div className="k-form p-5">
+        {erro && <div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div>}
         <div className="flex gap-2 flex-wrap">
           <Pilula tom={TOM[p.faixa]}>Nota {p.score} · {FAIXA[p.faixa]}</Pilula>
           <Pilula semPonto>{p.origem === 'cadastrado' ? 'Cadastrado no escritório' : 'Encontrado no DJEN'}</Pilula>
+          {p.resultado && <Pilula tom={p.resultado === 'improcedente' ? 'urgente' : p.resultado === 'extinto' ? 'suave' : 'ok'}>{RESULTADO[p.resultado]}</Pilula>}
           {p.parado && <Pilula tom="alerta">Sem andamento há 180 dias</Pilula>}{p.suspenso && <Pilula tom="alerta">Suspenso</Pilula>}
           {p.oabs.map((o) => <Pilula key={o} semPonto>OAB {o}</Pilula>)}
         </div>
-        <ul className="oj-rx-passos">
-          {p.origem_valor === 'estimado'
-            ? <li><span>Valor da causa</span><span>não informado (mediana de {p.materia_nome.toLowerCase()}, com desconto)</span></li>
-            : <li><span>Valor da causa</span><span className="oj-mono">{p.valor_causa_centavos ? reais(p.valor_causa_centavos) : 'contrato cadastrado'}</span></li>}
-          <li data-total="true"><span>Honorários estimados{p.origem_valor === 'contrato' ? ' (pelo contrato)' : ''}</span><span className="oj-mono">{reais(p.honorarios_centavos)}</span></li>
-          <li><span>× conversão da fase, {p.fase_nome.toLowerCase()}</span><span className="oj-mono">{pct(p.conv)}</span></li>
-          <li><span>× nota do processo</span><span className="oj-mono">{p.score} de 1000</span></li>
-          <li data-total="true"><span>Lastro reconhecido</span><span className="oj-mono">{reais(p.lastro_centavos)}</span></li>
-          <li><span>Recebimento estimado em</span><span className="oj-mono">{p.meses} meses</span></li>
-        </ul>
-        <div>{barra('Êxito', p.p_exito, '40%')}{barra('Recebimento', p.p_receb, `30% · ${p.reu_tipo.toLowerCase()}`)}{barra('Liquidez', p.liquidez, '30%')}</div>
-        {p.origem === 'djen' && <p className="oj-ajuda"><Check className="w-3.5 h-3.5 inline -mt-0.5" /> Cadastre este processo e o contrato de honorários para trocar a estimativa pelo valor real.</p>}
+
+        {!editar && (<>
+          <ul className="oj-rx-passos">
+            {p.origem_valor === 'estimado' ? <li><span>Valor</span><span>não informado (mediana de {p.materia_nome.toLowerCase()}, com desconto)</span></li>
+              : p.condenacao_centavos ? <li><span>Condenação ou execução (do documento)</span><span className="oj-mono">{reais(p.condenacao_centavos)}</span></li>
+                : <li><span>Valor da causa</span><span className="oj-mono">{p.valor_causa_centavos ? reais(p.valor_causa_centavos) : 'contrato cadastrado'}</span></li>}
+            <li data-total="true"><span>Honorários estimados{p.origem_valor === 'contrato' ? ' (pelo contrato)' : ''}</span><span className="oj-mono">{reais(p.honorarios_centavos)}</span></li>
+            <li><span>× conversão da fase, {p.fase_nome.toLowerCase()}</span><span className="oj-mono">{pct(p.conv)}</span></li>
+            <li><span>× nota do processo</span><span className="oj-mono">{p.score} de 1000</span></li>
+            <li data-total="true"><span>Lastro reconhecido</span><span className="oj-mono">{reais(p.lastro_centavos)}</span></li>
+            <li><span>Recebimento estimado em</span><span className="oj-mono">{p.meses} meses</span></li>
+          </ul>
+          <div>{barra('Êxito', p.p_exito, '40%')}{barra('Recebimento', p.p_receb, `30% · ${p.reu_tipo.toLowerCase()}`)}{barra('Liquidez', p.liquidez, '30%')}</div>
+          <label className="oj-soltar oj-rx-soltar" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void enviar(e.dataTransfer.files[0]); }}>
+            <FileUp className="w-5 h-5 shrink-0" strokeWidth={1.7} />
+            <span className="min-w-0"><b>{ocupado ? 'Lendo o documento…' : p.origem_valor === 'estimado' ? 'Tornar este cálculo mais preciso' : 'Enviar outro documento'}</b><br />Envie a sentença ou o cumprimento de sentença em PDF (até 5 MB). O arquivo é lido e descartado: ficam só os valores.</span>
+            <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={ocupado} onChange={(e) => { void enviar(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          <button type="button" className="oj-link text-[13px] justify-self-start" onClick={() => setEditar(true)}>Prefiro digitar os valores</button>
+        </>)}
+
+        {editar && (<>
+          {lido && <div className="oj-nota"><Info className="w-4 h-4 mt-0.5 shrink-0" /><span>Li {lido.paginas} {lido.paginas === 1 ? 'página' : 'páginas'} de <b>{arquivo}</b>. Confira os valores com o documento antes de confirmar.{lido.aviso ? ` ${lido.aviso}` : ''}</span></div>}
+          {lido && !lido.candidatos.length && <div className="k-aviso" data-tom="alerta"><AlertTriangle className="w-4 h-4 mt-0.5" />Não encontrei valores em reais neste documento. Digite abaixo.</div>}
+          <Campo rotulo="Valor da condenação ou da execução (R$)"><input className="k-input oj-mono" inputMode="decimal" value={cond} onChange={(e) => setCond(e.target.value)} placeholder="0,00" /></Campo>
+          <div className="k-form k-form-2">
+            <Campo rotulo="Valor da causa (R$)"><input className="k-input oj-mono" inputMode="decimal" value={causa} onChange={(e) => setCausa(e.target.value)} placeholder="0,00" /></Campo>
+            <Campo rotulo="Sucumbência (%)"><input className="k-input oj-mono" inputMode="decimal" value={suc} maxLength={5} onChange={(e) => setSuc(e.target.value.replace(/[^\d,.]/g, ''))} placeholder="10" /></Campo>
+          </div>
+          {lido && lido.candidatos.length > 0 && (
+            <div><p className="oj-rotulo">Valores encontrados no documento</p>
+              <ul className="oj-rx-achados">{lido.candidatos.slice(0, 6).map((c) => (
+                <li key={`${c.tipo}${c.centavos}`}><button type="button" onClick={() => (c.tipo === 'causa' ? setCausa(formatarCentavosInput(c.centavos)) : setCond(formatarCentavosInput(c.centavos)))}>
+                  <b>{c.rotulo}<span className="oj-mono">{reais(c.centavos)}</span></b><small>…{c.trecho}…</small></button></li>))}</ul>
+              <p className="oj-ajuda">Toque em um valor para usá-lo. Com a condenação informada, o cálculo deixa de usar o fator da matéria sobre o valor da causa.</p>
+            </div>
+          )}
+        </>)}
       </div>
     </Modal>
   );
