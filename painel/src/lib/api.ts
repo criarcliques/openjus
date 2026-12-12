@@ -530,7 +530,11 @@ export async function api<T>(
 export const authApi = {
   eu: () => api<SessaoRito>('/api/eu'),
   /** instalação nova (sem escritório) mostra o passo a passo da primeira conta em vez do login */
-  estado: () => api<{ primeira_conta: boolean; cadastro: boolean }>('/api/auth/estado'),
+  estado: () => api<{ primeira_conta: boolean; cadastro: boolean; recuperar_por_email?: boolean }>('/api/auth/estado'),
+  /** Esqueci minha senha: responde igual exista ou não a conta */
+  recuperar: (email: string) => api<{ ok: boolean }>('/api/auth/recuperar', { method: 'POST', body: { email } }),
+  /** link do e-mail: grava a senha nova e encerra as sessões abertas */
+  redefinir: (token: string, senha: string) => api<{ ok: boolean }>('/api/auth/redefinir', { method: 'POST', body: { token, senha } }),
   entrar: (email: string, senha: string) =>
     // a equipe escolhida é de quem estava logado neste navegador: outra pessoa (ou outro escritório) começa em "todas"
     api<SessaoRito>('/api/auth/entrar', { method: 'POST', body: { email, senha } }).then((s) => { esquecerEquipe(); return s; }),
