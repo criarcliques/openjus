@@ -6,7 +6,9 @@ APP=~/app
 SITE=~/htdocs/app.openjus.criarcliques.com.br
 
 cd "$APP"
-git pull --rebase --autostash -q
+# o servidor só segue o fork (nada é editado aqui): reset aceita o histórico reescrito ao juntar as novidades do Ulysses
+git fetch -q origin
+git reset -q --hard origin/main
 echo "Código: $(git log -1 --oneline)"
 
 cd "$APP/api" && npm ci --omit=dev --no-audit --no-fund --loglevel=error
