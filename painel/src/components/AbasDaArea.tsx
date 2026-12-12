@@ -33,7 +33,6 @@ export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   chat: 'equipes',
   bomdia: 'equipes',
   cofre: 'configuracoes',
-  pedagio: 'configuracoes',
 };
 
 /** ordem das abas de cada área */

@@ -153,7 +153,7 @@ html.tema-escuro .k-auth-passos li[data-estado='feito'] { color: #D5D9DE; }
 .k-auth-passo-icone { width: 24px; height: 24px; border-radius: 6px; background: color-mix(in srgb, var(--oj-graphite) 9%, transparent); }
 html.tema-escuro .k-auth-passo-icone { background: rgba(255, 255, 255, 0.1); }
 .k-auth-passos li[data-estado='agora'] .k-auth-passo-icone { background: var(--oj-amber); color: var(--oj-ink); }
-.k-auth-regra, .k-auth-pessoas, .k-auth-pessoa, .k-auth-resumo, .k-auth-resumo > div { border-radius: 8px; }
+.k-auth-regra, .k-auth-resumo, .k-auth-resumo > div { border-radius: 8px; }
 /* a gravura */
 .k-auth-arte { position: sticky; top: 0; height: 100vh; height: 100dvh; padding: 16px; }
 .k-auth-arte::before { content: ''; position: absolute; inset: 16px; border-radius: 18px; background: #FAF5EB; }

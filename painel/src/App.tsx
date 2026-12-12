@@ -45,9 +45,8 @@ import { PaginaFinanceiro, type AcaoFin, type FiltroFin } from './pages/Financei
 import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
-import { PaginaPedagio } from './pages/Pedagio';
 import {
-  OjAgenda, OjAjustes, OjApoio, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
 import { PaginaRaioX } from './pages/RaioX';
@@ -61,7 +60,6 @@ import { PaginaAssinaturas } from './pages/Assinaturas';
 import { PaginaCofre } from './pages/Cofre';
 import { PaginaAutomacao } from './pages/Automacao';
 import { MarcaRito } from './components/MarcaRito';
-import { CONTRIBUIDORES } from './lib/pedagio';
 import { marcarNotificacoes, notificacaoDaArea, useNotificacoes } from './lib/notificacoes-estado';
 import { cargoPode, chatApi, type ModuloCargo } from './lib/api';
 
@@ -129,7 +127,6 @@ const MENU: ItemMenu[] = [
   { id: 'bomdia', rotulo: 'Bom dia', grupo: 'escritorio', icone: OjBomDia, visivel: () => true },
   { id: 'cofre', rotulo: 'Cofre', grupo: 'escritorio', icone: OjCofre, visivel: () => true },
   { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: OjChat, visivel: () => true },
-  { id: 'pedagio', rotulo: 'Pedágio', grupo: 'escritorio', icone: OjApoio, visivel: () => CONTRIBUIDORES.length > 0 },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: OjAjustes, visivel: () => true },
 ];
 
@@ -182,7 +179,7 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
     { id: 'equipe', rotulo: 'Pessoas e acessos', separar: true }, { id: 'cargos' }, { id: 'auditoria' },
   ],
   configuracoes: [
-    { id: 'configuracoes', rotulo: 'Ajustes' }, { id: 'cofre' }, { id: 'pedagio' },
+    { id: 'configuracoes', rotulo: 'Ajustes' }, { id: 'cofre' },
   ],
 };
 
@@ -1225,7 +1222,6 @@ export function App() {
                 <PaginaEquipeArea sessao={sessao} secao={secao as 'equipes' | 'equipe' | 'auditoria' | 'cargos'} />
               )}
               {secao === 'chat' && <PaginaChatEquipe sessao={sessao} onLidas={atualizarChat} />}
-              {secao === 'pedagio' && <PaginaPedagio />}
               {secao === 'processos' && (
                 <PaginaProcessos
                   sessao={sessao}
