@@ -1,10 +1,9 @@
 // Entrada do painel. Só "Entrar": escritório novo não se cria aqui (quem chega depois é convidado pela Equipe).
 // Instalação nova, sem nenhum escritório no banco: abre o passo a passo da primeira conta (escritório → você →
-// acesso → quem fez o Rito → revisar). O servidor só aceita esse cadastro enquanto não existe escritório.
+// acesso → revisar). O servidor só aceita esse cadastro enquanto não existe escritório.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Building2, Check, ExternalLink, KeyRound, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Check, KeyRound, UserRound } from 'lucide-react';
 import { authApi, ErroApi, type SessaoRito } from '../lib/api';
-import { CONTRIBUIDORES, linkSeguir } from '../lib/pedagio';
 
 interface Props {
   onAutenticado: (sessao: SessaoRito) => void;
@@ -74,20 +73,15 @@ function Entrar({ onAutenticado }: Props) {
 }
 
 // ---------- primeira conta (passo a passo) ----------
-type Passo = 'escritorio' | 'voce' | 'acesso' | 'comunidade' | 'revisar';
-const SEGUIDOS = 'rito-pedagio-seguidos';
+type Passo = 'escritorio' | 'voce' | 'acesso' | 'revisar';
 
 function PrimeiraConta({ onAutenticado }: Props) {
-  const passos = useMemo(() => {
-    const todos: Array<{ id: Passo; titulo: string; icone: typeof Building2 }> = [
-      { id: 'escritorio', titulo: 'Escritório', icone: Building2 },
-      { id: 'voce', titulo: 'Você', icone: UserRound },
-      { id: 'acesso', titulo: 'Acesso', icone: KeyRound },
-      { id: 'comunidade', titulo: 'Quem fez o Rito', icone: Users },
-      { id: 'revisar', titulo: 'Revisar', icone: Check },
-    ];
-    return CONTRIBUIDORES.length ? todos : todos.filter((p) => p.id !== 'comunidade');
-  }, []);
+  const passos = useMemo<Array<{ id: Passo; titulo: string; icone: typeof Building2 }>>(() => [
+    { id: 'escritorio', titulo: 'Escritório', icone: Building2 },
+    { id: 'voce', titulo: 'Você', icone: UserRound },
+    { id: 'acesso', titulo: 'Acesso', icone: KeyRound },
+    { id: 'revisar', titulo: 'Revisar', icone: Check },
+  ], []);
   const [i, setI] = useState(0);
   const passo = passos[i].id;
 
@@ -97,9 +91,6 @@ function PrimeiraConta({ onAutenticado }: Props) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [senha2, setSenha2] = useState('');
-  const [seguidos, setSeguidos] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(SEGUIDOS) || '[]'); } catch { return []; }
-  });
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -113,16 +104,8 @@ function PrimeiraConta({ onAutenticado }: Props) {
     escritorio: escritorio.trim().length >= 2,
     voce: nome.trim().length >= 2,
     acesso: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !problemaSenha && senha === senha2,
-    comunidade: CONTRIBUIDORES.every((c) => seguidos.includes(c.x.toLowerCase())),
     revisar: true,
   };
-
-  function seguir(x: string) {
-    window.open(linkSeguir(x), '_blank', 'noopener,noreferrer');
-    const novo = [...new Set([...seguidos, x.toLowerCase()])];
-    setSeguidos(novo);
-    localStorage.setItem(SEGUIDOS, JSON.stringify(novo));
-  }
 
   async function avancar(e: FormEvent) {
     e.preventDefault();
@@ -132,7 +115,6 @@ function PrimeiraConta({ onAutenticado }: Props) {
     setCarregando(true);
     try {
       const sessao = await authApi.cadastro({ escritorio: escritorio.trim(), nome: nome.trim(), email: email.trim(), senha, oab: oab.trim() || undefined });
-      localStorage.removeItem(SEGUIDOS);
       onAutenticado(sessao);
     } catch (err) {
       setErro(err instanceof ErroApi ? err.message : 'Não deu para criar a conta. Tente de novo.');
@@ -205,31 +187,6 @@ function PrimeiraConta({ onAutenticado }: Props) {
               <Regra ok={/[A-Za-zÀ-ÿ]/.test(senha) && /\d/.test(senha)}>letras e números</Regra>
               <Regra ok={!!senha2 && senha === senha2}>as duas iguais</Regra>
             </div>
-          </>
-        )}
-
-        {passo === 'comunidade' && (
-          <>
-            <h2>Quem fez o Rito</h2>
-            <p className="k-auth-texto-p">O OpenJus é construído sobre o Rito, sistema aberto que nasceu de um desafio no X e foi feito por essa turma. Siga cada um para continuar.</p>
-            <div className="k-auth-pessoas">
-              {CONTRIBUIDORES.map((c) => {
-                const ok = seguidos.includes(c.x.toLowerCase());
-                return (
-                  <div key={c.x} className="k-auth-pessoa" data-ok={ok || undefined}>
-                    <span className="k-auth-avatar">{(c.nome || c.x).replace(/^_+/, '').slice(0, 2).toUpperCase()}</span>
-                    <div className="min-w-0 flex-1">
-                      <div className="k-auth-pessoa-nome">{c.nome || `@${c.x}`}</div>
-                      <div className="k-auth-pessoa-sub">{c.nome ? `@${c.x}` : 'no X'}{c.papel ? ` · ${c.papel}` : ''}</div>
-                    </div>
-                    <button type="button" className={`k-botao ${ok ? '' : 'k-botao-escuro'}`} onClick={() => seguir(c.x)}>
-                      {ok ? <><Check className="w-4 h-4" />Seguindo</> : <>Seguir no X<ExternalLink className="w-3.5 h-3.5" /></>}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="k-auth-contagem">{CONTRIBUIDORES.filter((c) => seguidos.includes(c.x.toLowerCase())).length} de {CONTRIBUIDORES.length}</div>
           </>
         )}
 

@@ -2,7 +2,7 @@
 
 ## Quem fez o Rito
 
-O Rito nasceu de um desafio lançado no X, e o projeto foi construído com essas pessoas. No cadastro do primeiro escritório, o passo "Quem fez o Rito" pede para seguir cada uma (lista em `painel/src/lib/pedagio.ts`).
+O Rito nasceu de um desafio lançado no X, e o projeto foi construído com essas pessoas.
 
 - [@ulyssesvercosa](https://x.com/ulyssesvercosa)
 - [@_Anderson_kl](https://x.com/_Anderson_kl)
