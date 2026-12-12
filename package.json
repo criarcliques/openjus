@@ -1,0 +1,11 @@
+{
+  "name": "openjus",
+  "private": true,
+  "license": "MIT",
+  "description": "OpenJus: gestão jurídica aberta e gratuita (fork do Rito)",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "demo:build": "npm ci --prefix api && npm ci --prefix painel && npm run build --prefix painel",
+    "demo": "node demo/servidor.mjs"
+  }
+}

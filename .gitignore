@@ -48,3 +48,4 @@ api/dados/
 backups/
 *.ritobkp
 *.ritobkp.*.parcial
+api/.banco-local-chave

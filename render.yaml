@@ -1,0 +1,17 @@
+# OpenJus: demonstração no Render (plano gratuito). Um serviço só: banco em arquivo, API e painel.
+# Dados fictícios; no plano gratuito o disco é apagado a cada reinício e o serviço dorme sem uso.
+# Para uso de verdade, com PostgreSQL e domínio próprio, siga o INSTALAR.md.
+services:
+  - type: web
+    name: openjus-demo
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm run demo:build
+    startCommand: npm run demo
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: APP_TIMEZONE
+        value: America/Sao_Paulo

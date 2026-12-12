@@ -183,3 +183,17 @@ html.tema-escuro .oj-wordmark-claro, html:not(.tema-escuro) .oj-wordmark-escuro 
 .k-pagina .oj-chave input[type='checkbox'] { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 999px; background: #C9CAC6; position: relative; flex-shrink: 0; margin: 0; border: 0; }
 .k-pagina .oj-chave input[type='checkbox']:checked { background: var(--oj-success); }
 html.tema-escuro .k-pagina .oj-chave input[type='checkbox']:not(:checked) { background: #4A5361; }
+
+/* celular: a busca do topo vira só o ícone, para caber ao lado do seletor de equipe e do tema */
+@media (max-width: 640px) {
+  .rito-topbar button[aria-label^='Buscar no escritório'] { flex: 0 0 40px; width: 40px; min-width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .rito-topbar button[aria-label^='Buscar no escritório'] > :not(svg) { display: none; }
+  .rito-topbar { gap: 8px; }
+}
+@media (max-width: 640px) {
+  .rito-topbar > div:first-child { min-width: 0; flex: 1 1 0; }
+  .rito-topbar > div:first-child > div { min-width: 0; }
+  .rito-topbar > div:first-child button:not([aria-label*='menu' i]) { max-width: 132px; overflow: hidden; }
+  .rito-topbar > div:first-child button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rito-topbar > div:last-child { flex: 0 0 auto; }
+}
