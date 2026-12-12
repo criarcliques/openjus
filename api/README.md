@@ -898,3 +898,50 @@ Não existe API pública oficial de feriados forenses (nem no CNJ, nem na PDPJ, 
 - Feriado municipal de comarca fica na coluna `comarca` e ainda **não** entra na conta; o aviso lembra de cadastrá-lo em `PUT /api/ajustes`.
 - **Para acrescentar tribunal ou ano:** nova migração `NNN_calendarios_<tribunal>_<ano>.sql` com `INSERT INTO calendarios_forenses`, sempre com `fonte_url` e `conferido_em`, copiando da página ou do ato oficial. Não use blogs nem sites de calendário. A aplicação só consegue ler a tabela (RLS).
 - **Suspensões locais do TJSP** (por comarca, em geral só de processos físicos) e as de outros tribunais por instabilidade de sistema são publicadas em atos avulsos e **não** estão na tabela: confira no tribunal.
+
+## OpenJus: rotas acrescentadas
+
+### Quadro (kanban)
+| | |
+|---|---|
+| `GET /api/kanban?de=eu\|todos&responsavel=` | colunas `a_fazer`, `fazendo`, `aguardando`, `feito`, cada uma com as tarefas em ordem ("Feito" mostra os últimos 14 dias) |
+| `POST /api/tarefas/:id/mover` | `{ etapa, antes_de? }`: muda de coluna e de posição. `feito` conclui a tarefa; sair de `feito` reabre (gatilho no banco, `migracoes/058`) |
+
+### Publicação vira prazo e tarefa
+| | |
+|---|---|
+| `GET/PUT /api/automacao/publicacoes/config` | `{ automacao_publicacoes, automacao_com_ia }`; só o dono muda |
+| `GET /api/automacao/publicacoes?limite=` | o que a automação criou: prazo, tarefa, fonte (`ia` ou `regras`) e divergência |
+| `POST /api/intimacoes/:id/automatizar` | roda agora para uma intimação (advogado); `409` se já tem prazo |
+| `POST /api/prazos/:id/conferir` | o advogado conferiu o prazo criado pela automação |
+
+Roda sozinha depois que o DJEN grava intimações novas (`src/intimacoes.js`), até 20 por rodada. `AUTOMACAO_PUBLICACOES=0` desliga no servidor.
+
+### Link do processo
+| | |
+|---|---|
+| `GET /api/processos/:id/links` | links do processo, com acessos e validade (o endereço completo não volta) |
+| `POST /api/processos/:id/links` | `{ cliente_id?, validade_dias?, sem_validade? }` → `{ url, token, relatorio }`. O endereço aparece só aqui |
+| `POST /api/processos/:id/links/:lid/atualizar` · `DELETE /api/processos/:id/links/:lid` | refaz o resumo · desativa o link |
+| `GET /api/publico/processo/:token` | **sem login**: escritório, número, tribunal, classe, resumo e últimos passos. Limite de 60 acessos por IP a cada 10 min |
+
+### Assinatura eletrônica
+| | |
+|---|---|
+| `GET /api/assinaturas?situacao=` · `GET /api/assinaturas/:id` | envios · detalhe com signatários e trilha de eventos |
+| `POST /api/assinaturas` | `{ titulo, mensagem?, cliente_id?, processo_id?, em_ordem?, documento_id \| arquivo: { nome, base64 }, signatarios: [{ nome, cpf?, telefone?, email?, papel? }] }` → `{ envelope, links }` (PDF até 5 MB, até 12 signatários) |
+| `POST /api/assinaturas/:id/cancelar` · `POST /api/assinaturas/:id/signatarios/:sid/novo-link` | cancela · troca o link de quem ainda não assinou |
+| `GET /api/publico/assinar/:token` · `GET .../documento` | **sem login**: dados do envio · o PDF em base64 (a via assinada, depois de concluído) |
+| `POST /api/publico/assinar/:token` | `{ nome, cpf, aceite: true, sha256?, assinatura: { tipo: 'desenho', imagem } \| { tipo: 'digitada' }, geo? }` |
+| `POST /api/publico/assinar/:token/recusar` | `{ motivo? }` |
+
+### Cofre
+| | |
+|---|---|
+| `GET /api/cofre` | itens que a pessoa pode usar (o dono vê todos e quem tem permissão) |
+| `POST /api/cofre/totp` | `{ nome, sistema?, titular?, semente \| otpauth://..., consentimento: true }`; devolve um código para conferir com o celular. Só o dono |
+| `POST /api/cofre/certificados` | `{ nome, sistema?, arquivo_base64 (.pfx), senha, consentimento: true }`; lê titular, validade e impressão. Só o dono |
+| `POST /api/cofre/:id/codigo` | `{ sistema? }` → `{ codigo, expira_em_s }`. Dono ou pessoa liberada; 20 por 5 min; fica registrado |
+| `PUT /api/cofre/:id/permissoes` · `GET /api/cofre/:id/usos` · `POST /api/cofre/:id/baixar` · `DELETE /api/cofre/:id` | só o dono |
+
+Token de API não acessa `/api/cofre`. Precisa de `RITO_CHAVE_SEGREDOS`.

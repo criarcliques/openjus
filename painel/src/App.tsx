@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   BookMarked,
+  KanbanSquare,
+  KeyRound,
+  PenLine,
+  Zap,
   Send,
   Briefcase,
   Calculator,
@@ -69,6 +73,10 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import { PaginaPedagio } from './pages/Pedagio';
+import { PaginaQuadro } from './pages/Quadro';
+import { PaginaAssinaturas } from './pages/Assinaturas';
+import { PaginaCofre } from './pages/Cofre';
+import { PaginaAutomacao } from './pages/Automacao';
 import { MarcaRito } from './components/MarcaRito';
 import { CONTRIBUIDORES } from './lib/pedagio';
 import { marcarNotificacoes, notificacaoDaArea, useNotificacoes } from './lib/notificacoes-estado';
@@ -101,10 +109,12 @@ const MENU: ItemMenu[] = [
   { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'atendimento', icone: MessageCircle, visivel: () => true },
   { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: Bot, visivel: () => true },
   { id: 'agenda', rotulo: 'Agenda', grupo: 'atendimento', icone: CalendarDays, visivel: () => true },
+  { id: 'quadro', rotulo: 'Quadro', grupo: 'atendimento', icone: KanbanSquare, visivel: () => true },
   { id: 'clientes', rotulo: 'Clientes', grupo: 'atendimento', icone: Users, visivel: () => true },
   { id: 'contatos', rotulo: 'Contatos', grupo: 'atendimento', icone: UserPlus, visivel: () => true },
   { id: 'documentos', rotulo: 'Documentos', grupo: 'atendimento', icone: FileText, visivel: () => true },
   { id: 'campanhas', rotulo: 'Campanhas', grupo: 'atendimento', icone: Megaphone, visivel: () => true },
+  { id: 'assinaturas', rotulo: 'Assinaturas', grupo: 'atendimento', icone: PenLine, visivel: (s) => s.permissoes.juridico },
 
   { id: 'processos', rotulo: 'Processos', grupo: 'juridico', icone: Briefcase, visivel: (s) => s.permissoes.juridico },
   { id: 'prazos', rotulo: 'Pra fazer', grupo: 'juridico', icone: CalendarClock, visivel: (s) => s.permissoes.juridico },
@@ -112,6 +122,7 @@ const MENU: ItemMenu[] = [
   { id: 'pecas', rotulo: 'Peças', grupo: 'juridico', icone: FileSignature, visivel: (s) => s.permissoes.juridico },
   { id: 'peticoes', rotulo: 'Petições', grupo: 'juridico', icone: Send, visivel: (s) => s.permissoes.juridico },
   { id: 'jurisprudencia', rotulo: 'Jurisprudência', grupo: 'juridico', icone: BookMarked, visivel: (s) => s.permissoes.juridico },
+  { id: 'automacao', rotulo: 'Automação de publicações', grupo: 'juridico', icone: Zap, visivel: (s) => s.permissoes.juridico },
   { id: 'jurimetria', rotulo: 'Jurimetria', grupo: 'gestao', icone: Scale, visivel: (s) => s.permissoes.advogado },
 
   // Financeiro é um item só: contratos, recebimentos, horas, despesas e faturas ficam na lista única da tela
@@ -126,6 +137,7 @@ const MENU: ItemMenu[] = [
   { id: 'equipe', rotulo: 'Pessoas e acessos', grupo: 'escritorio', icone: UserCog, visivel: (s) => s.permissoes.admin },
   { id: 'cargos', rotulo: 'Cargos', grupo: 'escritorio', icone: BadgeCheck, visivel: (s) => s.permissoes.admin },
   { id: 'auditoria', rotulo: 'Auditoria', grupo: 'escritorio', icone: ShieldCheck, visivel: (s) => s.permissoes.admin },
+  { id: 'cofre', rotulo: 'Cofre', grupo: 'escritorio', icone: KeyRound, visivel: () => true },
   { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: MessagesSquare, visivel: () => true },
   { id: 'pedagio', rotulo: 'Pedágio', grupo: 'escritorio', icone: HeartHandshake, visivel: () => CONTRIBUIDORES.length > 0 },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: Settings, visivel: () => true },
@@ -135,6 +147,7 @@ const MENU: ItemMenu[] = [
 // da busca ⌘K (a API recusa de qualquer jeito: api/src/cargos.js). Configurações fica sempre (tem "Minha conta").
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
+  quadro: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
   processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
   financeiro: 'financeiro', honorarios: 'financeiro', horas: 'financeiro', despesas: 'financeiro', faturamento: 'financeiro',
@@ -153,6 +166,7 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
   processos: [
     { id: 'processos', rotulo: 'Todos os processos' },
     { id: 'prazos' }, { id: 'intimacoes' }, { id: 'pecas', rotulo: 'Peças e petições' },
+    { id: 'automacao', rotulo: 'Automação', separar: true },
   ],
   clientes: [
     { id: 'clientes', rotulo: 'Visão geral' },
@@ -428,7 +442,7 @@ export function App() {
   if (verificando) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f5f5f3] rito-shell text-sm text-neutral-500">
-        Carregando painel do Rito...
+        Carregando painel do OpenJus...
       </div>
     );
   }
@@ -529,24 +543,22 @@ export function App() {
               mostrarTooltip(e.currentTarget, 'rito', { subtitulo: sessao.conta.nome })
             }
             onBlur={() => setTooltipRail(null)}
-            aria-label={`Rito — ${sessao.conta.nome}`}
+            aria-label={`OpenJus — ${sessao.conta.nome}`}
             className={`flex items-center transition cursor-pointer ${
               sidebarCurta
                 ? 'w-10 h-10 rounded-2xl justify-center hover:scale-105 active:scale-95'
                 : 'w-full gap-2.5 px-2 py-1.5 rounded-2xl hover:bg-black/[0.035] [html.tema-escuro_&]:hover:bg-white/[0.05] text-left'
             }`}
           >
-            <MarcaRito
-              bater={secao}
-              className="w-9 h-9 rounded-[12px] shadow-[0_4px_12px_-4px_rgba(21,24,30,0.3)] shrink-0"
-            />
+            {sidebarCurta && <MarcaRito bater={secao} className="w-9 h-9 shrink-0" />}
             {!sidebarCurta && (
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] text-neutral-400 leading-none truncate">
                   {sessao.conta.nome}
                 </div>
-                <div className="font-marca text-[17px] font-semibold tracking-tight leading-tight text-[#15181e] rito-texto-principal mt-0.5">
-                  Rito
+                <div className="mt-1">
+                  <img src="/marca/openjus-horizontal.png" alt="OpenJus" className="oj-wordmark oj-wordmark-claro" />
+                  <img src="/marca/openjus-horizontal-negativo.png" alt="OpenJus" className="oj-wordmark oj-wordmark-escuro" />
                 </div>
               </div>
             )}
@@ -999,6 +1011,10 @@ export function App() {
               {(secao === 'pecas' || secao === 'peticoes') && <Pagina><PaginaPecas key={secao} sessao={sessao} buscaGlobal={busca} inicial={secao === 'peticoes' ? 'peticoes' : 'pecas'} /></Pagina>}
               {secao === 'intimacoes' && <Pagina><PaginaIntimacoes sessao={sessao} buscaGlobal={busca} /></Pagina>}
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
+              {secao === 'quadro' && <PaginaQuadro sessao={sessao} onAtualizarResumo={atualizarResumo} />}
+              {secao === 'assinaturas' && <PaginaAssinaturas />}
+              {secao === 'cofre' && <PaginaCofre sessao={sessao} />}
+              {secao === 'automacao' && <PaginaAutomacao sessao={sessao} />}
               {secao === 'jurisprudencia' && sessao.permissoes.juridico && <Pagina><PaginaJurisprudencia sessao={sessao} /></Pagina>}
               
               {secao === 'assistente' && <Pagina><PaginaAssistente sessao={sessao} /></Pagina>}

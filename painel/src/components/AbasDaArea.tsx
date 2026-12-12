@@ -4,6 +4,7 @@ import type { SecaoDestino } from './RadarInicio';
 /** tela → área do menu que a mostra (a área é a tela "líder", que fica no menu) */
 export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   prazos: 'processos',
+  automacao: 'processos',
   intimacoes: 'processos',
   pecas: 'processos',
   peticoes: 'processos',

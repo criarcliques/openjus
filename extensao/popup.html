@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>OpenJus Cofre</title>
+<style>
+  :root { --ink:#171C23; --graphite:#303A46; --amber:#F5AD28; --paper:#F5F3EE; --muted:#606974; --line:#D8D9D6; --danger:#B32936; }
+  * { box-sizing: border-box; } body { margin: 0; width: 320px; background: var(--paper); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; font-weight: 700; } header img { width: 22px; height: 22px; border-radius: 5px; }
+  main { padding: 8px 16px 16px; display: grid; gap: 10px; }
+  label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; }
+  input { height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font: inherit; background: #fff; }
+  button { min-height: 40px; border: 0; border-radius: 8px; padding: 0 14px; font: 600 13.5px system-ui, sans-serif; cursor: pointer; background: var(--graphite); color: #fff; }
+  button.principal { background: var(--amber); color: var(--ink); }
+  button:focus-visible, input:focus-visible { outline: 3px solid rgba(245,173,40,.8); outline-offset: 2px; }
+  .item { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .item b { display: block; } .item small { color: var(--muted); }
+  .codigo { font: 500 20px ui-monospace, monospace; letter-spacing: .06em; }
+  #aviso { font-size: 12.5px; color: var(--muted); min-height: 18px; } #aviso.erro { color: var(--danger); }
+</style>
+</head>
+<body>
+<header><img src="icone-48.png" alt="">OpenJus Cofre</header>
+<main>
+  <label>Endereço do OpenJus do escritório
+    <input id="servidor" type="url" placeholder="https://openjus.seuescritorio.com.br" autocomplete="off">
+  </label>
+  <button id="salvar" class="principal">Salvar e conectar</button>
+  <div id="lista" aria-live="polite"></div>
+  <div id="aviso" role="status"></div>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

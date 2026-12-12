@@ -215,7 +215,7 @@ function PrimeiraConta({ onAutenticado }: Props) {
         {passo === 'comunidade' && (
           <>
             <h2>Quem fez o Rito</h2>
-            <p className="k-auth-texto-p">O Rito nasceu de um desafio no X e foi construído por essa turma. Siga cada um para continuar.</p>
+            <p className="k-auth-texto-p">O OpenJus é construído sobre o Rito, sistema aberto que nasceu de um desafio no X e foi feito por essa turma. Siga cada um para continuar.</p>
             <div className="k-auth-pessoas">
               {CONTRIBUIDORES.map((c) => {
                 const ok = seguidos.includes(c.x.toLowerCase());
@@ -271,8 +271,7 @@ function Lateral({ children }: { children: ReactNode }) {
   return (
     <section className="k-auth-texto">
       <div className="k-auth-marca">
-        <img src="/favicon.svg" alt="" className="w-10 h-10 rounded-xl" />
-        <span>Rito</span>
+        <img src="/marca/openjus-horizontal-negativo.png" alt="OpenJus" style={{ height: 34, width: 'auto' }} />
       </div>
       {children}
     </section>
