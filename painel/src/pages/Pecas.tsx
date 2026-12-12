@@ -4,46 +4,8 @@
  * O texto vai e volta como documento JSON (blocos e trechos), nunca HTML; o texto das leis entra na folha como texto.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  AlertTriangle,
-  AlignCenter,
-  AlignJustify,
-  AlignLeft,
-  AlignRight,
-  ArrowLeft,
-  Bold,
-  BookOpen,
-  Braces,
-  CalendarDays,
-  CheckCircle2,
-  Download,
-  FilePlus2,
-  LayoutTemplate,
-  Image as ImageIcon,
-  ImagePlus,
-  Italic,
-  List,
-  ListOrdered,
-  PanelRightClose,
-  PanelRightOpen,
-  Plus,
-  Pilcrow,
-  Printer,
-  Redo2,
-  RemoveFormatting,
-  Scale,
-  Search,
-  SeparatorHorizontal,
-  ShieldCheck,
-  Trash2,
-  Underline,
-  Undo2,
-  X,
-  ZoomIn,
-  ZoomOut,
-  FileText as IconeFileText,
-  Send as IconeSend,
-} from 'lucide-react';
+import { AlertTriangle, AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, BookOpen, Braces, CalendarDays, CheckCircle2, Download, FilePlus2, LayoutTemplate, Image as ImageIcon, ImagePlus, Italic, List, ListOrdered, PanelRightClose, PanelRightOpen, Plus, Pilcrow, Printer, Redo2, RemoveFormatting, Search, SeparatorHorizontal, ShieldCheck, Trash2, Underline, Undo2, X, ZoomIn, ZoomOut, FileText as IconeFileText, Send as IconeSend } from 'lucide-react';
+import { OjJurisprudencia } from '../ui/icones';
 import {
   clientesApi,
   ErroApi,
@@ -1048,7 +1010,7 @@ function BuscarLeis({ onCitar }: { onCitar: (texto: string, referencia: string) 
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2 text-xs font-semibold text-[#1c2026]">
-        {juris ? <Scale className="w-4 h-4 text-neutral-500" /> : <BookOpen className="w-4 h-4 text-neutral-500" />}
+        {juris ? <OjJurisprudencia className="w-4 h-4 text-neutral-500" /> : <BookOpen className="w-4 h-4 text-neutral-500" />}
         {juris ? 'Buscar jurisprudência' : 'Buscar na legislação'}
       </div>
       <div className="grid grid-cols-2 gap-0.5 rounded-full bg-[#f3f1ec] p-1" role="tablist" aria-label="O que buscar">

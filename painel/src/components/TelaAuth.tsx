@@ -2,7 +2,7 @@
 // Instalação nova, sem nenhum escritório no banco: abre o passo a passo da primeira conta (escritório → você →
 // acesso → quem fez o Rito → revisar). O servidor só aceita esse cadastro enquanto não existe escritório.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Building2, CalendarClock, Check, ExternalLink, KeyRound, MessageCircle, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Check, ExternalLink, KeyRound, UserRound, Users } from 'lucide-react';
 import { authApi, ErroApi, type SessaoRito } from '../lib/api';
 import { CONTRIBUIDORES, linkSeguir } from '../lib/pedagio';
 
@@ -18,10 +18,12 @@ export function TelaAuth({ onAutenticado }: Props) {
 
   return (
     <div className="k-auth sl-palco k-pagina">
-      {/* ilustração da marca: a porta aberta e o caminho âmbar (public/ilustra/entrada.webp) */}
-      <img className="k-auth-foto" src="/ilustra/entrada.webp" alt="" />
-      <div className="k-auth-veu" />
-      {estado && (estado.primeira_conta ? <PrimeiraConta onAutenticado={onAutenticado} /> : <Entrar onAutenticado={onAutenticado} />)}
+      {estado ? (estado.primeira_conta ? <PrimeiraConta onAutenticado={onAutenticado} /> : <Entrar onAutenticado={onAutenticado} />) : <div className="k-auth-palco" />}
+      {/* gravura da marca (Guia 2.0, "Arcada · login"): a varanda diante do Capibaribe. Decorativa: o texto fica fora da imagem */}
+      <div className="k-auth-arte" aria-hidden="true">
+        <img className="k-auth-foto" src="/ilustra/arcada.webp" alt="" />
+        <p className="k-auth-lema">Menos gestão.<br />Mais advocacia<span>.</span></p>
+      </div>
     </div>
   );
 }
@@ -48,16 +50,10 @@ function Entrar({ onAutenticado }: Props) {
 
   return (
     <div className="k-auth-palco">
-      <Lateral>
-        <h1>O escritório em ordem, sem perder <em>um prazo</em>.</h1>
-        <ul className="k-auth-pontos">
-          <li><CalendarClock className="w-4 h-4" strokeWidth={1.8} /><span><b>Radar</b>prazos e intimações do dia</span></li>
-          <li><MessageCircle className="w-4 h-4" strokeWidth={1.8} /><span><b>WhatsApp</b>um número por equipe</span></li>
-          <li><ShieldCheck className="w-4 h-4" strokeWidth={1.8} /><span><b>Cargos</b>cada um vê o que precisa</span></li>
-        </ul>
-      </Lateral>
+      <Lateral />
       <form onSubmit={enviar} className="k-auth-form k-auth-cartao">
-        <h2>Entrar</h2>
+        <h2>Boas-vindas de volta<span className="k-auth-ponto">.</span></h2>
+        <p className="k-auth-texto-p">Entre para ver os prazos, as conversas e os honorários do escritório.</p>
         <label className="k-campo">
           <span>E-mail</span>
           <input className="k-input" type="email" required autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -267,11 +263,12 @@ function PrimeiraConta({ onAutenticado }: Props) {
   );
 }
 
-function Lateral({ children }: { children: ReactNode }) {
+function Lateral({ children }: { children?: ReactNode }) {
   return (
     <section className="k-auth-texto">
       <div className="k-auth-marca">
-        <img src="/marca/openjus-horizontal-negativo.png" alt="OpenJus" style={{ height: 34, width: 'auto' }} />
+        <img className="oj-wordmark-claro" src="/marca/openjus-horizontal.png" alt="OpenJus" />
+        <img className="oj-wordmark-escuro" src="/marca/openjus-horizontal-negativo.png" alt="OpenJus" />
       </div>
       {children}
     </section>

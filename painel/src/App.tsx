@@ -3,7 +3,6 @@ import {
                     CalendarDays,
   ChevronLeft,
   ChevronRight,
-      Gavel,
   LogOut,
   Menu,
     Moon,
@@ -863,7 +862,6 @@ export function App() {
                           >
                             {aqui && (
                               <span aria-hidden="true" className="rito-martelinho absolute -left-[7px] top-1/2 -translate-y-1/2 w-[15px] h-[15px] rounded-full bg-[#17191e] text-white flex items-center justify-center [html.tema-escuro_&]:bg-white [html.tema-escuro_&]:text-[#17191e]">
-                                <Gavel className="w-[9px] h-[9px]" strokeWidth={2.4} />
                               </span>
                             )}
                             <span className="truncate">{sb.rotulo}</span>

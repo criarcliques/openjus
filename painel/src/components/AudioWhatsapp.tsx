@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CornerDownLeft, FileText, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import { OjResposta, OjTranscricao } from '../ui/icones';
 import { ErroApi } from '../lib/api';
 import { atendimentoWhatsappApi, type SituacaoTranscricao, type WaAnaliseAudio, type WaMidia, type WaTranscricao } from '../lib/api-atendimento';
 import { urlDaMidia } from './MidiaWhatsapp';
@@ -71,7 +72,7 @@ export function AudioNaMensagem({ midia, clara, onUsarResposta }: { midia: WaMid
 
       {!t?.estado && (
         <button type="button" className={`${botao} mt-1.5`} onClick={() => void transcrever()}>
-          <FileText className="h-3 w-3" /> Transcrever
+          <OjTranscricao className="h-3.5 w-3.5" /> Transcrever
         </button>
       )}
       {t?.estado === 'fila' && (
@@ -97,7 +98,7 @@ export function AudioNaMensagem({ midia, clara, onUsarResposta }: { midia: WaMid
           </p>
           {!!t.texto?.trim() && !aberta && (
             <button type="button" className={`${botao} mt-2`} onClick={() => void analisar()}>
-              <Sparkles className="h-3 w-3" /> Ver análise do áudio
+              <OjResposta className="h-3.5 w-3.5" /> Ver análise do áudio
             </button>
           )}
         </div>
@@ -140,12 +141,12 @@ function Analise({ a, clara, botao, fraco, onUsar, onRefazer }: {
       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
         {a.sugestao && onUsar && (
           <button type="button" className={botao} onClick={() => onUsar(a.sugestao)}>
-            <CornerDownLeft className="h-3 w-3" /> Usar resposta
+            <OjResposta className="h-3.5 w-3.5" /> Revisar resposta
           </button>
         )}
         <button type="button" className={botao} onClick={onRefazer}><RefreshCw className="h-3 w-3" /> Refazer</button>
       </div>
-      <p className={`text-[10px] ${fraco}`}>Sugestão feita por IA a partir da transcrição. Revise antes de enviar: nada sai sem você.</p>
+      <p className={`text-[10px] ${fraco}`}>Sugestão feita por IA a partir da transcrição. “Revisar resposta” leva o texto para a caixa de mensagem: nada sai sem você.</p>
     </div>
   );
 }

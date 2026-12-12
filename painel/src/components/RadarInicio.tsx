@@ -1,23 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Activity,
-  AlertTriangle,
-  ArrowUpRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Hourglass,
-  Inbox,
-  CalendarDays,
-  ChevronDown,
-  FileText,
-  Gavel,
-  Landmark,
-  RefreshCw,
-  Scale,
-  Users,
-} from 'lucide-react';
+import { Activity, AlertTriangle, ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Hourglass, Inbox, CalendarDays, ChevronDown, FileText, RefreshCw, Users, Building2 } from 'lucide-react';
+import { OjIntimacao, OjJurisprudencia } from '../ui/icones';
 import {
   api,
   clientesApi,
@@ -324,7 +307,7 @@ function Mostrador({ quando, progresso }: { quando: string | null | undefined; p
             <span>{mes}</span>
           </>
         ) : (
-          <Scale className="w-7 h-7 opacity-80" />
+          <OjJurisprudencia className="w-7 h-7 opacity-80" />
         )}
       </div>
     </div>
@@ -635,7 +618,7 @@ export function RadarInicio({ sessao, buscaGlobal, onIrPara, onAtualizarResumo }
         {/* ========== Bancada: a pauta do dia ========== */}
         <article className="sl-card sl-bancada">
           <CabecalhoCard
-            icone={<Gavel className="w-4 h-4" />}
+            icone={<OjIntimacao className="w-4 h-4" />}
             titulo="Pauta do dia"
             extra={
               <div className="sl-tribunais">
@@ -763,7 +746,7 @@ export function RadarInicio({ sessao, buscaGlobal, onIrPara, onAtualizarResumo }
           >
             <div className="sl-tribuna-cab">
               <span className="sl-cab-icone">
-                <Scale className="w-4 h-4" />
+                <OjJurisprudencia className="w-4 h-4" />
               </span>
               <span className="mr-auto">Com a palavra</span>
               {itens.length > 1 && (
@@ -846,7 +829,7 @@ export function RadarInicio({ sessao, buscaGlobal, onIrPara, onAtualizarResumo }
 
           <article className="sl-card">
             <CabecalhoCard
-              icone={<Landmark className="w-4 h-4" />}
+              icone={<Building2 className="w-4 h-4" />}
               titulo="Cartório"
               onAbrir={() => onIrPara('intimacoes')}
             />

@@ -1,7 +1,8 @@
 // PRA FAZER — prazos abertos, intimações novas e petições a protocolar numa lista só.
 // O calendário de prazos é outra forma de ver a mesma coisa (botão Lista | Calendário).
 import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, CalendarClock, Check, Gavel, ListChecks, Send } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarClock, Check, ListChecks, Send } from 'lucide-react';
+import { OjIntimacao } from '../ui/icones';
 import { ErroApi, prazosApi, type Prazo, type SessaoRito } from '../lib/api';
 import { intimacoesApi, type IntimacaoResumo } from '../lib/api-intimacoes';
 import { peticoesApi, type Peticao } from '../lib/api-peticoes';
@@ -93,7 +94,7 @@ export function PaginaPraFazer({ sessao, onAtualizarResumo }: { sessao: SessaoRi
   const colunas: Coluna<Item>[] = [
     { id: 'quando', titulo: 'Quando', largura: 130, celula: (f) => <Pilula tom={f.situacao.tom}>{f.situacao.rotulo}</Pilula> },
     { id: 'item', titulo: 'O que fazer', celula: (f) => {
-      const I = f.tipo === 'prazo' ? CalendarClock : f.tipo === 'intimacao' ? Gavel : Send;
+      const I = f.tipo === 'prazo' ? CalendarClock : f.tipo === 'intimacao' ? OjIntimacao : Send;
       return (
         <div className="k-celula-nome">
           <I className="w-4 h-4 shrink-0 k-suave" strokeWidth={1.7} />
