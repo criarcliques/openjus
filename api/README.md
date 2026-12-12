@@ -969,3 +969,12 @@ Migração: `migracoes/059_openjus_v2.sql`. Testes: `testes/openjus-v2.test.js`.
 Motor em `src/raiox-motor.js` (funções puras; todas as premissas estão no topo do arquivo). Travas: uma OAB ativa em um escritório só,
 teto de `RAIOX_MAX_OABS` (5) por escritório contando as removidas, OAB de fora da equipe só pelo responsável, sem token de API.
 A prova de titularidade da OAB ainda não existe. Migração `060_raio_x.sql`, testes em `testes/raiox.test.js`.
+
+Segunda rodada do Raio-X (`migracoes/061_raiox_exito_documentos.sql`, `src/raiox-leitura.js`):
+
+| Rota | O que faz |
+|---|---|
+| `POST /api/raio-x/documentos/analisar` `{ numero_cnj, arquivo }` | Lê o PDF (sentença, cumprimento, autos) e devolve os valores encontrados com o trecho de origem. Não grava e não guarda o arquivo. |
+| `PUT /api/raio-x/valores` · `DELETE /api/raio-x/valores/:numero` | Confirma (ou apaga) condenação, valor da causa e sucumbência de um processo. |
+
+A taxa de êxito sai das sentenças de 1º grau lidas no DJEN (`resultadoDe`, `medirExito`); com poucas sentenças é puxada para 60%.

@@ -258,10 +258,11 @@ async function popular() {
           for (let i = 0; i < 18; i++) {
             const [classe, trib, reu, sinais] = RX[(i + k * 5) % RX.length];
             const cnj = gerarCnjFicticio(String(1000 + k * 100 + i).padStart(7, '0'), '2099', trib === 'TRT2' ? '5' : trib === 'TRF3' ? '4' : '8', trib === 'TRT2' ? '02' : trib === 'TRF3' ? '03' : '26', '0000');
-            await query(`INSERT INTO raiox_processos (oab_id, numero_limpo, numero_cnj, tribunal, classe, orgao, primeira_pub, ultima_pub, publicacoes, distribuido_em, sinais, partes)
-              VALUES ($1, $2, $3, $4, $5, 'Vara de demonstração', (now() - make_interval(days => $6))::date, (now() - make_interval(days => $7))::date, 3, (now() - make_interval(days => $6))::date, $8, $9)`,
+            await query(`INSERT INTO raiox_processos (oab_id, numero_limpo, numero_cnj, tribunal, classe, orgao, primeira_pub, ultima_pub, publicacoes, distribuido_em, sinais, partes, resultado, resultado_em)
+              VALUES ($1, $2, $3, $4, $5, 'Vara de demonstração', (now() - make_interval(days => $6))::date, (now() - make_interval(days => $7))::date, 3, (now() - make_interval(days => $6))::date, $8, $9, $10, CASE WHEN $10::text IS NULL THEN NULL ELSE (now() - make_interval(days => 90))::date END)`,
             [o.id, cnj.limpo, cnj.formatado, trib, classe, 20 + ((i * 37 + k * 11) % 700), i === 7 ? 230 : 3 + (i % 25), JSON.stringify(sinais),
-              JSON.stringify([{ nome: 'Cliente de demonstração (teste)', polo: 'A' }, { nome: reu, polo: 'P' }])]);
+              JSON.stringify([{ nome: 'Cliente de demonstração (teste)', polo: 'A' }, { nome: reu, polo: 'P' }]),
+              sinais.cumprimento ? (i % 4 === 0 ? 'parcial' : 'procedente') : i % 6 === 2 ? 'improcedente' : i % 6 === 4 ? 'acordo' : null]);
           }
         }
 

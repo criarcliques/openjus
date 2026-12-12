@@ -12,6 +12,9 @@ import { consultarComunicacoes, normalizarComunicacao, ErroDjen } from './djen.j
 import { emSegundoPlano } from './intimacoes.js';
 import { avaliarPendentes } from './credito-judicial.js';
 import { hoje } from './datas.js';
+import { lerValoresDoTexto, medirExito, resultadoDe } from './raiox-leitura.js';
+import { lerPdfEmWorker, ErroLeitura } from './pdf-worker.js';
+import { lerNumeroCnj } from './cnj.js';
 import { CFG, ORDEM_FASES, PREMISSAS, lerFase, lerMateria, lerReu, pontuarCarteira } from './raiox-motor.js';
 
 export const MAX_OABS = Number(process.env.RAIOX_MAX_OABS) || 5;
@@ -59,11 +62,13 @@ export async function varrerOab(contaId, oabId, { fetchFn, agora = new Date() } 
         const c = bruto.numero_limpo ? bruto : normalizarComunicacao(bruto);
         if (!c.numero_limpo || c.numero_limpo.length !== 20 || c.cancelada) continue;
         const a = porProcesso.get(c.numero_limpo) || { numero_limpo: c.numero_limpo, numero_cnj: c.numero_cnj, tribunal: c.sigla_tribunal, classe: c.nome_classe, orgao: c.nome_orgao,
-          primeira: c.data_disponibilizacao, ultima: c.data_disponibilizacao, n: 0, distribuido: null, sinais: {}, partes: [] };
+          primeira: c.data_disponibilizacao, ultima: c.data_disponibilizacao, n: 0, distribuido: null, sinais: {}, partes: [], resultado: null, resultado_em: null };
         a.n += 1;
         if (c.data_disponibilizacao && (!a.primeira || c.data_disponibilizacao < a.primeira)) a.primeira = c.data_disponibilizacao;
         if (c.data_disponibilizacao && (!a.ultima || c.data_disponibilizacao > a.ultima)) { a.ultima = c.data_disponibilizacao; a.classe = c.nome_classe || a.classe; a.orgao = c.nome_orgao || a.orgao; }
         if (/distribui/.test(semAcento(c.tipo_comunicacao)) && c.data_disponibilizacao) a.distribuido = c.data_disponibilizacao;
+        const res = resultadoDe(c);
+        if (res && c.data_disponibilizacao && (!a.resultado_em || c.data_disponibilizacao >= a.resultado_em)) { a.resultado = res; a.resultado_em = c.data_disponibilizacao; }
         const s = sinaisDe(c);
         for (const k of Object.keys(s)) if (s[k]) a.sinais[k] = true;
         if (!a.partes.length && c.destinatarios?.length) a.partes = c.destinatarios.slice(0, 12);
@@ -85,9 +90,9 @@ export async function varrerOab(contaId, oabId, { fetchFn, agora = new Date() } 
     await query('DELETE FROM raiox_processos WHERE oab_id = $1', [o.id]);
     const lista = [...porProcesso.values()];
     for (let i = 0; i < lista.length; i += 200) {
-      await query(`INSERT INTO raiox_processos (oab_id, numero_limpo, numero_cnj, tribunal, classe, orgao, primeira_pub, ultima_pub, publicacoes, distribuido_em, sinais, partes)
-        SELECT $1, x.numero_limpo, x.numero_cnj, x.tribunal, x.classe, x.orgao, x.primeira::date, x.ultima::date, x.n, x.distribuido::date, x.sinais, x.partes
-        FROM jsonb_to_recordset($2::jsonb) AS x(numero_limpo text, numero_cnj text, tribunal text, classe text, orgao text, primeira text, ultima text, n int, distribuido text, sinais jsonb, partes jsonb)
+      await query(`INSERT INTO raiox_processos (oab_id, numero_limpo, numero_cnj, tribunal, classe, orgao, primeira_pub, ultima_pub, publicacoes, distribuido_em, sinais, partes, resultado, resultado_em)
+        SELECT $1, x.numero_limpo, x.numero_cnj, x.tribunal, x.classe, x.orgao, x.primeira::date, x.ultima::date, x.n, x.distribuido::date, x.sinais, x.partes, x.resultado, x.resultado_em::date
+        FROM jsonb_to_recordset($2::jsonb) AS x(numero_limpo text, numero_cnj text, tribunal text, classe text, orgao text, primeira text, ultima text, n int, distribuido text, sinais jsonb, partes jsonb, resultado text, resultado_em text)
         ON CONFLICT (conta_id, oab_id, numero_limpo) DO NOTHING`, [o.id, JSON.stringify(lista.slice(i, i + 200))]);
     }
     await query(`UPDATE raiox_oabs SET situacao = 'pronta', progresso = 100, varrida_em = now(), titular_nome = COALESCE($2, titular_nome) WHERE id = $1`, [o.id, titular]);
@@ -122,11 +127,18 @@ export async function montarCarteira(oabIds, { agora = new Date() } = {}) {
   // 2. processos vistos no DJEN das OABs escolhidas
   const vistos = oabIds.length ? await linhas(`SELECT rp.*, o.numero AS oab_numero, o.uf AS oab_uf FROM raiox_processos rp JOIN raiox_oabs o ON o.id = rp.oab_id
     WHERE rp.oab_id = ANY($1) AND o.removida_em IS NULL ORDER BY rp.ultima_pub DESC NULLS LAST LIMIT 20000`, [oabIds]) : [];
+  // valores que o advogado confirmou (documento enviado ou digitado)
+  const valores = new Map((await linhas('SELECT * FROM raiox_valores')).map((v) => [v.numero_limpo, v]));
+  const doc = (numero) => { const v = valores.get(numero); return v ? { condenacao: Number(v.condenacao_centavos || 0) / 100, causa: Number(v.valor_causa_centavos || 0) / 100, sucumbencia_pct: v.sucumbencia_pct ? Number(v.sucumbencia_pct) : 0, fonte: v.fonte } : null; };
+  // sentenças já guardadas em Intimações (processos cadastrados): entram na medida do êxito
+  const sentencas = await linhas(`SELECT DISTINCT ON (i.numero_limpo) i.numero_limpo, i.tipo_documento, i.texto, i.data_disponibilizacao FROM intimacoes i
+    WHERE i.tipo_documento ILIKE 'senten%' AND NOT i.cancelada AND i.data_disponibilizacao > now() - interval '36 months' ORDER BY i.numero_limpo, i.data_disponibilizacao DESC LIMIT 5000`);
+  const resultadoCad = new Map(sentencas.map((s) => [s.numero_limpo, resultadoDe(s)]).filter(([, r]) => r));
   const porNumero = new Map();
   for (const v of vistos) {
     const a = porNumero.get(v.numero_limpo);
     if (!a) porNumero.set(v.numero_limpo, { ...v, oabs: [`${v.oab_numero}/${v.oab_uf}`] });
-    else { a.oabs.push(`${v.oab_numero}/${v.oab_uf}`); a.sinais = { ...v.sinais, ...a.sinais }; }
+    else { a.oabs.push(`${v.oab_numero}/${v.oab_uf}`); a.sinais = { ...v.sinais, ...a.sinais }; if (!a.resultado && v.resultado) { a.resultado = v.resultado; a.resultado_em = v.resultado_em; } }
   }
   const iso = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
   const processos = [];
@@ -142,7 +154,9 @@ export async function montarCarteira(oabIds, { agora = new Date() } = {}) {
       numero_cnj: p.numero_cnj, processo_id: p.id, origem: 'cadastrado', oabs: dj?.oabs || [], tribunal: p.tribunal, classe: p.classe || dj?.classe || null,
       materia: lerMateria({ classe: p.classe || dj?.classe, assuntos: p.assuntos, tribunal: p.tribunal, orgao: p.orgao_julgador, partes }),
       fase: lerFase({ classe: p.classe || dj?.classe, grau: p.grau, sinais }), ...reuDe(partes, p.clientes || []),
-      cliente: p.clientes?.[0] || null, polo: p.polo === 'passivo' ? 'passivo' : 'ativo', valor_causa: Number(p.valor_causa) || 0,
+      cliente: p.clientes?.[0] || null, polo: p.polo === 'passivo' ? 'passivo' : 'ativo', valor_causa: doc(p.numero_limpo)?.causa || Number(p.valor_causa) || 0,
+      condenacao: doc(p.numero_limpo)?.condenacao || 0, sucumbencia_pct: doc(p.numero_limpo)?.sucumbencia_pct || 0, valor_documento: !!doc(p.numero_limpo), numero_limpo: p.numero_limpo,
+      resultado: resultadoCad.get(p.numero_limpo) || dj?.resultado || null,
       percentual_contrato: c?.modalidade === 'exito' && Number(c.pct) > 0 ? Number(c.pct) : null,
       honorario_fixo_centavos: c && c.modalidade !== 'exito' ? Number(c.valor) || 0 : 0,
       parado: !!ult && ult < dia180, suspenso: !!p.suspenso || !!sinais.suspenso, ultima: ult,
@@ -155,13 +169,14 @@ export async function montarCarteira(oabIds, { agora = new Date() } = {}) {
     processos.push({
       numero_cnj: v.numero_cnj || v.numero_limpo, processo_id: null, origem: 'djen', oabs: v.oabs, tribunal: v.tribunal, classe: v.classe,
       materia: lerMateria({ classe: v.classe, tribunal: v.tribunal, orgao: v.orgao, partes: v.partes }), fase: lerFase({ classe: v.classe, sinais: v.sinais || {} }),
-      ...reuDe(v.partes), cliente: null, polo: 'ativo', valor_causa: 0, percentual_contrato: null, honorario_fixo_centavos: 0,
+      ...reuDe(v.partes), cliente: null, polo: 'ativo', valor_causa: doc(v.numero_limpo)?.causa || 0, percentual_contrato: null, honorario_fixo_centavos: 0,
+      condenacao: doc(v.numero_limpo)?.condenacao || 0, sucumbencia_pct: doc(v.numero_limpo)?.sucumbencia_pct || 0, valor_documento: !!doc(v.numero_limpo), numero_limpo: v.numero_limpo, resultado: v.resultado || null,
       parado: !!iso(v.ultima_pub) && iso(v.ultima_pub) < dia180, suspenso: !!v.sinais?.suspenso, ultima: iso(v.ultima_pub),
     });
     // data de ajuizamento: a lista de distribuição do DJEN; sem ela, a 1ª publicação só vale se for do ano do número
     datas.push(iso(v.distribuido_em) || (primeira && Number(primeira.slice(0, 4)) === ano ? primeira : null));
   }
-  return { processos, datas, cadastrados: cad.length, so_djen: porNumero.size };
+  return { processos, datas, cadastrados: cad.length, so_djen: porNumero.size, exito: medirExito(processos, { neutro: CFG.exitoNeutro }) };
 }
 
 function apresentar(res, extra) {
@@ -179,15 +194,17 @@ function apresentar(res, extra) {
     fatores: res.fatores, ritmo: res.ritmo, exito_premissa: res.exito, sem_valor: res.sem_valor, lastro_estimado_centavos: brl(res.lastro_estimado),
     fases, materias: por('materia', PREMISSAS.materia).sort((a, b) => b.n - a.n), reus,
     processos: res.processos.sort((a, b) => b.lastro - a.lastro).slice(0, 1500).map((p) => ({
-      numero_cnj: p.numero_cnj, processo_id: p.processo_id, origem: p.origem, oabs: p.oabs, tribunal: p.tribunal, classe: p.classe, cliente: p.cliente,
+      numero_cnj: p.numero_cnj, processo_id: p.processo_id, origem: p.origem, resultado: p.resultado || null, condenacao_centavos: brl(p.condenacao || 0), sucumbencia_pct: p.sucumbencia_pct || null, oabs: p.oabs, tribunal: p.tribunal, classe: p.classe, cliente: p.cliente,
       materia: p.materia, materia_nome: PREMISSAS.materia[p.materia]?.nome, fase: p.fase, fase_nome: PREMISSAS.fase[p.fase]?.nome, reu: p.reu, reu_tipo: PREMISSAS.reu[p.reu]?.nome, reu_nome: p.reu_nome,
       polo: p.polo, valor_causa_centavos: brl(p.valor_causa), origem_valor: p.origem_valor, honorarios_centavos: brl(p.hNom), conv: p.conv, score: p.score, faixa: p.faixa,
       lastro_centavos: brl(p.lastro), meses: Math.round(p.t), p_exito: p.pExito, p_receb: p.pReceb, liquidez: p.liq, parado: p.parado, suspenso: p.suspenso, ultima: p.ultima,
     })),
     avisos: [
       'Simulação sem compromisso. Não é oferta nem aprovação de crédito.',
-      'Taxa de êxito do escritório ainda não é medida: o cálculo usa 60% para todos.',
-      ...(res.sem_valor ? [`${res.sem_valor} ${res.sem_valor === 1 ? 'processo está' : 'processos estão'} sem valor da causa: entram pela mediana da matéria, com desconto de 50%. Cadastre o valor ou o contrato de honorários para afinar.`] : []),
+      extra.exito.decididas ? `Taxa de êxito medida em ${extra.exito.decididas} ${extra.exito.decididas === 1 ? 'sentença' : 'sentenças'} do DJEN (${Math.round(extra.exito.taxa_medida * 100)}% favoráveis). Com poucas sentenças, o cálculo puxa a taxa para 60%: está usando ${Math.round(extra.exito.taxa_usada * 100)}%.`
+        : 'Nenhuma sentença com resultado legível nas publicações lidas: a taxa de êxito usa a premissa de 60%.',
+      'O resultado da sentença é lido por regra, só em 1º grau, e supõe o escritório no polo ativo quando o processo não está cadastrado.',
+      ...(res.sem_valor ? [`${res.sem_valor} ${res.sem_valor === 1 ? 'processo está' : 'processos estão'} sem valor: entram pela mediana da matéria, com desconto de 50%. Abra o processo na lista e envie a sentença ou o cumprimento de sentença para trocar a estimativa pelo valor real.`] : []),
       'A busca por OAB enxerga os processos com publicação no DJEN nos últimos 12 meses. Processo sem publicação no período só entra se estiver cadastrado.',
     ],
   };
@@ -257,16 +274,57 @@ export async function rotasRaioX(req, caminho, corpo, u, params) {
     return [200, { ok: true }];
   }
 
+  // documento do processo (sentença, cumprimento, autos): lê os valores e devolve para o advogado conferir. Não grava.
+  if (caminho === '/api/raio-x/documentos/analisar' && m === 'POST') {
+    const cnj = lerNumeroCnj(corpo.numero_cnj);
+    if (cnj.erro) falha(400, cnj.erro);
+    const b64 = String(corpo.arquivo?.base64 || '').replace(/^data:[^;]*;base64,/, '');
+    if (!b64) falha(400, 'Envie o PDF da sentença, do cumprimento de sentença ou dos autos.');
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') falha(400, 'O arquivo precisa ser um PDF.');
+    let paginas;
+    try { paginas = await lerPdfEmWorker(buf, { maxPaginas: 400 }); }
+    catch (e) { if (e instanceof ErroLeitura) falha(422, e.message); throw e; }
+    const texto = (paginas || []).map((p) => (typeof p === 'string' ? p : p?.texto || '')).join('\n');
+    if (texto.replace(/\s/g, '').length < 200) falha(422, 'Este PDF é uma imagem escaneada, sem texto para ler. Envie o PDF baixado do sistema do tribunal ou digite os valores.');
+    const lido = lerValoresDoTexto(texto);
+    const citado = texto.replace(/\D/g, '').includes(cnj.limpo);
+    return [200, { numero_cnj: cnj.formatado, paginas: paginas.length, ...lido, cita_o_processo: citado,
+      aviso: citado ? null : 'O número deste processo não aparece no documento. Confira se é o arquivo certo.' }];
+  }
+  // confirma os valores de um processo (vindos do documento ou digitados)
+  if (caminho === '/api/raio-x/valores' && m === 'PUT') {
+    const cnj = lerNumeroCnj(corpo.numero_cnj);
+    if (cnj.erro) falha(400, cnj.erro);
+    const num = (v, campo, max) => (v === null || v === undefined || v === '' ? null : inteiro(v, { campo, min: 0, max }));
+    const causa = num(corpo.valor_causa_centavos, 'o valor da causa', 100000000000);
+    const cond = num(corpo.condenacao_centavos, 'o valor da condenação', 100000000000);
+    const suc = corpo.sucumbencia_pct === null || corpo.sucumbencia_pct === undefined || corpo.sucumbencia_pct === '' ? null : Number(corpo.sucumbencia_pct);
+    if (suc !== null && !(suc >= 0 && suc <= 30)) falha(400, 'A sucumbência fica entre 0 e 30%.');
+    if (!causa && !cond) falha(400, 'Informe o valor da causa ou o valor da condenação.');
+    const trechos = Array.isArray(corpo.trechos) ? corpo.trechos.slice(0, 4).map((t) => String(t).slice(0, 400)) : [];
+    const v = await linha(`INSERT INTO raiox_valores (numero_limpo, valor_causa_centavos, condenacao_centavos, sucumbencia_pct, fonte, arquivo_nome, trechos, confirmado_por)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      ON CONFLICT (conta_id, numero_limpo) DO UPDATE SET valor_causa_centavos = EXCLUDED.valor_causa_centavos, condenacao_centavos = EXCLUDED.condenacao_centavos,
+        sucumbencia_pct = EXCLUDED.sucumbencia_pct, fonte = EXCLUDED.fonte, arquivo_nome = EXCLUDED.arquivo_nome, trechos = EXCLUDED.trechos, confirmado_por = EXCLUDED.confirmado_por, atualizado_em = now()
+      RETURNING *`, [cnj.limpo, causa, cond, suc, corpo.arquivo_nome ? 'documento' : 'manual', corpo.arquivo_nome ? String(corpo.arquivo_nome).slice(0, 200) : null, JSON.stringify(trechos), u.id]);
+    return [200, { valores: v }];
+  }
+  if ((r = caminho.match(/^\/api\/raio-x\/valores\/(\d{20})$/)) && m === 'DELETE') {
+    await query('DELETE FROM raiox_valores WHERE numero_limpo = $1', [r[1]]);
+    return [200, { ok: true }];
+  }
+
   if (caminho === '/api/raio-x/resultado' && m === 'GET') {
     const pedidas = String(params.get('oabs') || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
     const oabs = (await listar()).filter((o) => (pedidas.length ? pedidas.includes(o.id) : true));
     const prontas = oabs.filter((o) => o.situacao === 'pronta');
     const cart = await montarCarteira(prontas.map((o) => o.id));
-    const res = pontuarCarteira(cart.processos, cart.datas);
+    const res = pontuarCarteira(cart.processos, cart.datas, { exito: cart.exito.taxa_usada });
     await query('INSERT INTO raiox_consultas (usuario_id, oabs, processos, score, potencial_centavos, ip) VALUES ($1, $2, $3, $4, $5, $6)',
       [u.id, JSON.stringify(prontas.map((o) => `${o.numero}/${o.uf}`)), res.n, res.score, Math.round(res.potencial * 100), ipDe(req)]);
     return [200, apresentar(res, { oabs: prontas.map((o) => ({ id: o.id, numero: o.numero, uf: o.uf, titular: o.titular_nome || o.usuario_nome })),
-      aguardando: oabs.filter((o) => o.situacao !== 'pronta').length, n: res.n, cadastrados: cart.cadastrados, so_djen: cart.so_djen })];
+      aguardando: oabs.filter((o) => o.situacao !== 'pronta').length, n: res.n, cadastrados: cart.cadastrados, so_djen: cart.so_djen, exito: cart.exito })];
   }
   return null;
 }

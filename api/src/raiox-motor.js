@@ -76,6 +76,9 @@ export function pontuarProcesso(p, exito = CFG.exitoNeutro) {
   const r = PREMISSAS.reu[p.reu] || PREMISSAS.reu.nd;
   let pExito = f.p;
   if (p.fase === 'conh' || p.fase === 'rec') pExito = clamp(f.p * (0.75 + 0.5 * exito), 0.05, 0.95);
+  // já há sentença publicada: ela pesa mais que a média do escritório
+  const favoravel = p.resultado && (p.polo === 'passivo' ? p.resultado === 'improcedente' : ['procedente', 'parcial', 'acordo'].includes(p.resultado));
+  if (p.resultado && p.resultado !== 'extinto' && (p.fase === 'conh' || p.fase === 'rec')) pExito = favoravel ? Math.max(pExito, 0.78) : Math.min(pExito, 0.15);
   let pReceb = r.p;
   let t = f.t;
   let mS = 1;
@@ -85,9 +88,12 @@ export function pontuarProcesso(p, exito = CFG.exitoNeutro) {
   if (p.polo === 'passivo') mS *= 0.6; // defesa: só há honorário de êxito se o contrato disser
   // base dos honorários: contrato cadastrado no escritório > valor da causa > mediana da matéria (com desconto)
   let hNom, origem;
-  const h = p.percentual_contrato ? p.percentual_contrato / 100 + m.hs : m.hc + m.hs;
+  const hs = p.sucumbencia_pct > 0 ? p.sucumbencia_pct / 100 : m.hs;
+  const h = (p.percentual_contrato ? p.percentual_contrato / 100 : m.hc) + hs;
   if (p.honorario_fixo_centavos > 0) { hNom = p.honorario_fixo_centavos / 100; origem = 'contrato'; }
-  else if (p.valor_causa > 0) { hNom = p.valor_causa * m.k * h; origem = p.percentual_contrato ? 'contrato' : 'valor_causa'; }
+  // condenação ou execução lida de documento: já é o valor devido, sem o fator da matéria
+  else if (p.condenacao > 0) { hNom = p.condenacao * h; origem = 'documento'; }
+  else if (p.valor_causa > 0) { hNom = p.valor_causa * m.k * h; origem = p.valor_documento ? 'documento' : p.percentual_contrato ? 'contrato' : 'valor_causa'; }
   else { hNom = m.mediana * m.k * h * CFG.semValor; origem = 'estimado'; }
   const liq = Math.max(0, 1 - t / 60);
   const score = Math.min(1000, Math.round(1000 * (0.4 * pExito + 0.3 * pReceb + 0.3 * liq) * mS));

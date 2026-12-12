@@ -126,6 +126,46 @@ test('Motor: leitura de matéria, réu e fase; nota, ritmo e potencial', async (
   assert.ok(comRitmo.score > semRitmo.score);
 });
 
+test('Leitura: resultado de sentença, taxa de êxito medida e valores de documento', async () => {
+  const L = await import('../src/raiox-leitura.js');
+  const sent = (texto, tipo = 'Sentença') => L.resultadoDe({ tipo_documento: tipo, texto });
+  assert.equal(sent('Ante o exposto, JULGO PROCEDENTE o pedido para condenar o réu.'), 'procedente');
+  assert.equal(sent('Isto posto, julgo parcialmente procedentes os pedidos.'), 'parcial');
+  assert.equal(sent('Julgo procedente em parte o pedido.'), 'parcial');
+  assert.equal(sent('Diante disso, julgo IMPROCEDENTE o pedido inicial.'), 'improcedente');
+  assert.equal(sent('Homologo por sentença o acordo celebrado entre as partes.'), 'acordo');
+  assert.equal(sent('Julgo extinto o processo, sem resolução do mérito, na forma do art. 485.'), 'extinto');
+  // relatório fala em pedido procedente, mas o dispositivo (no fim) manda
+  assert.equal(sent('O autor pede que se julgue procedente a ação. Decido. Ante o exposto, julgo improcedente o pedido.'), 'improcedente');
+  assert.equal(sent('Intime-se a parte para réplica.', 'Despacho'), null);
+  assert.equal(sent('Nego provimento ao recurso.', 'Acórdão'), null);
+
+  const e = L.medirExito([{ resultado: 'procedente' }, { resultado: 'parcial' }, { resultado: 'acordo' }, { resultado: 'improcedente' }, { resultado: 'extinto' }, { resultado: null },
+    { resultado: 'improcedente', polo: 'passivo' }]);
+  assert.equal(e.decididas, 5); // a extinção sem mérito não entra
+  assert.equal(e.favoraveis, 4); // três do autor e a improcedência com o escritório na defesa
+  assert.equal(e.taxa_medida, 0.8);
+  assert.equal(e.taxa_usada, Math.round(((4 + 6) / 15) * 1000) / 1000); // puxada para 60% enquanto há poucas sentenças
+  const semNada = L.medirExito([]);
+  assert.equal(semNada.taxa_medida, null);
+  assert.equal(semNada.taxa_usada, 0.6);
+  const muitas = L.medirExito(Array.from({ length: 200 }, (_, i) => ({ resultado: i < 180 ? 'procedente' : 'improcedente' })));
+  assert.ok(Math.abs(muitas.taxa_usada - 0.9) < 0.02); // com volume, vale a medida
+
+  const doc = L.lerValoresDoTexto(`CUMPRIMENTO DE SENTENÇA. Processo 0000404-34.2022.8.17.0001. Dá-se à causa o valor de R$ 40.000,00.
+    Intime-se o executado para pagar o valor total do débito, que perfaz R$ 85.000,00 (oitenta e cinco mil reais), no prazo do art. 523 do CPC.
+    Fixo os honorários advocatícios de sucumbência em 10% sobre o valor da condenação. Custas de R$ 312,45.`);
+  assert.equal(doc.tipo, 'cumprimento');
+  assert.equal(doc.sugestao.condenacao_centavos, 8500000);
+  assert.equal(doc.sugestao.valor_causa_centavos, 4000000);
+  assert.equal(doc.sugestao.sucumbencia_pct, 10);
+  assert.ok(doc.candidatos.every((c) => c.trecho.length > 20));
+  const s2 = L.lerValoresDoTexto('SENTENÇA. Ante o exposto, julgo procedente o pedido e condeno a ré ao pagamento de indenização por danos morais no valor de R$ 12.000,00.');
+  assert.equal(s2.tipo, 'sentenca');
+  assert.equal(s2.sugestao.condenacao_centavos, 1200000);
+  assert.deepEqual(L.lerValoresDoTexto('Texto sem valor algum.').candidatos, []);
+});
+
 // DJEN de mentira: devolve comunicações conforme a OAB pedida
 function djenFalso(porOab) {
   return async (url) => {
@@ -159,10 +199,12 @@ test('Raio-X: varredura por OAB, junção de sócios, travas e trilha', async ()
       com(`0000101-11.${ano}.8.17.0001`, d(2)),
       com('0000202-22.2021.8.17.0001', d(40), { nomeClasse: 'Cumprimento de sentença', texto: 'Intime-se o executado (art. 523).' }),
       com('0000303-33.2020.8.17.0001', d(200), { tipoDocumento: 'Acórdão', nomeClasse: 'Apelação Cível' }),
+      com('0000202-22.2021.8.17.0001', d(300), { tipoDocumento: 'Sentença', texto: 'Ante o exposto, julgo procedente o pedido e condeno o réu.' }),
+      com(`0000101-11.${ano}.8.17.0001`, d(1), { tipoDocumento: 'Sentença', texto: 'Isto posto, julgo improcedente o pedido.' }),
       com('0000832-35.2018.4.01.3202', d(10), { siglaTribunal: 'TRF1', destinatarios: [{ nome: 'Cliente Dois', polo: 'A' }, { nome: 'INSS', polo: 'P' }] }),
     ],
     '777/PE': [
-      com('0000404-44.2022.8.17.0001', d(15), { nomeClasse: 'Cumprimento de sentença', destinatarioadvogados: [{ advogado: { nome: 'SOCIO BETA', numero_oab: '777', uf_oab: 'PE' } }] }),
+      com('0000404-34.2022.8.17.0001', d(15), { nomeClasse: 'Cumprimento de sentença', destinatarioadvogados: [{ advogado: { nome: 'SOCIO BETA', numero_oab: '777', uf_oab: 'PE' } }] }),
       com('0000202-22.2021.8.17.0001', d(41)), // o mesmo processo aparece para os dois sócios: conta uma vez
     ],
   });
@@ -222,13 +264,56 @@ test('Raio-X: varredura por OAB, junção de sócios, travas e trilha', async ()
   assert.equal(por['0000303-33.2020.8.17.0001'].parado, true);
   assert.equal(por[`0000101-11.${ano}.8.17.0001`].fase, 'conh');
   assert.equal(por[`0000101-11.${ano}.8.17.0001`].reu, 'corp');
-  assert.equal(por['0000404-44.2022.8.17.0001'].origem_valor, 'estimado');
+  assert.equal(por['0000404-34.2022.8.17.0001'].origem_valor, 'estimado');
   assert.ok(r.dados.score > 0 && r.dados.potencial_centavos > 0);
   assert.equal(r.dados.sem_valor, 4);
   assert.equal(r.dados.ritmo.serie.length, 24);
   assert.equal(r.dados.ritmo.serie.reduce((s, x) => s + x, 0), 2); // a distribuição deste ano e o ajuizamento do cadastrado
   assert.ok(r.dados.avisos.some((a) => /Simulação sem compromisso/.test(a)));
   assert.ok(!JSON.stringify(r.dados).toLowerCase().includes('pré-aprovado'));
+  // taxa de êxito medida: uma procedente e uma improcedente lidas no DJEN
+  assert.equal(r.dados.exito.decididas, 2);
+  assert.equal(r.dados.exito.favoraveis, 1);
+  assert.equal(r.dados.exito.taxa_medida, 0.5);
+  assert.equal(r.dados.exito.taxa_usada, Math.round(((1 + 6) / 12) * 1000) / 1000);
+  assert.equal(r.dados.fatores.exito, Math.round(1000 * r.dados.exito.taxa_usada));
+  assert.equal(por['0000202-22.2021.8.17.0001'].resultado, 'procedente');
+  assert.equal(por[`0000101-11.${ano}.8.17.0001`].resultado, 'improcedente');
+  assert.ok(por[`0000101-11.${ano}.8.17.0001`].p_exito <= 0.15); // sentença contrária derruba a chance daquele processo
+  assert.ok(r.dados.avisos.some((a) => /medida em 2 sentenças/.test(a)));
+
+  // documento: PDF do cumprimento de sentença troca a estimativa pelo valor real
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const pdf = await PDFDocument.create();
+  const pg = pdf.addPage([595, 842]);
+  const fonte = await pdf.embedFont(StandardFonts.Helvetica);
+  ['CUMPRIMENTO DE SENTENCA - Processo 0000404-34.2022.8.17.0001', 'Intime-se o executado para pagar o valor total do debito, que perfaz R$ 85.000,00,', 'no prazo do art. 523 do CPC, sob pena de multa.',
+    'Fixo os honorarios advocaticios de sucumbencia em 10% sobre o valor da condenacao.', 'Texto de preenchimento para o documento ter corpo suficiente para a leitura automatica do sistema.',
+    'Mais uma linha de preenchimento, sem valores, apenas para compor o texto do documento de teste.'].forEach((l, i) => pg.drawText(l, { x: 40, y: 780 - i * 22, size: 11, font: fonte }));
+  const b64 = Buffer.from(await pdf.save()).toString('base64');
+  const antes = por['0000404-34.2022.8.17.0001'];
+  const an = await req('POST', '/api/raio-x/documentos/analisar', { cookie: A, corpo: { numero_cnj: '0000404-34.2022.8.17.0001', arquivo: { nome: 'cumprimento.pdf', base64: b64 } } });
+  assert.equal(an.status, 200, JSON.stringify(an.dados));
+  assert.equal(an.dados.tipo, 'cumprimento');
+  assert.equal(an.dados.sugestao.condenacao_centavos, 8500000);
+  assert.equal(an.dados.sugestao.sucumbencia_pct, 10);
+  assert.equal(an.dados.cita_o_processo, true);
+  // analisar não grava nada
+  assert.equal((await db.comConta(contaA, () => db.linhas('SELECT 1 FROM raiox_valores'))).length, 0);
+  assert.equal((await req('POST', '/api/raio-x/documentos/analisar', { cookie: A, corpo: { numero_cnj: '0000404-34.2022.8.17.0001', arquivo: { nome: 'x.pdf', base64: Buffer.from('não é pdf').toString('base64') } } })).status, 400);
+  const pv = await req('PUT', '/api/raio-x/valores', { cookie: A, corpo: { numero_cnj: '0000404-34.2022.8.17.0001', condenacao_centavos: 8500000, sucumbencia_pct: 10, arquivo_nome: 'cumprimento.pdf', trechos: [an.dados.candidatos[0].trecho] } });
+  assert.equal(pv.status, 200, JSON.stringify(pv.dados));
+  assert.equal(pv.dados.valores.fonte, 'documento');
+  assert.equal((await req('PUT', '/api/raio-x/valores', { cookie: A, corpo: { numero_cnj: '0000404-34.2022.8.17.0001' } })).status, 400);
+  const r2 = await req('GET', '/api/raio-x/resultado', { cookie: A });
+  const depois = r2.dados.processos.find((p) => p.numero_cnj === '0000404-34.2022.8.17.0001');
+  assert.equal(depois.origem_valor, 'documento');
+  assert.equal(depois.honorarios_centavos, 2550000); // 85.000 × (20% contratuais + 10% de sucumbência)
+  assert.ok(depois.lastro_centavos > antes.lastro_centavos * 3);
+  assert.equal(r2.dados.sem_valor, r.dados.sem_valor - 1);
+  // o outro escritório não enxerga o valor confirmado
+  assert.equal((await db.comConta((await db.foraDoContexto(() => db.banco().query(`SELECT conta_id FROM usuarios WHERE email = 'carlos@beta.test'`))).rows[0].conta_id, () => db.linhas('SELECT 1 FROM raiox_valores'))).length, 0);
+
 
   // só a OAB do sócio
   const so2 = await req('GET', `/api/raio-x/resultado?oabs=${o2.dados.oab.id}`, { cookie: A });
@@ -237,7 +322,7 @@ test('Raio-X: varredura por OAB, junção de sócios, travas e trilha', async ()
 
   // trilha: cada Raio-X fica registrado e não se apaga
   const trilha = await db.comConta(contaA, () => db.linhas('SELECT oabs, processos FROM raiox_consultas ORDER BY id'));
-  assert.equal(trilha.length, 2);
+  assert.equal(trilha.length, 3);
   assert.deepEqual(trilha[0].oabs, ['1/SP', '777/PE']);
   await assert.rejects(db.comConta(contaA, () => db.query('DELETE FROM raiox_consultas')), /somente inclusão/);
 
