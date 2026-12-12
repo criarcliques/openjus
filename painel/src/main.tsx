@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import './ui/openjus.css';
+import './ui/openjus-redesign.css';
 import { PaginaAcompanhar, PaginaAssinar } from './publico/Publico';
 
 createRoot(document.getElementById('root')!).render(

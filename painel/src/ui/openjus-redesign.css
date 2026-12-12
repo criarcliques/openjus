@@ -1,0 +1,128 @@
+/* OpenJus: redesenho das telas herdadas do Rito. Carregado por último (src/main.tsx).
+   O Rito usa cantos muito redondos, cápsulas e a "aba de pasta". A marca OpenJus pede o contrário: raio 12 nos
+   cartões e 8 nos controles, linhas finas no lugar de blocos cinza, números em fonte mono, 70% de neutro claro,
+   25% de carvão (a barra lateral) e 5% de âmbar (só o que é ação ou marcação). Sem vidro, sem gradiente. */
+
+/* ---------- barra lateral: carvão, com o caminho âmbar marcando onde se está ---------- */
+aside.rito-sidebar {
+  background: var(--oj-ink) !important; background-image: none !important; border: 0 !important; border-radius: 16px !important;
+  box-shadow: 0 18px 40px -22px rgba(23, 28, 35, 0.55) !important; backdrop-filter: none !important; --oj-icone-acento: #F5AD28;
+}
+html.tema-escuro aside.rito-sidebar { background: #11151B !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) !important; }
+aside.rito-sidebar nav button { position: relative; color: #AEB5BF !important; background: transparent !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; border-radius: 8px !important; }
+aside.rito-sidebar nav button:hover { color: #fff !important; background: rgba(255, 255, 255, 0.07) !important; }
+aside.rito-sidebar nav button[aria-current='page'] { color: #fff !important; background: rgba(255, 255, 255, 0.1) !important; font-weight: 600; }
+aside.rito-sidebar nav button[aria-current='page']::before { content: ''; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--oj-amber); }
+aside.rito-sidebar.items-center nav button[aria-current='page']::before { left: -8px; }
+aside.rito-sidebar nav button .oj-icone { width: 19px; height: 19px; opacity: 1; }
+aside.rito-sidebar nav .text-neutral-400, aside.rito-sidebar .text-neutral-400 { color: #7F8792 !important; }
+aside.rito-sidebar nav .text-neutral-500 { color: #AEB5BF !important; }
+aside.rito-sidebar nav .text-\[10\.5px\] { text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--oj-mono); font-size: 10px; }
+aside.rito-sidebar .rito-divisor { border-color: rgba(255, 255, 255, 0.08) !important; }
+aside.rito-sidebar nav .before\:bg-black\/\[0\.12\]::before { background: rgba(255, 255, 255, 0.14) !important; }
+/* subitens: o marcador vira o nó âmbar da marca (no lugar do martelinho) */
+aside.rito-sidebar nav .ml-\[19px\] button[aria-current='page']::before { display: none; }
+.rito-martelinho { background: var(--oj-amber) !important; width: 9px !important; height: 9px !important; left: -4px !important; box-shadow: 0 0 0 3px var(--oj-ink); }
+.rito-martelinho svg { display: none; }
+aside.rito-sidebar > button.rito-btn-circulo { background: var(--oj-ink) !important; border-color: rgba(255, 255, 255, 0.16) !important; color: #AEB5BF !important; border-radius: 8px !important; }
+aside.rito-sidebar > div:first-of-type button:hover { background: rgba(255, 255, 255, 0.06) !important; }
+aside.rito-sidebar .oj-wordmark-claro { display: none !important; } aside.rito-sidebar .oj-wordmark-escuro { display: block !important; }
+/* rodapé da barra (pessoa e sair) */
+aside.rito-sidebar > div:last-of-type, aside.rito-sidebar > div:last-of-type > div { background: transparent !important; border-color: rgba(255, 255, 255, 0.08) !important; box-shadow: none !important; }
+aside.rito-sidebar .rito-texto-principal { color: #fff !important; }
+aside.rito-sidebar .rito-texto-secundario { color: #8D95A0 !important; }
+aside.rito-sidebar > div:last-of-type button { color: #AEB5BF !important; border-radius: 8px !important; }
+aside.rito-sidebar > div:last-of-type button:hover { color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; }
+
+/* ---------- barra de cima: plana, sem vidro ---------- */
+.rito-topbar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html:not(.tema-escuro) .rito-topbar { background: var(--oj-paper) !important; }
+html.tema-escuro .rito-topbar { background: var(--oj-ink) !important; }
+.rito-topbar button, .rito-topbar [role='button'], .rito-topbar input, .rito-topbar .rounded-full { border-radius: 8px !important; }
+.rito-topbar .rounded-full.w-\[7px\], .rito-topbar span.rounded-full { border-radius: 999px !important; }
+
+/* ---------- cartões, grupos e a antiga "pasta" ---------- */
+.k-titulo { font-size: clamp(24px, 2.4vw, 30px); }
+.k-grupo, .k-cartao, .k-kpi, .k-tabela-caixa, .k-modal, .oj-vazio-ilustrado { border-radius: var(--oj-radius) !important; }
+.k-cartao, .k-kpi { border: 1px solid var(--sl-linha); box-shadow: none; }
+.k-kpi { padding: 16px 18px; }
+button.k-kpi:hover { transform: none; box-shadow: none; border-color: color-mix(in srgb, var(--sl-tinta) 35%, transparent); }
+.k-grupo { background: transparent; padding: 0; }
+.k-grupo > .sl-cab { padding: 0 2px; }
+.k-grupo > .k-tabela-caixa, .k-grupo > .oj-lista, .k-grupo > .k-lista, .k-grupo > .k-vazio { border: 1px solid var(--sl-linha); background: var(--sl-interno); border-radius: var(--oj-radius); }
+.k-grupo > .oj-lista { padding: 6px; }
+.k-grupo-escuro { background: var(--k-escuro); padding: 20px; }
+.k-pasta { margin-top: 0; border-top-left-radius: var(--oj-radius) !important; }
+.k-pasta::before, .k-pasta::after { display: none !important; }
+.k-pasta > .sl-cab { margin-top: 0; }
+.sl-cab-icone, .sl-mini-icone, .sl-cab-abrir, .sl-icone-btn { border-radius: 8px !important; }
+.sl-cab-titulo { font-weight: 700; letter-spacing: -0.02em; }
+
+/* números grandes: Manrope com algarismos alinhados (a mono fica para tabela, CNJ, datas e valores em lista) */
+.k-kpi-valor, .k-cartao-valor { font-family: var(--oj-font); font-weight: 700; letter-spacing: -0.045em; font-size: 30px; font-variant-numeric: tabular-nums; }
+.k-kpi-valor small { font-weight: 500; }
+.k-kpi-cab { font-size: 13px; color: var(--sl-suave); font-weight: 600; }
+.k-kpi-escuro { border-color: transparent; position: relative; overflow: hidden; }
+.k-kpi-escuro .k-kpi-cab { color: #AEB5BF; }
+.k-kpi-escuro::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--oj-amber); }
+html.tema-escuro .k-kpi-escuro { background: #11151B; border-color: rgba(255, 255, 255, 0.08); }
+
+/* ---------- tabelas ---------- */
+.k-tabela th { font-family: var(--oj-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; padding: 12px 16px 10px; background: color-mix(in srgb, var(--k-campo) 70%, transparent); border-bottom: 1px solid var(--sl-linha); }
+.k-tabela th button { font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; }
+.k-tabela td { border-top: 0; border-bottom: 1px solid var(--sl-linha); }
+.k-tabela tbody tr:last-child td { border-bottom: 0; }
+.k-tabela tr[data-clicavel='true']:hover td:first-child { box-shadow: inset 3px 0 0 var(--oj-amber); }
+.k-paginacao { border-top: 1px solid var(--sl-linha); }
+
+/* ---------- controles: raio 8, nada de cápsula ---------- */
+.k-busca, .k-input, .k-textarea, .k-campo select, .k-select, select.k-input, .k-chip, .k-abas, .k-abas button, .k-paginas button, .k-botao, .sl-btn-escuro, .sl-btn-claro, .sl-segmento, .sl-segmento button { border-radius: 8px !important; }
+.k-busca, .k-input, .k-textarea, .k-campo select { border: 1px solid var(--sl-linha); background: var(--sl-interno); }
+.k-input:focus, .k-textarea:focus, .k-campo select:focus, .k-busca:focus-within { border-color: var(--oj-ink); }
+html.tema-escuro .k-input:focus, html.tema-escuro .k-textarea:focus, html.tema-escuro .k-busca:focus-within { border-color: var(--oj-amber); }
+.k-abas { padding: 3px; background: var(--sl-grupo); }
+.k-abas button { border-radius: 6px !important; }
+.k-chip { border: 1px solid var(--sl-linha); }
+.k-chip[data-ativo='true'] { background: var(--oj-ink); color: #fff; border-color: var(--oj-ink); }
+html.tema-escuro .k-chip[data-ativo='true'] { background: var(--oj-paper); color: var(--oj-ink); border-color: var(--oj-paper); }
+.k-pilula { border-radius: 6px; padding: 3px 8px; font-weight: 600; }
+.k-pilula[data-tom='ok'] { background: color-mix(in srgb, var(--sl-ok) 10%, transparent); border-color: transparent; }
+.k-pilula[data-tom='urgente'] { background: color-mix(in srgb, var(--sl-acento) 9%, transparent); border-color: transparent; }
+.k-pilula[data-tom='alerta'] { background: var(--oj-amber-soft); border-color: transparent; }
+html.tema-escuro .k-pilula[data-tom='alerta'] { background: rgba(245, 173, 40, 0.14); }
+.k-modal { box-shadow: var(--oj-shadow); border: 1px solid var(--sl-linha); }
+.k-modal-cab h2 { font-weight: 700; }
+.k-aviso { border-radius: 8px; }
+
+/* estado vazio: a ilustração da marca no lugar do ícone solto */
+.k-vazio { padding: 28px 16px 36px; }
+.k-vazio .oj-ilustra { display: block; height: 96px; margin: 0 auto 12px; }
+html.tema-escuro .k-vazio .oj-so-claro, html:not(.tema-escuro) .k-vazio .oj-so-escuro { display: none; }
+.k-vazio b { font-weight: 700; letter-spacing: -0.02em; }
+
+/* cantos herdados em utilitários (cartões e botões montados com classes soltas nas telas antigas) */
+.sl-palco .rounded-\[28px\], .sl-palco .rounded-\[26px\], .sl-palco .rounded-\[24px\], .sl-palco .rounded-\[22px\], .sl-palco .rounded-\[20px\], .sl-palco .rounded-3xl, .sl-palco .rounded-2xl { border-radius: var(--oj-radius) !important; }
+.sl-palco .rounded-\[18px\], .sl-palco .rounded-\[16px\], .sl-palco .rounded-\[14px\], .sl-palco .rounded-xl { border-radius: 10px !important; }
+.sl-palco button.rounded-full:not(.k-avatar):not([class*='w-2']):not([class*='w-1']):not([role='switch']), .sl-palco a.rounded-full, .sl-palco input.rounded-full, .sl-palco select.rounded-full { border-radius: 8px !important; }
+.sl-interno, .sl-lista, .sl-semana { border-radius: var(--oj-radius) !important; }
+
+/* ---------- entrada ---------- */
+.k-auth.k-pagina { background: var(--oj-ink); }
+.k-auth-foto { object-fit: contain; object-position: 50% 50%; filter: none; transform: none; opacity: 0.5; animation: none; }
+.k-auth-veu { background: linear-gradient(90deg, rgba(22, 28, 36, 0.72) 0%, rgba(22, 28, 36, 0.35) 42%, rgba(22, 28, 36, 0) 55%, rgba(22, 28, 36, 0.6) 100%); }
+.k-auth.k-pagina { background: #161C24; }
+.k-auth-marca img, aside.rito-sidebar .oj-wordmark-escuro { mix-blend-mode: lighten; }
+.k-auth-texto h1 { font-family: var(--oj-font); font-weight: 700; letter-spacing: -0.045em; font-size: clamp(36px, 4.4vw, 58px); line-height: 1.04; max-width: 13ch; }
+.k-auth-texto h1 em { font-style: normal; color: var(--oj-amber); }
+.k-auth-pontos { border-top-color: rgba(255, 255, 255, 0.14); }
+.k-auth-pontos li svg { color: var(--oj-amber); }
+.k-auth-cartao { border-radius: var(--oj-radius-lg); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7); background: var(--oj-paper); }
+html.tema-escuro .k-auth-cartao { background: #1E242D; }
+.k-auth-form h2 { font-weight: 700; letter-spacing: -0.035em; }
+.k-auth-passos li, .k-auth-erro, .k-auth-regra, .k-auth-pessoas, .k-auth-pessoa, .k-auth-resumo, .k-auth-resumo > div { border-radius: 8px; }
+.k-auth-passos li[data-estado='agora'] { backdrop-filter: none; }
+.k-auth-passos li[data-estado='agora'] .k-auth-passo-icone { background: var(--oj-amber); color: var(--oj-ink); }
+.k-auth-passo-icone { border-radius: 8px; }
+@media (max-width: 900px) { .k-auth-foto { object-position: 50% 0; opacity: 0.28; } .k-auth-veu { background: rgba(23, 28, 35, 0.4); } }
+
+@media (prefers-reduced-motion: reduce) { .k-tabela tbody tr, .oj-cartao, button.k-kpi { transition: none; } }

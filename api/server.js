@@ -61,6 +61,11 @@ import { rotasKanban } from './src/kanban.js';
 import { rotasLinkProcesso, rotaLinkPublico } from './src/link-processo.js';
 import { rotasAutomacao, iniciarAutomacao } from './src/automacao-publicacoes.js';
 import { rotasAssinaturas, rotaAssinaturaPublica } from './src/assinaturas.js';
+import { rotasBomDia, iniciarBomDia } from './src/bom-dia.js';
+import { rotasFunil } from './src/funil.js';
+import { rotasImportador } from './src/importador.js';
+import { rotasCreditoJudicial } from './src/credito-judicial.js';
+import { rotasPrevisaoCaixa } from './src/previsao-caixa.js';
 import { rotasCofre } from './src/cofre.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
@@ -82,7 +87,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -225,6 +230,7 @@ export async function tratar(req, res) {
       || (/^\/api\/site\/fotos\/[a-z0-9-]{1,20}$/.test(caminho) && req.method === 'PUT') // foto da landing (até 3 MB)
       || (PETICAO_NOVA.test(caminho) && req.method === 'POST')
       || (caminho === '/api/assinaturas' && req.method === 'POST') // PDF para assinar (até 5 MB)
+      || (/^\/api\/importar\/(analisar|executar)$/.test(caminho) && req.method === 'POST') // planilha (até 5 MB)
       || (PETICAO_EDITAR.test(caminho) && req.method === 'PATCH')
       // o Rito Coletor manda a resposta do tribunal (XML) de cada processo: o corpo maior só é lido DEPOIS de validar o
       // token (antes, bastava o formato do cabeçalho para mandar 8 MB sem autenticar)
@@ -428,6 +434,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', () => desligar('SIGINT'));
   if (!process.env.DATAJUD_API_KEY) console.warn('Aviso: sem DATAJUD_API_KEY no .env, o monitoramento de processos não consulta o DataJud.');
   iniciarMonitor();
+  iniciarBomDia(); // OpenJus: resumo do dia no WhatsApp de cada pessoa
   iniciarAutomacao(); // OpenJus: publicação nova vira prazo e tarefa (fila em segundo plano)
   iniciarRotinaDjen();
   iniciarWhatsapp(receber).catch((e) => console.error('WhatsApp:', e.message));

@@ -1,5 +1,6 @@
 // Rotas de processos e movimentações (monitoramento pelo DataJud).
 // Secretaria: vê número, tribunal e clientes do processo; NÃO vê movimentações, anotações nem prazos.
+import { avaliarPendentes } from './credito-judicial.js';
 import { linha, linhas, query, transacao, FUSO } from './db.js';
 import { falha, texto, inteiro, opcao, booleano, data, ErroHttp } from './http.js';
 import { ehJuridico, exigirJuridico, exigirAdvogado, exigirMembro } from './auth.js';
@@ -70,6 +71,8 @@ function apresentar(p, u, clientes = []) {
   return {
     ...base,
     classe: p.classe, assuntos: p.assuntos, orgao_julgador: p.orgao_julgador, grau: p.grau, graus: p.graus,
+    // OpenJus: selo de precatório/RPV (src/credito-judicial.js)
+    requisitorio: p.requisitorio ?? null, requisitorio_em: p.requisitorio_em ?? null, fase_execucao: !!p.fase_execucao, ente_publico: !!p.ente_publico, credito_base: p.credito_base ?? null,
     data_ajuizamento: p.data_ajuizamento, nivel_sigilo: p.nivel_sigilo, anotacoes: p.anotacoes,
     monitoramento: {
       ligado: p.monitorar, sincronizando: sincronizando(p.conta_id, p.id), encontrado: p.encontrado, sincronizado_em: p.sincronizado_em,
@@ -91,7 +94,7 @@ const SELECT_PROCESSO = `SELECT p.*, r.nome AS responsavel_nome,
   FROM processos p LEFT JOIN usuarios r ON r.id = p.responsavel_id`;
 
 // whatsapp_consulta: o cliente pode pedir o andamento deste processo pelo WhatsApp (quando o escritório usa "alguns")
-async function vincularClientes(processoId, lista) {
+export async function vincularClientes(processoId, lista) {
   for (const item of lista) {
     const clienteId = inteiro(item.cliente_id ?? item.id ?? item, { campo: 'cliente', obrigatorio: true });
     const polo = opcao(item.polo, POLOS, { campo: 'polo', padrao: 'ativo' });
@@ -103,7 +106,7 @@ async function vincularClientes(processoId, lista) {
   }
 }
 
-async function cadastrar(numero, u, extras = {}) {
+export async function cadastrar(numero, u, extras = {}) {
   const cnj = lerNumeroCnj(numero);
   if (cnj.erro) falha(400, cnj.erro);
   const existente = await linha('SELECT id FROM processos WHERE numero_limpo = $1', [cnj.limpo]);
@@ -169,6 +172,8 @@ export async function rotasProcessos(req, caminho, corpo, u, params) {
       else add(`(p.classe ILIKE ? OR EXISTS (SELECT 1 FROM processo_clientes pc JOIN clientes c ON c.id = pc.cliente_id
         WHERE pc.processo_id = p.id AND c.nome ILIKE $${valores.length + 1}))`, `%${busca.replace(/[%_\\]/g, '\\$&')}%`);
     }
+    // OpenJus: processos ainda sem avaliação recebem o selo de precatório/RPV antes de a lista sair
+    if (ehJuridico(u)) await avaliarPendentes({ limite: 100 }).catch((e) => console.error('Selo de precatório/RPV:', e.message));
     const limite = inteiro(params.get('limite'), { campo: 'limite', max: 200 }) || 50;
     const lista = await linhas(`${SELECT_PROCESSO} ${filtros.length ? `WHERE ${filtros.join(' AND ')}` : ''}
       ORDER BY (SELECT count(*) FROM movimentacoes m WHERE m.processo_id = p.id AND m.vista_em IS NULL) DESC, p.criado_em DESC
