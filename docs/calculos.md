@@ -1,6 +1,8 @@
 # Cálculos do OpenJus
 
-Etapa 1: atualização monetária e juros de mora, com multa e honorários do art. 523 do CPC e pagamentos parciais.
+Atualização monetária e juros de mora (etapa 1) e quatro calculadoras (etapa 2): aposentadoria (tempo e regras),
+rescisão trabalhista, pensão alimentícia em atraso e revisional bancária. Todo cálculo pode ser vinculado a um
+cliente e a um processo e fica no histórico, com quem fez e a situação (a conferir ou conferido).
 Fica em **Jurídico › Cálculos**. O cálculo abre em tela cheia (a barra lateral recolhe) e tem endereço próprio
 (`?calculo=12`), para abrir em outra aba ou mandar o link a alguém do escritório.
 
@@ -8,12 +10,13 @@ Fica em **Jurídico › Cálculos**. O cálculo abre em tela cheia (a barra late
 
 | Parte | Arquivo |
 | --- | --- |
-| Motor (puro, sem banco nem rede, só BigInt) | `api/src/calculo/numeros.js`, `regimes.js`, `atualizacao.js` |
+| Motor de atualização (puro, sem banco nem rede, só BigInt) | `api/src/calculo/numeros.js`, `regimes.js`, `atualizacao.js` |
+| Calculadoras em quadro e seus formulários | `api/src/calculo/tipos.js`, `previdenciario.js`, `rescisao.js`, `alimentos.js`, `bancario.js`, `tabelas.js` |
 | Índices: sincronização com o Banco Central e leitura | `api/src/indices.js` |
 | Rotas | `api/src/calculos.js` |
-| Tabelas | `api/migracoes/062_calculos.sql` |
-| Telas | `painel/src/pages/Calculos.tsx`, `painel/src/pages/CalculoAtualizacao.tsx` |
-| Testes | `api/testes/calculos.test.js` |
+| Tabelas | `api/migracoes/062_calculos.sql`, `063_calculos_tipos.sql` |
+| Telas | `painel/src/pages/Calculos.tsx`, `CalculoAtualizacao.tsx`, `CalculoQuadro.tsx` (monta a tela a partir do catálogo) |
+| Testes | `api/testes/calculos.test.js`, `api/testes/calculos-tipos.test.js` |
 
 ## Convenções do motor
 
@@ -66,6 +69,47 @@ Fica em **Jurídico › Cálculos**. O cálculo abre em tela cheia (a barra late
 - Honorários de sucumbência: percentual sobre principal mais juros.
 - Multa e honorários do art. 523, § 1º, do CPC: 10% cada, sobre o débito (principal, juros e honorários de sucumbência).
 
+## Calculadoras da etapa 2
+
+Para criar outra calculadora: escreva o motor em `api/src/calculo/`, devolvendo o formato de quadro (destaque, resumo,
+tabelas, avisos, fundamentos), e registre o formulário em `tipos.js`. A tela, o salvar, a planilha e a impressão já
+vêm prontos.
+
+### Aposentadoria: tempo e regras
+- Os vínculos são digitados. **Ainda não lê o CNIS.**
+- Conta o tempo dia a dia, sem somar vínculos concomitantes; ano de 365 dias e mês de 30 na conversão do total.
+- Tempo especial convertido em comum só até 13/11/2019 (fatores 1,4/1,2; 1,75/1,5; 2,33/2,0). Não aumenta a carência.
+- Regras avaliadas: pontos (art. 15), idade progressiva (art. 16), pedágio de 50% (art. 17), idade (art. 18), pedágio
+  de 100% (art. 20) e regra permanente, com as reduções de professor. Para cada uma: se cumpre na data de referência,
+  o que falta e a data em que será cumprida (com ou sem contribuição daqui para a frente).
+- Direito adquirido em 13/11/2019 é apontado em aviso.
+- Renda: só estimativa, quando a pessoa informa a média dos salários. Aplica 60% + 2% por ano acima de 20 (homem) ou 15
+  (mulher), ou 100% no pedágio de 100%, com piso e teto de 2026.
+- **Fora desta versão:** média calculada com os salários e os índices do INSS, descarte de contribuições, fator
+  previdenciário, aposentadoria especial, da pessoa com deficiência, rural e híbrida, benefícios por incapacidade e
+  pensão por morte.
+
+### Rescisão trabalhista
+- Saldo de salário, aviso prévio (30 dias + 3 por ano, até 90), 13º e férias proporcionais com a projeção do aviso
+  indenizado, férias vencidas (simples ou em dobro) com o terço, FGTS de 8% e multa de 40% (20% no acordo), multas dos
+  arts. 467 e 477.
+- Cinco motivos: sem justa causa, pedido de demissão, justa causa, acordo do art. 484-A e rescisão indireta.
+- **Valores brutos.** Não desconta INSS nem IRRF e não calcula horas extras, adicionais e reflexos.
+
+### Pensão alimentícia em atraso
+- Parcelas mensais por valor fixo ou percentual do salário mínimo de cada mês (tabela em `tabelas.js`, desde 2010).
+- Atualização pelo motor da etapa 1: critério legal (Selic até 29/08/2024, depois IPCA + taxa legal) ou índice e juros
+  do título.
+- Separa o rito da prisão (três últimas antes do ajuizamento e as que vencerem depois) do rito da penhora. Multa e
+  honorários do art. 523 só sobre a penhora. Prescrição de dois anos opcional.
+
+### Revisional bancária
+- Contrato (Price ou SAC) contra a revisão (Price, SAC ou Gauss), com a taxa média do Banco Central do mês do contrato
+  ou uma taxa informada, e tarifas excluídas do valor financiado.
+- Taxas médias sincronizadas do SGS, em % ao mês, desde 03/2011: veículos PF (25471), crédito pessoal não consignado
+  (25464), consignado INSS (25468) e veículos PJ (25447).
+- Diferenças em valores históricos. Não cobre cartão, cheque especial nem financiamento imobiliário com TR.
+
 ## Índices
 
 Fonte: API pública do Sistema Gerenciador de Séries Temporais do Banco Central, sem chave.
@@ -97,5 +141,9 @@ acima de 8,5% ao ano, 0,5% ao mês; senão, 70% da meta, mensalizada (Lei 8.177/
   nos meses em que a meta mudou.
 - **Fazenda antes de 12/2021.** Só as duas naturezas acima. Desapropriação, tributário estadual e condenações
   administrativas de 2003 a 2009 ficaram de fora.
+- **Calculadoras da etapa 2.** A aritmética foi conferida com contas feitas à parte (no previdenciário, com uma
+  contagem independente dia a dia). Nenhuma foi comparada com casos reais: carta de concessão do INSS, TRCT
+  homologado, laudo de contadoria.
+- **Tabela do salário mínimo.** Está no código (`tabelas.js`) e precisa de uma linha nova a cada reajuste.
 - **Sincronização ao vivo.** O formato da API do Banco Central foi conferido em 12/12/2026, mas a rotina só rodou
   contra um servidor de teste.
