@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Bot, ChevronDown, ExternalLink, Loader2, MessageCircle, Scale } from 'lucide-react';
+import { BookOpen, Bot, ChevronDown, ExternalLink, Loader2, MessageCircle } from 'lucide-react';
+import { OjJurisprudencia } from '../ui/icones';
 import { ErroApi } from '../lib/api';
 import { cerebroApi, type CerebroProcesso as Cerebro } from '../lib/api-cerebro';
 
@@ -34,7 +35,7 @@ export function CerebroProcesso({ processoId }: { processoId: number }) {
     <section className="card-superficie space-y-3 rounded-[26px] p-5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold text-[#1c2026]">
-          <Scale className="h-4 w-4 text-neutral-500" /> O que a lei diz
+          <OjJurisprudencia className="h-4 w-4 text-neutral-500" /> O que a lei diz
         </h2>
         {c && (
           <span className="rounded-full bg-[#f3f1ec] px-2.5 py-0.5 text-[11px] font-medium text-neutral-600">

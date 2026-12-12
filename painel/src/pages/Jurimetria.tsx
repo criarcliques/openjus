@@ -1,18 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  AlertTriangle,
-  Archive,
-  BarChart3,
-  CalendarClock,
-  Clock,
-  Coins,
-  Gauge,
-  Landmark,
-  Lock,
-  PauseCircle,
-  RefreshCw,
-  Users,
-} from 'lucide-react';
+import { AlertTriangle, Archive, BarChart3, CalendarClock, Clock, Coins, Gauge, Lock, PauseCircle, RefreshCw, Users, Building2 } from 'lucide-react';
 import { ErroApi, jurimetriaApi, type Jurimetria } from '../lib/api';
 import { formatarDataCurta } from '../lib/format';
 import { Botao, Topo } from '../ui/kit';
@@ -187,7 +174,7 @@ export function PaginaJurimetria() {
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">
-        <Secao titulo="Processos por tribunal" icone={<Landmark className="w-4 h-4" />} vazio={!volume.por_tribunal.length}>
+        <Secao titulo="Processos por tribunal" icone={<Building2 className="w-4 h-4" />} vazio={!volume.por_tribunal.length}>
           <BarraLista
             itens={volume.por_tribunal.map((t) => ({
               chave: t.tribunal,

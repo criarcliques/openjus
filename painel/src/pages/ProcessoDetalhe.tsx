@@ -1,22 +1,8 @@
 // Seções extras do detalhe do processo (capa, clientes, resumo ao cliente, equipe), modais de edição e importação
 // e o card de monitoramento. Usadas por Processos.tsx.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import {
-  Activity,
-  AlertTriangle,
-  Archive,
-  FileText,
-  Gavel,
-  Link2,
-  Loader2,
-  MessageCircle,
-  Send,
-  Share2,
-  Trash2,
-  Upload,
-  Users,
-  X,
-} from 'lucide-react';
+import { Activity, AlertTriangle, Archive, FileText, Link2, Loader2, MessageCircle, Send, Share2, Trash2, Upload, Users, X } from 'lucide-react';
+import { OjProcesso } from '../ui/icones';
 import {
   equipeApi,
   ErroApi,
@@ -143,7 +129,7 @@ export function SecaoCapa({ processoId }: { processoId: number }) {
       <Erro texto={erro} />
       {capa && (
         <div className="space-y-2.5">
-          <Titulo icone={<Gavel className="w-4 h-4 text-neutral-500" />}>Capa</Titulo>
+          <Titulo icone={<OjProcesso className="w-4 h-4 text-neutral-500" />}>Capa</Titulo>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Campo rotulo="Classe" valor={capa.classe ? `${capa.classe.nome}${capa.classe.codigo ? ` (${capa.classe.codigo})` : ''}` : null} />
             <Campo rotulo="Órgão julgador" valor={capa.orgao_julgador} />

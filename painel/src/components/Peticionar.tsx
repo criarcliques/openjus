@@ -3,7 +3,7 @@
 // recibo do tribunal ficam no processo; o prazo ligado vira cumprido no protocolo.
 // O estagiário pode montar o rascunho; só advogado protocola. Peças reaproveitadas na fila (pages/Peticoes.tsx).
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, CheckCircle2, FileText, Landmark, Loader2, Paperclip, Pencil, Plus, Send, ShieldCheck, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, CalendarClock, CheckCircle2, FileText, Loader2, Paperclip, Pencil, Plus, Send, ShieldCheck, Trash2, X, Building2 } from 'lucide-react';
 import { ErroApi } from '../lib/api';
 import { arquivoEmBase64 } from '../lib/api-pje';
 import { abrirPdf, peticoesApi, type ArquivoEnvio, type Peticao, type Preparo, type PrazoAberto, type SituacaoPeticao, type TipoDocumento } from '../lib/api-peticoes';
@@ -207,7 +207,7 @@ export function ConfirmarProtocolo({ peticaoId, onFeito, onFechar }: { peticaoId
           <>
             <div className="space-y-1 rounded-2xl bg-[#faf9f7] p-3 text-xs text-neutral-700">
               <p><b className="text-[#1c2026]">{p.titulo}</b></p>
-              <p className="flex items-center gap-1.5"><Landmark className="h-3.5 w-3.5 text-neutral-400" /> Processo {p.numero_cnj} · {prep.tribunal.sigla.toUpperCase()}{prep.tribunal.endereco ? ` (${prep.tribunal.endereco})` : ''}</p>
+              <p className="flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5 text-neutral-400" /> Processo {p.numero_cnj} · {prep.tribunal.sigla.toUpperCase()}{prep.tribunal.endereco ? ` (${prep.tribunal.endereco})` : ''}</p>
               <ul className="mt-1 space-y-0.5">
                 {p.arquivos.map((a) => (
                   <li key={a.ordem} className="flex items-center justify-between gap-2">

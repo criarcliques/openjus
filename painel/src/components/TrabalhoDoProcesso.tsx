@@ -1,6 +1,7 @@
 // Dentro do processo: as peças e as intimações dele (antes ficavam em telas separadas).
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, FileSignature, Gavel, Plus } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FileSignature, Plus } from 'lucide-react';
+import { OjIntimacao } from '../ui/icones';
 import { ErroApi, pecasApi, type PecaResumo } from '../lib/api';
 import { intimacoesApi, type IntimacaoResumo } from '../lib/api-intimacoes';
 
@@ -58,7 +59,7 @@ export function TrabalhoDoProcesso({ processoId, numeroCnj, juridico, onMudou }:
       </section>
 
       <section className="card-superficie space-y-3 rounded-[26px] p-5">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-[#1c2026]"><Gavel className="h-4 w-4" /> Intimações <span className="text-sm font-normal text-neutral-400">({intimacoes.length})</span></h2>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-[#1c2026]"><OjIntimacao className="h-4 w-4" /> Intimações <span className="text-sm font-normal text-neutral-400">({intimacoes.length})</span></h2>
         {intimacoes.length === 0 ? <p className="text-xs text-neutral-500">Nenhuma intimação deste processo.</p> : intimacoes.slice(0, 12).map((i) => (
           <div key={i.id} className="border-t border-black/[0.05] py-2 text-xs first:border-0">
             <div className="flex items-center gap-1.5">

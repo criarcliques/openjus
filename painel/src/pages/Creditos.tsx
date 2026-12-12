@@ -1,7 +1,7 @@
 // PRECATÓRIOS E RPV — processos da carteira com requisitório expedido, ou em execução contra ente público.
 // É um selo calculado pelas movimentações: serve para o escritório enxergar a própria carteira. Não há oferta aqui.
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Download, Landmark, RefreshCw, ScrollText, Stamp } from 'lucide-react';
+import { AlertTriangle, Download, RefreshCw, ScrollText, Stamp, Building2 } from 'lucide-react';
 import { ErroApi, type SessaoRito } from '../lib/api';
 import { creditoJudicialApi, type ProcessoComCredito } from '../lib/api-openjus';
 import { baixarCsv, Botao, Chips, dataBr, Grupo, Kpi, Pagina, reais, Tabela, Topo, type Coluna } from '../ui/kit';
@@ -58,7 +58,7 @@ export function PaginaCreditos({ sessao }: { sessao: SessaoRito }) {
         <div className="oj-kpis">
           <Kpi icone={Stamp} rotulo="Precatórios expedidos" valor={totais.precatorios} onClick={() => setFiltro('precatorio')} />
           <Kpi icone={ScrollText} rotulo="RPVs expedidas" valor={totais.rpvs} onClick={() => setFiltro('rpv')} />
-          <Kpi icone={Landmark} rotulo="Em execução contra ente público" valor={totais.em_execucao} nota="Ainda sem requisitório" onClick={() => setFiltro('execucao')} />
+          <Kpi icone={Building2} rotulo="Em execução contra ente público" valor={totais.em_execucao} nota="Ainda sem requisitório" onClick={() => setFiltro('execucao')} />
           <Kpi rotulo="Processos avaliados" valor={totais.processos} />
         </div>
       )}

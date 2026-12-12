@@ -1,7 +1,8 @@
 // CÁLCULOS — central dos cálculos do escritório. Daqui a pessoa abre a bancada (tela cheia) de um cálculo novo ou
 // guardado. Cada cálculo tem endereço próprio (?calculo=12), para abrir em outra aba ou mandar o link.
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Building2, CheckCircle2, Database, HandCoins, HeartHandshake, Hourglass, Landmark, Percent, RefreshCw, Scale, Briefcase } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Database, RefreshCw } from 'lucide-react';
+import { OjAposentadoria, OjAtualizacao, OjCalculo, OjContrato, OjPensao, OjRelatorio, OjRescisao, OjRevisional, OjSelo } from '../ui/icones';
 import { ErroApi, type SessaoRito } from '../lib/api';
 import { calculosApi, NOME_REGIME, NOME_TIPO, type CalculoQuadro, type CalculoResumo, type Regime, type SerieIndice, type TipoCalculo, type TipoCatalogo } from '../lib/api-calculos';
 import { Botao, Chips, dataBr, Grupo, Modal, Pagina, Pilula, reais, Tabela, Topo, type Coluna } from '../ui/kit';
@@ -12,7 +13,7 @@ type TipoQuadro = TipoCatalogo['id'];
 type Aberto = { id: number } | { novo: Regime } | { quadro: TipoQuadro } | null;
 const REGIMES: Regime[] = ['civel', 'fazenda', 'trabalhista', 'tributario'];
 const QUADROS: TipoQuadro[] = ['previdenciario', 'rescisao', 'alimentos', 'bancario'];
-const ICONE_QUADRO: Record<TipoQuadro, typeof Scale> = { previdenciario: Hourglass, rescisao: HandCoins, alimentos: HeartHandshake, bancario: Percent };
+const ICONE_QUADRO: Record<TipoQuadro, typeof OjCalculo> = { previdenciario: OjAposentadoria, rescisao: OjRescisao, alimentos: OjPensao, bancario: OjRevisional };
 
 function abertoDoEndereco(): Aberto {
   const v = new URL(window.location.href).searchParams.get('calculo');
@@ -29,11 +30,11 @@ function gravarEndereco(a: Aberto, substituir = false) {
   if (substituir) window.history.replaceState(null, '', url); else window.history.pushState(null, '', url);
 }
 
-const CARTOES: Array<{ regime: Regime; icone: typeof Scale; titulo: string; texto: string }> = [
-  { regime: 'civel', icone: Scale, titulo: 'Cível', texto: 'Dívidas entre particulares, indenizações e cumprimento de sentença. IPCA e taxa legal depois de 30/08/2024.' },
-  { regime: 'fazenda', icone: Landmark, titulo: 'Fazenda Pública', texto: 'Condenações contra União, INSS, estados e municípios. Poupança, Selic da EC 113 e o critério depois da EC 136.' },
-  { regime: 'trabalhista', icone: Briefcase, titulo: 'Trabalhista', texto: 'ADC 58: IPCA-E e TR antes do ajuizamento, Selic depois, IPCA e taxa legal a partir de 30/08/2024.' },
-  { regime: 'tributario', icone: Building2, titulo: 'Indébito tributário', texto: 'Restituição de tributo federal pago a maior: Selic simples da Lei 9.250/1995.' },
+const CARTOES: Array<{ regime: Regime; icone: typeof OjCalculo; titulo: string; texto: string }> = [
+  { regime: 'civel', icone: OjAtualizacao, titulo: 'Cível', texto: 'Dívidas entre particulares, indenizações e cumprimento de sentença. IPCA e taxa legal depois de 30/08/2024.' },
+  { regime: 'fazenda', icone: OjSelo, titulo: 'Fazenda Pública', texto: 'Condenações contra União, INSS, estados e municípios. Poupança, Selic da EC 113 e o critério depois da EC 136.' },
+  { regime: 'trabalhista', icone: OjContrato, titulo: 'Trabalhista', texto: 'ADC 58: IPCA-E e TR antes do ajuizamento, Selic depois, IPCA e taxa legal a partir de 30/08/2024.' },
+  { regime: 'tributario', icone: OjRelatorio, titulo: 'Indébito tributário', texto: 'Restituição de tributo federal pago a maior: Selic simples da Lei 9.250/1995.' },
 ];
 
 export function PaginaCalculos({ sessao, onBancada }: { sessao: SessaoRito; onBancada: (aberta: boolean) => void }) {
@@ -112,7 +113,7 @@ export function PaginaCalculos({ sessao, onBancada }: { sessao: SessaoRito; onBa
         <h2 className="oj-calc-secao">Calculadoras</h2>
         <div className="oj-calc-cartoes">
           {(tipos || []).map((t) => {
-            const I = ICONE_QUADRO[t.id] || Scale;
+            const I = ICONE_QUADRO[t.id] || OjCalculo;
             return (
               <button key={t.id} type="button" className="oj-calc-cartao" onClick={() => abrir({ quadro: t.id })}>
                 <span className="oj-calc-cartao-icone"><I className="w-5 h-5" strokeWidth={1.7} /></span>
