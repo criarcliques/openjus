@@ -962,7 +962,7 @@ function ContaClaude(props: {
     }
   }
   async function sair() {
-    if (!window.confirm('Sair da conta da Claude? O Claude Code continua logado no servidor; só o Rito deixa de usar.')) return;
+    if (!window.confirm('Sair da conta da Claude? O Claude Code continua logado no servidor; só o OpenJus deixa de usar.')) return;
     setOcupado(true);
     try {
       await whatsappApi.sairContaClaude();

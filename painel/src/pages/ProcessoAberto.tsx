@@ -34,6 +34,8 @@ import { ModalEditarProcesso, SecaoCapa, SecaoClientes, SecaoEquipe, SecaoResumo
 import { EquipeDoProcesso } from '../components/EquipeDoProcesso';
 import { Botao, Migalha, Pagina, Pilula, Topo } from '../ui/kit';
 import { TrabalhoDoProcesso } from '../components/TrabalhoDoProcesso';
+import { ModalLinkProcesso } from '../components/LinkProcesso';
+import { Share2 } from 'lucide-react';
 
 const mensagemDe = (e: unknown, padrao: string) => (e instanceof ErroApi || e instanceof Error ? e.message : padrao);
 const dataBr = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—');
@@ -76,6 +78,7 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
   const [busca, setBusca] = useState('');
   const [limite, setLimite] = useState(POR_PAGINA);
   const [aba, setAba] = useState<'capa' | 'clientes' | 'equipe'>('capa');
+  const [compartilhar, setCompartilhar] = useState(false);
   const [modalEditar, setModalEditar] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const antes = useRef<{ andamentos: number; publicacoes: number } | null>(null);
@@ -225,6 +228,7 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
           {processo && !casoId && advogado && (
             <Botao icone={ocupado === 'casos' ? Loader2 : Link2} onClick={() => (casosLigar ? setCasosLigar(null) : void abrirLigarCaso())} disabled={ocupado === 'casos'}>Ligar a caso</Botao>
           )}
+          {advogado && processo && <Botao icone={Share2} onClick={() => setCompartilhar(true)}>Compartilhar</Botao>}
           {advogado && processo && <Botao icone={Pencil} onClick={() => setModalEditar(true)}>Editar</Botao>}
           <Botao icone={analisandoIa ? Loader2 : Bot} onClick={() => void analisarComIa()} disabled={analisandoIa}>Analisar com IA</Botao>
           <Botao escuro icone={RefreshCw} onClick={() => void atualizarDataJud()} disabled={disparando || sincronizando || !p.tribunal}
@@ -234,6 +238,7 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
         </>}
       />
 
+      {compartilhar && processo && <ModalLinkProcesso processoId={id} numeroCnj={p.numero_cnj} clientes={processo.clientes} onFechar={() => setCompartilhar(false)} />}
       {casosLigar && !casoId && (
         <div className="space-y-2 rounded-2xl border border-black/[0.06] bg-[#faf9f7] p-3">
           <div className="flex items-center justify-between gap-2">
@@ -407,7 +412,7 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-semibold text-[#1c2026]">{an.resumo.fonte === 'ia' ? <Bot className="h-4 w-4 text-neutral-500" /> : <Sparkles className="h-4 w-4 text-neutral-500" />} Análise</h2>
               <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${an.resumo.fonte === 'ia' ? 'bg-[var(--r-sup-3)] text-[var(--r-tinta)]' : 'bg-[#f3f1ec] text-neutral-600'}`}>
-                {an.resumo.fonte === 'ia' ? `IA${an.resumo.provedor ? ` · ${an.resumo.provedor}` : ''}` : 'Regras do Rito'}
+                {an.resumo.fonte === 'ia' ? `IA${an.resumo.provedor ? ` · ${an.resumo.provedor}` : ''}` : 'Regras do OpenJus'}
               </span>
             </div>
             <p className="whitespace-pre-line text-[13px] leading-relaxed text-neutral-700">{an.resumo.texto}</p>

@@ -28,9 +28,9 @@ export function PaginaPedagio() {
         <img src="/entrada-colunas.webp" alt="" />
         <div className="k-pedagio-capa-texto">
           <span className="k-pedagio-selo">Pedágio</span>
-          <h2>O Rito é <em>de graça</em>.<br />O pedágio é seguir quem fez.</h2>
+          <h2>O OpenJus é <em>de graça</em>.<br />O pedágio é seguir quem fez o Rito.</h2>
           <p>
-            Ninguém pagou por este sistema, e ninguém vai pagar. Ele nasceu de um desafio lançado no X: em 48 horas,
+            O OpenJus é construído sobre o Rito, sistema aberto sob licença MIT. Ninguém pagou por ele, e ninguém vai pagar. O Rito nasceu de um desafio lançado no X: em 48 horas,
             gente de fora abriu issue, mandou PR, achou falha e consertou. Esses {total} botaram a mão na massa de verdade.
             O mínimo que dá para fazer é um follow.
           </p>
