@@ -3,12 +3,13 @@
 // formato só (destaque, resumo, tabelas, avisos, fundamentos). Recalcula sozinho; salvar guarda entrada e resultado.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Check, Download, Loader2, Plus, Printer, Save, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, Download, FileUp, Info, Loader2, Plus, Printer, Save, Trash2, X } from 'lucide-react';
 import { ErroApi, type SessaoRito } from '../lib/api';
 import { calculosApi, type CalculoQuadro, type CampoCalculo, type Celula, type ResultadoQuadro, type TipoCatalogo } from '../lib/api-calculos';
 import { formatarCentavosInput, hojeIso, parseReaisParaCentavos } from '../lib/format';
 import { baixarCsv, Botao, Campo, dataBr, Migalha, Pilula, reais } from '../ui/kit';
 import { SeletorCliente } from '../components/SeletorCliente';
+import { lerArquivoCnis, type LeituraCnis } from '../lib/cnis';
 
 type Linha = Record<string, string | boolean>;
 type Valores = Record<string, string | boolean | Linha[]>;
@@ -181,6 +182,13 @@ export function BancadaQuadro({ sessao, tipo, inicial, onFechar, onCriado }: {
 
       <div className="oj-calc-grade">
         <div className="oj-calc-form">
+          {tipo.id === 'previdenciario' && (
+            <ImportarCnis temVinculos={((v.vinculos as Linha[]) || []).some((l) => String(l.inicio || '').trim())} onLido={(r) => setV((a) => ({
+              ...a,
+              vinculos: r.periodos.map((p) => ({ inicio: p.inicio, fim: p.fim || '', tipo: 'comum', descricao: p.descricao })),
+              ...(r.segurado.data_nascimento ? { data_nascimento: r.segurado.data_nascimento } : {}),
+            }))} />
+          )}
           {grupos.map((g) => {
             const campos = tipo.campos.filter((c) => c.grupo === g && visivel(c, v));
             if (!campos.length) return null;
@@ -274,6 +282,51 @@ function Lista({ c, linhas, onChange }: { c: CampoCalculo; linhas: Linha[]; onCh
       </div>
       <div><Botao icone={Plus} onClick={() => onChange([...linhas, linhaNova(c)])}>Adicionar {c.rotulo.toLowerCase()}</Botao></div>
     </>
+  );
+}
+
+// ---------- importar o extrato do CNIS (aposentadoria) ----------
+function ImportarCnis({ temVinculos, onLido }: { temVinculos: boolean; onLido: (r: LeituraCnis) => void }) {
+  const [etapa, setEtapa] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [lido, setLido] = useState<LeituraCnis | null>(null);
+  const [sobre, setSobre] = useState(false);
+  const entrada = useRef<HTMLInputElement>(null);
+
+  async function ler(arquivo: File | undefined) {
+    if (!arquivo || etapa) return;
+    if (temVinculos && !window.confirm('Os vínculos já preenchidos serão trocados pelos do extrato. Continuar?')) return;
+    setErro(null); setLido(null); setEtapa('Lendo o arquivo…');
+    try { const r = await lerArquivoCnis(arquivo, setEtapa); setLido(r); onLido(r); }
+    catch (e) { setErro(e instanceof Error && e.message ? e.message : 'Não consegui ler o extrato.'); }
+    finally { setEtapa(null); if (entrada.current) entrada.current.value = ''; }
+  }
+  return (
+    <section className="k-cartao">
+      <h2 className="oj-calc-h">Extrato do CNIS</h2>
+      <label className="oj-calc-soltar" data-sobre={sobre || undefined} data-ocupado={!!etapa || undefined}
+        onDragOver={(e) => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)}
+        onDrop={(e) => { e.preventDefault(); setSobre(false); void ler(e.dataTransfer.files[0]); }}>
+        <input ref={entrada} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="sr-only" disabled={!!etapa} onChange={(e) => void ler(e.target.files?.[0])} />
+        {etapa ? <Loader2 className="w-5 h-5 animate-spin" /> : <FileUp className="w-5 h-5" strokeWidth={1.7} />}
+        <span><b>{etapa || 'Solte aqui o PDF do CNIS ou clique para escolher'}</b>
+          <small>{etapa ? 'Extrato escaneado ou foto demora mais: a leitura é feita no seu navegador.' : 'Baixe no Meu INSS a versão com vínculos e remunerações. Foto ou PDF escaneado também serve, com leitura por OCR. O arquivo não é guardado.'}</small></span>
+      </label>
+      {erro && <div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div>}
+      {lido && (
+        <div className="oj-calc-cnis">
+          <p><b>{lido.segurado.nome || 'Extrato lido'}</b>{lido.segurado.cpf ? ` · CPF ${lido.segurado.cpf}` : ''} · {lido.resumo.vinculos} vínculo(s), {lido.resumo.competencias} remuneração(ões){lido.resumo.beneficios ? `, ${lido.resumo.beneficios} benefício(s)` : ''}{lido.origem === 'ocr' ? ' · lido por OCR' : ''}</p>
+          <p className="oj-ajuda !mt-0">{lido.aviso} Os {lido.resumo.periodos} período(s) estão na lista abaixo e podem ser corrigidos.</p>
+          {lido.alertas.length > 0 && (
+            <ul>
+              {lido.alertas.map((a, i) => (
+                <li key={i} data-nivel={a.nivel}>{a.nivel === 'info' ? <Info className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}<span>{a.texto}</span></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 

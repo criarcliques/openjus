@@ -147,7 +147,7 @@ const REGRAS = [
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
 const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
-  /^\/api\/calculos\/[a-z]+\/simular$/]; // simular um cálculo não grava nada
+  /^\/api\/calculos\/[a-z]+\/simular$/, /^\/api\/calculos\/cnis\/ler$/]; // simular um cálculo e ler um extrato não gravam nada
 const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar|varrer)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];
 // rotas que exigem uma ação especial além do módulo

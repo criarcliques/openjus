@@ -488,3 +488,18 @@ html.tema-escuro .oj-rx-reus em { background: var(--oj-paper); }
 .oj-calc-totais dd { text-align: right; }
 @media (max-width: 640px) { .oj-calc-lista-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; } }
 @media print { .oj-calc-impressao .oj-calc-num { text-align: right; white-space: nowrap; } }
+
+/* importar o extrato do CNIS */
+.oj-calc-soltar { display: flex; gap: 12px; align-items: center; padding: 16px; border: 1.5px dashed var(--sl-linha); border-radius: 10px; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.oj-calc-soltar:hover, .oj-calc-soltar[data-sobre], .oj-calc-soltar:focus-within { border-color: var(--oj-amber); background: var(--k-campo); }
+.oj-calc-soltar[data-ocupado] { cursor: progress; }
+.oj-calc-soltar svg { flex-shrink: 0; }
+.oj-calc-soltar b { display: block; font-size: 13.5px; font-weight: 600; }
+.oj-calc-soltar small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--sl-suave); margin-top: 2px; }
+.oj-calc-cnis { display: grid; gap: 8px; font-size: 13px; }
+.oj-calc-cnis ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.oj-calc-cnis li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--k-campo); font-size: 12.5px; line-height: 1.45; }
+.oj-calc-cnis li svg { flex-shrink: 0; margin-top: 1px; color: var(--sl-suave); }
+.oj-calc-cnis li[data-nivel='bloqueia'] { color: var(--sl-acento); }
+.oj-calc-cnis li[data-nivel='bloqueia'] svg { color: var(--sl-acento); }
+.oj-calc-cnis li[data-nivel='atencao'] svg { color: var(--oj-amber); }

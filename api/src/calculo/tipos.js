@@ -23,7 +23,7 @@ export const TIPOS = {
       { grupo: 'Segurado', id: 'professor', rotulo: 'Professor(a) da educação infantil, fundamental ou médio', tipo: 'sim_nao', padrao: false },
       { grupo: 'Segurado', id: 'projetar', rotulo: 'Projetar com contribuição contínua daqui para a frente', tipo: 'sim_nao', padrao: true },
       { grupo: 'Segurado', id: 'salario_beneficio_centavos', rotulo: 'Média dos salários de contribuição (opcional)', tipo: 'dinheiro', ajuda: 'Com a média, o cálculo estima a renda de cada regra.' },
-      { grupo: 'Vínculos e períodos de contribuição', id: 'vinculos', tipo: 'lista', rotulo: 'Vínculo', minimo: 1, ajuda: 'Digite como está no CNIS ou na carteira. Sem data de fim, conta até a data de referência. Períodos sobrepostos contam uma vez só.',
+      { grupo: 'Vínculos e períodos de contribuição', id: 'vinculos', tipo: 'lista', rotulo: 'Vínculo', minimo: 1, ajuda: 'Vêm do extrato do CNIS importado acima, ou digite como está na carteira. Sem data de fim, conta até a data de referência. Períodos sobrepostos contam uma vez só.',
         colunas: [
           { id: 'inicio', rotulo: 'Início', tipo: 'data' }, { id: 'fim', rotulo: 'Fim', tipo: 'data' },
           { id: 'tipo', rotulo: 'Tipo', tipo: 'opcao', padrao: 'comum', opcoes: [{ id: 'comum', nome: 'Comum' }, { id: 'especial_25', nome: 'Especial 25 anos' }, { id: 'especial_20', nome: 'Especial 20 anos' }, { id: 'especial_15', nome: 'Especial 15 anos' }] },

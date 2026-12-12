@@ -11,12 +11,13 @@ Fica em **Jurídico › Cálculos**. O cálculo abre em tela cheia (a barra late
 | Parte | Arquivo |
 | --- | --- |
 | Motor de atualização (puro, sem banco nem rede, só BigInt) | `api/src/calculo/numeros.js`, `regimes.js`, `atualizacao.js` |
+| Leitor do extrato do CNIS | `api/src/calculo/cnis.js`, `painel/src/lib/cnis.ts`, `painel/scripts/copiar-ocr.mjs` |
 | Calculadoras em quadro e seus formulários | `api/src/calculo/tipos.js`, `previdenciario.js`, `rescisao.js`, `alimentos.js`, `bancario.js`, `tabelas.js` |
 | Índices: sincronização com o Banco Central e leitura | `api/src/indices.js` |
 | Rotas | `api/src/calculos.js` |
 | Tabelas | `api/migracoes/062_calculos.sql`, `063_calculos_tipos.sql` |
 | Telas | `painel/src/pages/Calculos.tsx`, `CalculoAtualizacao.tsx`, `CalculoQuadro.tsx` (monta a tela a partir do catálogo) |
-| Testes | `api/testes/calculos.test.js`, `api/testes/calculos-tipos.test.js` |
+| Testes | `api/testes/calculos.test.js`, `api/testes/calculos-tipos.test.js`, `api/testes/cnis.test.js` |
 
 ## Convenções do motor
 
@@ -76,7 +77,16 @@ tabelas, avisos, fundamentos), e registre o formulário em `tipos.js`. A tela, o
 vêm prontos.
 
 ### Aposentadoria: tempo e regras
-- Os vínculos são digitados. **Ainda não lê o CNIS.**
+- Os vínculos vêm do **extrato do CNIS** ou são digitados. O leitor (`api/src/calculo/cnis.js`) trabalha sobre o texto:
+  - PDF do Meu INSS: a API lê a camada de texto (pdf.js, em worker com limite de memória e de tempo).
+  - PDF escaneado ou foto: o OCR roda **no navegador** (tesseract.js, com o modelo de português servido pelo próprio
+    painel em `/ocr`, sem CDN) e só o texto lido vai para a API.
+  - O arquivo e o texto não são guardados. A API devolve os períodos e um alerta para cada ponto de conferência
+    (vínculo sem data de fim, PEXT, IEAN, recolhimento abaixo do mínimo, contribuição reduzida, benefício por
+    incapacidade), e a pessoa corrige na lista antes de salvar.
+  - Empregado, doméstico e avulso contam pelas datas do vínculo; sem data de fim, vale a última remuneração.
+    Contribuinte individual e facultativo contam pelos meses recolhidos, sem os que estão abaixo do mínimo.
+  - Os salários são lidos, mas ainda não entram no cálculo (a média fica para a etapa seguinte).
 - Conta o tempo dia a dia, sem somar vínculos concomitantes; ano de 365 dias e mês de 30 na conversão do total.
 - Tempo especial convertido em comum só até 13/11/2019 (fatores 1,4/1,2; 1,75/1,5; 2,33/2,0). Não aumenta a carência.
 - Regras avaliadas: pontos (art. 15), idade progressiva (art. 16), pedágio de 50% (art. 17), idade (art. 18), pedágio
@@ -144,6 +154,9 @@ acima de 8,5% ao ano, 0,5% ao mês; senão, 70% da meta, mensalizada (Lei 8.177/
 - **Calculadoras da etapa 2.** A aritmética foi conferida com contas feitas à parte (no previdenciário, com uma
   contagem independente dia a dia). Nenhuma foi comparada com casos reais: carta de concessão do INSS, TRCT
   homologado, laudo de contadoria.
+- **Leitor do CNIS.** Foi testado só com extratos inventados, montados a partir do layout conhecido do Meu INSS, em
+  PDF com texto e em imagem (OCR). Não foi conferido com nenhum extrato real: layouts antigos, extratos com muitas
+  páginas e fotos tortas ou escuras podem ser lidos errado ou pela metade. Por isso a conferência na tela é obrigatória.
 - **Tabela do salário mínimo.** Está no código (`tabelas.js`) e precisa de uma linha nova a cada reajuste.
 - **Sincronização ao vivo.** O formato da API do Banco Central foi conferido em 12/12/2026, mas a rotina só rodou
   contra um servidor de teste.

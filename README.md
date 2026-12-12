@@ -59,7 +59,7 @@ mensagem do Bom dia exige modelo aprovado e é cobrada pela Meta.
 | Recurso | Onde fica | O que faz |
 |---|---|---|
 | Atualizar valor | Jurídico > Cálculos | Correção e juros em quatro regimes: cível (Lei 14.905/2024 e Tema 1.368 do STJ), Fazenda Pública (poupança, EC 113/2021 e a opção da EC 136/2025), trabalhista (ADC 58) e indébito tributário. Várias parcelas, pagamentos parciais com imputação, multa e honorários do art. 523 do CPC. |
-| Aposentadoria: tempo e regras | Jurídico > Cálculos | Conta tempo, carência e pontos a partir dos vínculos digitados, verifica cada regra da EC 103/2019 e diz quando cada uma será cumprida. Ainda não lê o CNIS nem calcula a média dos salários. |
+| Aposentadoria: tempo e regras | Jurídico > Cálculos | Importa o extrato do CNIS (PDF do Meu INSS, ou foto e PDF escaneado com OCR no navegador), conta tempo, carência e pontos, verifica cada regra da EC 103/2019 e diz quando cada uma será cumprida. Ainda não calcula a média dos salários. |
 | Rescisão trabalhista | Jurídico > Cálculos | Verbas brutas por motivo de desligamento: saldo, aviso proporcional, 13º, férias com o terço, FGTS e multas. |
 | Pensão alimentícia em atraso | Jurídico > Cálculos | Parcelas atualizadas, pagamentos abatidos e a separação entre rito da prisão e rito da penhora. |
 | Revisional bancária | Jurídico > Cálculos | Contrato e revisão lado a lado, com a taxa média do Banco Central, Price, SAC ou Gauss e expurgo de tarifas. |

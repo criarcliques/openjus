@@ -12,6 +12,8 @@ import { atualizar, normalizarEntrada, VERSAO_MOTOR } from './calculo/atualizaca
 import { montarRegime, seriesDoRegime, REGIMES } from './calculo/regimes.js';
 import { ErroCalculo } from './calculo/numeros.js';
 import { TIPOS, catalogo } from './calculo/tipos.js';
+import { lerCnis, periodosDoCnis } from './calculo/cnis.js';
+import { lerPdfEmWorker, ErroLeitura } from './pdf-worker.js';
 import { carregarIndices, estadoIndices, sincronizarEmSegundoPlano } from './indices.js';
 
 const AVISO = 'Cálculo de apoio: confira os critérios com o título e com o juízo do processo antes de usar em petição.';
@@ -70,6 +72,9 @@ export async function rotasCalculos(req, caminho, corpo, u, params) {
     if (u.papel !== 'dono') falha(403, 'Só o responsável pelo escritório pede a sincronização dos índices.');
     return [202, { iniciada: sincronizarEmSegundoPlano() }];
   }
+
+  // ---------- leitura do extrato do CNIS (nada é guardado: devolve os vínculos para a pessoa conferir) ----------
+  if (caminho === '/api/calculos/cnis/ler' && m === 'POST') return [200, await lerExtratoCnis(corpo)];
 
   // ---------- catálogo das calculadoras e simulação sem guardar ----------
   if (caminho === '/api/calculos/tipos' && m === 'GET') return [200, { tipos: catalogo() }];
@@ -138,4 +143,40 @@ async function ler(id) {
   const c = await linha(`SELECT ${COLUNAS}, c.entrada, c.resultado, c.criado_por ${JUNCOES} WHERE c.id = $1`, [id]);
   if (!c) return null;
   return { ...c, aviso: AVISO };
+}
+
+const MAX_PDF = 5 * 1024 * 1024;
+/**
+ * Recebe o PDF do extrato (base64) ou o texto já lido por OCR no navegador. PDF sem camada de texto devolve
+ * { sem_texto: true }: o painel então faz o OCR e manda o texto.
+ */
+async function lerExtratoCnis(corpo) {
+  let texto = typeof corpo.texto === 'string' ? corpo.texto : null;
+  let origem = 'ocr';
+  if (!texto) {
+    if (typeof corpo.pdf_base64 !== 'string' || !corpo.pdf_base64) falha(400, 'Envie o PDF do extrato do CNIS.');
+    const buf = Buffer.from(corpo.pdf_base64, 'base64');
+    if (buf.length > MAX_PDF) falha(413, 'O arquivo passa de 5 MB.');
+    if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') falha(400, 'O arquivo não é um PDF.');
+    let paginas;
+    try { paginas = await lerPdfEmWorker(buf, { maxPaginas: 80 }); } catch (e) { if (e instanceof ErroLeitura) falha(400, e.message); throw e; }
+    texto = paginas.join('\n');
+    origem = 'pdf';
+    if (texto.replace(/\s/g, '').length < 200) return { sem_texto: true }; // escaneado: precisa de OCR
+  }
+  if (texto.length > 2_000_000) falha(413, 'Texto grande demais para um extrato do CNIS.');
+  try {
+    const cnis = lerCnis(texto);
+    const { periodos, alertas, resumo } = periodosDoCnis(cnis);
+    return {
+      origem, segurado: cnis.segurado, periodos, alertas, resumo,
+      vinculos: cnis.vinculos.map((v) => ({ ...v, remuneracoes: undefined, competencias: v.remuneracoes.length })), beneficios: cnis.beneficios,
+      aviso: origem === 'ocr'
+        ? 'Leitura por OCR de imagem: datas e números podem ter sido lidos errado. Confira cada vínculo com o extrato.'
+        : 'Confira os vínculos com o extrato antes de usar o resultado.',
+    };
+  } catch (e) {
+    if (e instanceof ErroCalculo) falha(400, e.message);
+    throw e;
+  }
 }
