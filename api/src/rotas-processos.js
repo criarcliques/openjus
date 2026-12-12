@@ -91,7 +91,7 @@ const SELECT_PROCESSO = `SELECT p.*, r.nome AS responsavel_nome,
   FROM processos p LEFT JOIN usuarios r ON r.id = p.responsavel_id`;
 
 // whatsapp_consulta: o cliente pode pedir o andamento deste processo pelo WhatsApp (quando o escritório usa "alguns")
-async function vincularClientes(processoId, lista) {
+export async function vincularClientes(processoId, lista) {
   for (const item of lista) {
     const clienteId = inteiro(item.cliente_id ?? item.id ?? item, { campo: 'cliente', obrigatorio: true });
     const polo = opcao(item.polo, POLOS, { campo: 'polo', padrao: 'ativo' });
@@ -103,7 +103,7 @@ async function vincularClientes(processoId, lista) {
   }
 }
 
-async function cadastrar(numero, u, extras = {}) {
+export async function cadastrar(numero, u, extras = {}) {
   const cnj = lerNumeroCnj(numero);
   if (cnj.erro) falha(400, cnj.erro);
   const existente = await linha('SELECT id FROM processos WHERE numero_limpo = $1', [cnj.limpo]);

@@ -1,0 +1,319 @@
+// Testes do OpenJus v2: Bom dia do escritório, funil de leads em quadro, importador de planilha, detector de
+// precatório/RPV e previsão de caixa. Inclui isolamento entre escritórios.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+let pglite, socket, servidor, base, docsDir, db;
+
+async function req(metodo, caminho, { corpo, cookie } = {}) {
+  const res = await fetch(`${base}${caminho}`, {
+    method: metodo,
+    headers: { ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+    body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
+  });
+  const setCookie = res.headers.get('set-cookie');
+  const dados = (res.headers.get('content-type') || '').includes('application/json') ? await res.json().catch(() => null) : null;
+  return { status: res.status, dados, cookie: setCookie ? setCookie.split(';')[0] : cookie };
+}
+
+before(async () => {
+  docsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'openjus-v2-test-'));
+  pglite = new PGlite();
+  await pglite.exec('CREATE ROLE rito_app NOLOGIN');
+  socket = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1' });
+  await socket.start();
+  const porta = socket.server?.address?.().port ?? Number(socket.getServerConn().split(':').pop());
+  Object.assign(process.env, {
+    CADASTRO_ABERTO: '1',
+    DATABASE_URL: `postgres://postgres@127.0.0.1:${porta}/postgres?sslmode=disable`,
+    DB_PAPEL: 'rito_app', PG_MAX_CONEXOES: '1', DOCS_PASTA: docsDir, MONITOR: '0', WHATSAPP_PROVEDOR: 'simulador', IA_PROVEDOR: 'nenhum',
+    RITO_CHAVE_SEGREDOS: 'chave-de-teste-com-mais-de-dezesseis-caracteres', RITO_URL_PUBLICA: 'https://openjus.exemplo.test',
+  });
+  db = await import('../src/db.js');
+  db.abrirBanco();
+  const { migrar } = await import('../src/migrar.js');
+  await migrar(path.join(AQUI, '..', 'migracoes'));
+  const { criarServidor } = await import('../server.js');
+  servidor = criarServidor();
+  await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${servidor.address().port}`;
+});
+
+after(async () => {
+  await new Promise((ok) => servidor?.close(ok));
+  await db?.fecharBanco?.();
+  await socket?.stop();
+  await pglite?.close();
+  if (docsDir) await fs.rm(docsDir, { recursive: true, force: true });
+});
+
+let A, B, contaA, donoA;
+async function escritorios() {
+  if (A) return;
+  const a = await req('POST', '/api/auth/cadastro', { corpo: { escritorio: 'Escritório Alfa', nome: 'Marina Alfa', email: 'marina@alfa.test', senha: 'SenhaForte123', oab: '000001/SP' } });
+  assert.equal(a.status, 201);
+  A = a.cookie; contaA = a.dados.conta.id; donoA = a.dados.usuario.id;
+  const b = await req('POST', '/api/auth/cadastro', { corpo: { escritorio: 'Escritório Beta', nome: 'Carlos Beta', email: 'carlos@beta.test', senha: 'SenhaForte123' } });
+  assert.equal(b.status, 201);
+  B = b.cookie;
+}
+
+
+const b64 = (s) => Buffer.from(s).toString('base64');
+
+test('Funil de leads: colunas, mover, motivo de perda e fechamento', async () => {
+  await escritorios();
+  const l1 = (await req('POST', '/api/leads', { cookie: A, corpo: { nome: 'Lead Um', telefone: '11999990001' } })).dados.lead;
+  const l2 = (await req('POST', '/api/leads', { cookie: A, corpo: { nome: 'Lead Dois', email: 'dois@exemplo.test' } })).dados.lead;
+  let f = await req('GET', '/api/funil', { cookie: A });
+  assert.equal(f.status, 200);
+  assert.deepEqual(f.dados.colunas.map((c) => c.id), ['novo', 'triagem', 'qualificado', 'reuniao', 'equipe', 'cliente', 'perdido']);
+  assert.equal(f.dados.colunas[0].leads.length, 2);
+
+  let m = await req('POST', `/api/leads/${l1.id}/funil`, { cookie: A, corpo: { etapa: 'reuniao' } });
+  assert.equal(m.status, 200);
+  assert.equal(m.dados.lead.funil, 'reuniao');
+  assert.equal(m.dados.lead.situacao, 'em_atendimento');
+  // perder exige motivo
+  m = await req('POST', `/api/leads/${l2.id}/funil`, { cookie: A, corpo: { etapa: 'perdido' } });
+  assert.equal(m.status, 400);
+  m = await req('POST', `/api/leads/${l2.id}/funil`, { cookie: A, corpo: { etapa: 'perdido', motivo_perda: 'Preço' } });
+  assert.equal(m.dados.lead.motivo_perda, 'Preço');
+  assert.equal(m.dados.lead.situacao, 'arquivado');
+  // fechar sem cliente pede a conversão (que cria o cliente)
+  m = await req('POST', `/api/leads/${l1.id}/funil`, { cookie: A, corpo: { etapa: 'cliente' } });
+  assert.equal(m.status, 409);
+  f = await req('GET', '/api/funil', { cookie: A });
+  assert.equal(f.dados.resumo.perdidos, 1);
+  assert.equal(f.dados.motivos_perda[0].motivo, 'Preço');
+  // voltar do perdido limpa o motivo
+  m = await req('POST', `/api/leads/${l2.id}/funil`, { cookie: A, corpo: { etapa: 'triagem' } });
+  assert.equal(m.dados.lead.motivo_perda, null);
+  // ordem dentro da coluna
+  await req('POST', `/api/leads/${l1.id}/funil`, { cookie: A, corpo: { etapa: 'triagem', antes_de: l2.id } });
+  f = await req('GET', '/api/funil', { cookie: A });
+  assert.deepEqual(f.dados.colunas[1].leads.map((x) => x.id), [l1.id, l2.id]);
+  await req('PUT', `/api/leads/${l1.id}/valor`, { cookie: A, corpo: { valor_estimado_centavos: 500000 } });
+  // outro escritório não vê nem move
+  assert.equal((await req('GET', '/api/funil', { cookie: B })).dados.colunas.flatMap((c) => c.leads).length, 0);
+  assert.equal((await req('POST', `/api/leads/${l1.id}/funil`, { cookie: B, corpo: { etapa: 'reuniao' } })).status, 404);
+});
+
+test('Importador: CSV e XLSX de clientes, processos e honorários', async () => {
+  await escritorios();
+  const { lerCsv, lerValor, lerData, lerDocumento, mapear, lerXlsx } = await import('../src/importador.js');
+  assert.deepEqual(lerCsv('a;b\n"x;1";"diz ""oi"""\n\n'), [['a', 'b'], ['x;1', 'diz "oi"']]);
+  assert.equal(lerValor('R$ 1.234,56'), 123456);
+  assert.equal(lerValor('1234.5'), 123450);
+  assert.equal(lerValor('2.000'), 200000);
+  assert.equal(lerData('05/03/2027'), '2027-03-05');
+  assert.deepEqual(lerDocumento('529.982.247-25'), { doc: '52998224725', tipo: 'PF' });
+  assert.equal(lerDocumento('111.111.111-11').erro, 'CPF inválido');
+  assert.deepEqual(mapear(['Nome do Cliente', 'CPF/CNPJ', 'Celular', 'E-mail'], 'clientes'), { nome: 0, cpf_cnpj: 1, telefone: 2, email: 3 });
+
+  const csv = 'Nome;CPF/CNPJ;Celular;E-mail\nJoana Importada;529.982.247-25;(11) 98888-0001;joana@exemplo.test\nSem Documento;;;\n;;;\nCPF Ruim;123.456.789-00;;\n';
+  const an = await req('POST', '/api/importar/analisar', { cookie: A, corpo: { tipo: 'clientes', arquivo: { nome: 'clientes.csv', base64: b64(csv) } } });
+  assert.equal(an.status, 200, JSON.stringify(an.dados));
+  assert.equal(an.dados.validas, 2);
+  assert.equal(an.dados.total_erros, 1);
+  const ex = await req('POST', '/api/importar/executar', { cookie: A, corpo: { tipo: 'clientes', arquivo: { nome: 'clientes.csv', base64: b64(csv) } } });
+  assert.equal(ex.dados.criados, 2);
+  // de novo: nada duplica
+  const ex2 = await req('POST', '/api/importar/executar', { cookie: A, corpo: { tipo: 'clientes', arquivo: { nome: 'clientes.csv', base64: b64(csv) } } });
+  assert.equal(ex2.dados.criados, 0);
+  assert.equal(ex2.dados.ignorados, 2);
+
+  // processos: liga ao cliente pelo CPF e cria o que não existe; número inválido vira erro da linha
+  const procs = 'Número do processo,Cliente,CPF,Polo\n0000832-35.2018.4.01.3202,Joana Importada,52998224725,Autor\n0000000-00.0000.0.00.0000,Fulano,,Réu\n';
+  const ep = await req('POST', '/api/importar/executar', { cookie: A, corpo: { tipo: 'processos', arquivo: { nome: 'p.csv', base64: b64(procs) } } });
+  assert.equal(ep.status, 200, JSON.stringify(ep.dados));
+  assert.equal(ep.dados.criados, 1);
+  assert.equal(ep.dados.total_erros, 1);
+  const vinc = await db.comConta(contaA, () => db.linha(`SELECT c.nome, pc.polo FROM processo_clientes pc JOIN clientes c ON c.id = pc.cliente_id JOIN processos p ON p.id = pc.processo_id WHERE p.numero_limpo = '00008323520184013202'`));
+  assert.deepEqual(vinc, { nome: 'Joana Importada', polo: 'ativo' });
+
+  // honorários
+  const hon = 'Cliente;Processo;Descrição;Tipo;Valor;Parcelas;Êxito;Vencimento\nJoana Importada;0000832-35.2018.4.01.3202;Contrato inicial;Parcelado;R$ 6.000,00;3;;10/01/2030\nJoana Importada;;Êxito previdenciário;Êxito;;;30%;\nCliente Novo;;Consulta;;;;;\n';
+  const eh = await req('POST', '/api/importar/executar', { cookie: A, corpo: { tipo: 'honorarios', arquivo: { nome: 'h.csv', base64: b64(hon) } } });
+  assert.equal(eh.status, 200, JSON.stringify(eh.dados));
+  assert.equal(eh.dados.criados, 2);
+  assert.equal(eh.dados.total_erros, 1);
+  const hs = await db.comConta(contaA, () => db.linhas('SELECT modalidade, valor_total_centavos::int AS v, parcelas, percentual_exito::float AS pe, processo_id FROM honorarios ORDER BY id'));
+  assert.equal(hs[0].modalidade, 'parcelado'); assert.equal(hs[0].v, 600000); assert.equal(hs[0].parcelas, 3); assert.ok(hs[0].processo_id);
+  assert.equal(hs[1].modalidade, 'exito'); assert.equal(hs[1].pe, 30);
+
+  // XLSX montado na hora (zip sem compressão), com texto compartilhado
+  const xlsx = zipSimples({
+    'xl/workbook.xml': '<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/sharedStrings.xml': '<sst><si><t>Nome</t></si><si><t>CNPJ</t></si><si><t>Empresa &amp; Filhos Ltda</t></si></sst>',
+    'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>11222333000181</v></c></row></sheetData></worksheet>',
+  });
+  assert.deepEqual(lerXlsx(xlsx), [['Nome', 'CNPJ'], ['Empresa & Filhos Ltda', '11222333000181']]);
+  const ex3 = await req('POST', '/api/importar/executar', { cookie: A, corpo: { tipo: 'clientes', arquivo: { nome: 'c.xlsx', base64: xlsx.toString('base64') } } });
+  assert.equal(ex3.dados.criados, 1);
+  assert.equal((await db.comConta(contaA, () => db.linha(`SELECT tipo_pessoa FROM clientes WHERE cpf_cnpj = '11222333000181'`))).tipo_pessoa, 'PJ');
+  const hist = await req('GET', '/api/importar', { cookie: A });
+  assert.ok(hist.dados.historico.length >= 5);
+  assert.equal((await req('GET', '/api/importar', { cookie: B })).dados.historico.length, 0);
+});
+
+// zip mínimo (método 0, sem compressão) para montar um .xlsx no teste
+function zipSimples(arquivos) {
+  const partes = [], central = [];
+  let pos = 0;
+  for (const [nome, txt] of Object.entries(arquivos)) {
+    const n = Buffer.from(nome), d = Buffer.from(txt);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt32LE(d.length, 18); h.writeUInt32LE(d.length, 22); h.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt32LE(d.length, 20); c.writeUInt32LE(d.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(pos, 42);
+    partes.push(h, n, d); central.push(c, n); pos += 30 + n.length + d.length;
+  }
+  const cd = Buffer.concat(central);
+  const fim = Buffer.alloc(22); fim.writeUInt32LE(0x06054b50, 0); fim.writeUInt16LE(central.length / 2, 8); fim.writeUInt16LE(central.length / 2, 10); fim.writeUInt32LE(cd.length, 12); fim.writeUInt32LE(pos, 16);
+  return Buffer.concat([...partes, cd, fim]);
+}
+
+test('Detector de precatório e RPV: selo pelas movimentações, classe e partes', async () => {
+  await escritorios();
+  const { lerRequisitorio, ehEntePublico, avaliarProcesso } = await import('../src/credito-judicial.js');
+  assert.equal(lerRequisitorio([{ nome: 'Expedição de precatório', data_hora: '2026-03-01T12:00:00Z' }]).tipo, 'precatorio');
+  assert.equal(lerRequisitorio([{ nome: 'Expedida Requisição de Pequeno Valor', data_hora: '2026-03-01T12:00:00Z' }]).tipo, 'rpv');
+  assert.equal(lerRequisitorio([{ nome: 'Expedição de documento', complementos: [{ nome: 'tipo_de_documento', descricao: 'Ofício Requisitório' }], data_hora: '2026-03-01T12:00:00Z' }]).tipo, 'rpv');
+  assert.equal(lerRequisitorio([{ nome: 'Expedição de carta precatória', data_hora: '2026-03-01T12:00:00Z' }]), null);
+  assert.equal(lerRequisitorio([{ nome: 'Cancelamento de precatório', data_hora: '2026-04-01T12:00:00Z' }, { nome: 'Expedição de precatório', data_hora: '2026-03-01T12:00:00Z' }]), null);
+  assert.equal(lerRequisitorio([{ nome: 'Juntada de petição', data_hora: '2026-03-01T12:00:00Z' }]), null);
+  assert.ok(ehEntePublico('INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS'));
+  assert.ok(ehEntePublico('Município de Recife'));
+  assert.ok(!ehEntePublico('Banco Exemplo S.A.'));
+
+  const novo = async (numero) => (await db.comConta(contaA, () => db.linha(`INSERT INTO processos (numero_cnj, numero_limpo, tribunal, segmento, monitorar) VALUES ($1, $2, 'TRF1', 4, false) RETURNING id`, [numero, numero.replace(/\D/g, '')]))).id;
+  const mov = (pid, nome, quando) => db.comConta(contaA, () => db.query(`INSERT INTO movimentacoes (processo_id, data_hora, nome, impressao) VALUES ($1, $2, $3, md5(random()::text))`, [pid, quando, nome]));
+  const p1 = await novo('1000001-11.2020.4.01.3400');
+  await mov(p1, 'Trânsito em julgado', '2025-01-10T12:00:00Z');
+  await mov(p1, 'Expedição de precatório', '2026-02-10T12:00:00Z');
+  const p2 = await novo('1000002-93.2020.4.01.3400');
+  await db.comConta(contaA, () => db.query(`UPDATE processos SET classe = 'Cumprimento de Sentença contra a Fazenda Pública' WHERE id = $1`, [p2]));
+  const p3 = await novo('1000003-78.2020.4.01.3400');
+  await mov(p3, 'Conclusos para despacho', '2026-02-10T12:00:00Z');
+  await db.comConta(contaA, () => db.query(`INSERT INTO processo_partes (processo_id, polo, nome, tipo_pessoa) VALUES ($1, 'PA', 'Banco Exemplo S.A.', 'juridica')`, [p3]));
+
+  const r = await req('GET', '/api/credito-judicial', { cookie: A });
+  assert.equal(r.status, 200, JSON.stringify(r.dados));
+  const por = Object.fromEntries(r.dados.processos.map((p) => [p.id, p]));
+  assert.equal(por[p1].requisitorio, 'precatorio');
+  assert.equal(String(por[p1].requisitorio_em).slice(0, 10), '2026-02-10');
+  assert.match(por[p1].credito_base, /Expedição de precatório/);
+  assert.equal(por[p2].requisitorio, null);
+  assert.ok(por[p2].fase_execucao && por[p2].ente_publico);
+  assert.equal(por[p3], undefined);
+  assert.equal(r.dados.totais.precatorios, 1);
+  assert.equal(r.dados.totais.em_execucao, 1);
+  assert.equal((await req('GET', '/api/credito-judicial?tipo=rpv', { cookie: A })).dados.processos.length, 0);
+  // requisitório cancelado depois: o selo sai
+  await mov(p1, 'Cancelamento de precatório', '2026-05-01T12:00:00Z');
+  assert.equal((await db.comConta(contaA, () => avaliarProcesso(p1))).requisitorio, null);
+  assert.equal((await req('GET', '/api/credito-judicial', { cookie: B })).dados.processos.length, 0);
+});
+
+test('Previsão de caixa: parcelas por mês, êxito esperado e alerta de mês negativo', async () => {
+  await escritorios();
+  const { parcelasAbertas, montarPrevisao } = await import('../src/previsao-caixa.js');
+  assert.deepEqual(parcelasAbertas({ modalidade: 'parcelado', valor_total_centavos: 100000, parcelas: 3, vencimento: '2027-01-31' }, 40000),
+    [{ parcela: 2, de: 3, vencimento: '2027-02-28', valor_centavos: 26666 }, { parcela: 3, de: 3, vencimento: '2027-03-31', valor_centavos: 33334 }]);
+
+  const cli = await db.comConta(contaA, () => db.linha(`INSERT INTO clientes (nome) VALUES ('Cliente Caixa') RETURNING id`));
+  const proc = await db.comConta(contaA, () => db.linha(`INSERT INTO processos (numero_cnj, numero_limpo, tribunal, segmento, monitorar, valor_causa) VALUES ('2000001-10.2021.4.01.3400', '20000011020214013400', 'TRF1', 4, false, 100000) RETURNING id`));
+  await db.comConta(contaA, () => db.query(`UPDATE honorarios SET situacao = 'cancelado'`)); // limpa o que o teste do importador deixou
+  const agora = new Date('2027-01-15T15:00:00Z');
+  const h = (corpo) => req('POST', '/api/honorarios', { cookie: A, corpo: { cliente_id: cli.id, ...corpo } });
+  let x = await h({ descricao: 'Parcelado', modalidade: 'parcelado', valor_total_centavos: 300000, parcelas: 3, vencimento: '2027-01-20' });
+  assert.equal(x.status, 201, JSON.stringify(x.dados));
+  await h({ descricao: 'Atrasado', modalidade: 'fixo', valor_total_centavos: 50000, vencimento: '2026-12-01' });
+  x = await h({ descricao: 'Êxito', modalidade: 'exito', valor_total_centavos: 0, percentual_exito: 30, processo_id: proc.id });
+  const exitoId = x.dados.honorario.id;
+
+  let p = await db.comConta(contaA, () => montarPrevisao({ meses: 3, agora }));
+  assert.deepEqual(p.meses.map((m) => m.mes), ['2027-01', '2027-02', '2027-03']);
+  assert.deepEqual(p.meses.map((m) => m.firme_centavos), [100000, 100000, 100000]);
+  assert.equal(p.atrasado.total_centavos, 50000);
+  assert.equal(p.sem_data.itens.length, 1); // êxito sem previsão não entra em mês nenhum
+  assert.equal(p.sem_data.itens[0].valor_centavos, 3000000); // 30% de R$ 100.000,00
+  assert.equal(p.totais.meses_em_alerta, 0); // sem custo fixo informado não há alerta
+
+  const pr = await req('PUT', `/api/honorarios/${exitoId}/previsao`, { cookie: A, corpo: { previsao_exito: '2027-03-10', chance_exito: 50 } });
+  assert.equal(pr.status, 200, JSON.stringify(pr.dados));
+  const cf = await req('PUT', '/api/previsao-caixa/config', { cookie: A, corpo: { custo_fixo_mensal_centavos: 150000 } });
+  assert.equal(cf.status, 200);
+  p = await db.comConta(contaA, () => montarPrevisao({ meses: 3, agora }));
+  assert.equal(p.meses[2].exito_centavos, 1500000);
+  assert.equal(p.meses[0].saldo_centavos, -50000);
+  assert.ok(p.meses.every((m) => m.alerta)); // o êxito é expectativa: não cobre o custo fixo
+  const api = await req('GET', '/api/previsao-caixa?meses=6', { cookie: A });
+  assert.equal(api.status, 200);
+  assert.equal(api.dados.meses.length, 6);
+  assert.equal((await req('GET', '/api/previsao-caixa', { cookie: B })).dados.totais.firme_centavos, 0);
+});
+
+test('Bom dia do escritório: texto, janela de envio e um envio por dia', async () => {
+  await escritorios();
+  const { montarBomDia, naJanela, rodadaBomDia } = await import('../src/bom-dia.js');
+  // segunda-feira, 7h30 em São Paulo
+  const agora = new Date('2027-01-18T10:30:00Z');
+  assert.equal(naJanela({ ligado: true, hora: 7, dias_uteis: true }, agora, 'America/Sao_Paulo'), true);
+  assert.equal(naJanela({ ligado: false, hora: 7, dias_uteis: true }, agora, 'America/Sao_Paulo'), false);
+  assert.equal(naJanela({ ligado: true, hora: 7, dias_uteis: true }, new Date('2027-01-18T08:30:00Z'), 'America/Sao_Paulo'), false); // 5h30
+  assert.equal(naJanela({ ligado: true, hora: 7, dias_uteis: true }, new Date('2027-01-17T10:30:00Z'), 'America/Sao_Paulo'), false); // domingo
+  assert.equal(naJanela({ ligado: true, hora: 7, dias_uteis: false }, new Date('2027-01-17T10:30:00Z'), 'America/Sao_Paulo'), true);
+
+  await db.comConta(contaA, async () => {
+    await db.query(`UPDATE tarefas SET situacao = 'concluida'`);
+    await db.query(`UPDATE prazos SET situacao = 'cumprido' WHERE situacao = 'aberto'`).catch(() => {});
+    await db.query(`INSERT INTO prazos (descricao, vencimento, responsavel_id) VALUES ('Contestação', '2027-01-18', $1), ('Réplica', '2027-01-12', $1)`, [donoA]);
+    await db.query(`INSERT INTO tarefas (titulo, vencimento, responsavel_id) VALUES ('Protocolar procuração', '2027-01-15', $1)`, [donoA]);
+    await db.query(`INSERT INTO compromissos (tipo, titulo, inicio, responsavel_id) VALUES ('audiencia', 'Instrução', '2027-01-18T17:00:00Z', $1)`, [donoA]);
+  });
+  const u = { id: donoA, conta_id: contaA, papel: 'dono', nome: 'Marina Alfa' };
+  const r = await db.comConta(contaA, () => montarBomDia(u, { agora }));
+  assert.match(r.texto, /^Bom dia, Marina\./);
+  assert.match(r.texto, /Vencem hoje \(1\):\n- Contestação/);
+  assert.match(r.texto, /Prazos atrasados \(1\):\n- Réplica \(venceu em 12\/01\)/);
+  assert.match(r.texto, /14:00 Audiência: Instrução/);
+  assert.match(r.texto, /Tarefas para hoje ou atrasadas \(1\)/);
+  assert.equal(r.resumo.vencem_hoje, 1);
+  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(r.texto));
+
+  // desligado: a rodada não manda nada
+  const enviados = [];
+  const enviarFn = async (conta, jid, texto) => { enviados.push({ conta, jid, texto }); };
+  assert.equal(await db.foraDoContexto(() => rodadaBomDia({ agora, enviarFn })), 0);
+  // sem telefone no cadastro: liga, mas não há para quem mandar
+  let c = await req('PUT', '/api/bom-dia/config', { cookie: A, corpo: { ligado: true, hora: 7 } });
+  assert.equal(c.status, 200, JSON.stringify(c.dados));
+  assert.equal(await db.foraDoContexto(() => rodadaBomDia({ agora, enviarFn })), 0);
+  await db.comConta(contaA, () => db.query(`UPDATE usuarios SET telefone = '11988887777' WHERE id = $1`, [donoA]));
+  assert.equal(await db.foraDoContexto(() => rodadaBomDia({ agora, enviarFn })), 1);
+  assert.equal(enviados.length, 1);
+  assert.equal(enviados[0].conta, contaA);
+  assert.match(enviados[0].jid, /5511988887777/);
+  // segunda rodada no mesmo dia: não repete
+  assert.equal(await db.foraDoContexto(() => rodadaBomDia({ agora: new Date('2027-01-18T10:40:00Z'), enviarFn })), 0);
+  assert.equal(enviados.length, 1);
+  // no dia seguinte, manda de novo; quem saiu da lista não recebe
+  await req('PUT', '/api/bom-dia/eu', { cookie: A, corpo: { receber: false } });
+  assert.equal(await db.foraDoContexto(() => rodadaBomDia({ agora: new Date('2027-01-19T10:30:00Z'), enviarFn })), 0);
+  const tela = await req('GET', '/api/bom-dia', { cookie: A });
+  assert.equal(tela.status, 200, JSON.stringify(tela.dados));
+  assert.equal(tela.dados.config.ligado, true);
+  assert.equal(tela.dados.eu.receber, false);
+  assert.equal(tela.dados.ultimos.length, 1);
+  assert.equal(typeof tela.dados.previa, 'string');
+  // só o dono liga para o escritório; o outro escritório segue desligado
+  assert.equal((await req('GET', '/api/bom-dia', { cookie: B })).dados.config.ligado, false);
+});

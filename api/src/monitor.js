@@ -73,6 +73,8 @@ export async function sincronizarProcesso(contaId, processoId, { fetchFn, manual
         orgao text, relevante boolean, impressao text, vista boolean)
       ON CONFLICT (processo_id, impressao) DO NOTHING
       RETURNING id, relevante, vista_em`, [p.id, JSON.stringify(movs)]) : [];
+    // OpenJus: movimentação nova pode ter trazido (ou cancelado) um requisitório: refaz o selo de precatório/RPV
+    if (inseridas.length) await (await import('./credito-judicial.js')).avaliarProcesso(p.id).catch((e) => console.error('Selo de precatório/RPV:', e.message));
     const novas = inseridas.filter((m) => m.vista_em === null);
     const relevantes = novas.filter((m) => m.relevante).length;
     await query(`UPDATE processos SET encontrado = true, classe = $2, assuntos = $3, orgao_julgador = $4, grau = $5, graus = $6,

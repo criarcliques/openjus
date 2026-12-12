@@ -119,6 +119,11 @@ const REGRAS = [
   [/^\/api\/radar(\/|$)/, 'radar'],
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],
+  [/^\/api\/bom-dia(\/|$)/, null], // cada pessoa cuida do próprio resumo; ligar para o escritório é do dono
+  [/^\/api\/funil$/, 'clientes'],
+  [/^\/api\/importar(\/|$)/, 'clientes'],
+  [/^\/api\/credito-judicial(\/|$)/, 'processos'],
+  [/^\/api\/previsao-caixa(\/|$)/, 'financeiro'],
   [/^\/api\/cofre(\/|$)/, null], // o cofre confere a própria permissão (dono ou pessoa liberada no item)
   [/^\/api\/assinaturas(\/|$)/, 'documentos'],
   [/^\/api\/automacao(\/|$)/, 'intimacoes'],
@@ -140,7 +145,7 @@ const REGRAS = [
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
 const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/];
-const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir)$/];
+const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];
 // rotas que exigem uma ação especial além do módulo
 const ESPECIAL_DA_ROTA = [
