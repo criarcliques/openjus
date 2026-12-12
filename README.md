@@ -48,6 +48,8 @@ e portal do cliente (substituído pelo link do processo).
 | Previsão de caixa | Gestão > Previsão de caixa | Honorários a receber por mês, êxito esperado por contrato e alerta dos meses em que o contratado não cobre o custo fixo. |
 | Interface | todas as telas | Barra lateral em carvão, ícones próprios, cantos e tabelas no padrão da marca, ilustrações nos estados vazios e na entrada. |
 
+| Raio-X da carteira | Gestão > Raio-X da carteira | Junta os processos cadastrados com os que aparecem no DJEN para a OAB do advogado e as dos sócios, lê fase, réu e ritmo de novas ações, e mostra score e potencial de limite. Simulação sem compromisso: não há taxa, parcela nem pedido. |
+
 Limites conhecidos: o importador reconhece nomes de coluna comuns, mas não foi testado com exportações reais de Astrea, Projuris ou ADVBOX; o
 selo de precatório/RPV é uma leitura de texto das movimentações e precisa de conferência nos autos; com a API oficial do WhatsApp (Meta), a
 mensagem do Bom dia exige modelo aprovado e é cobrada pela Meta.

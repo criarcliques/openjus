@@ -66,6 +66,7 @@ import { rotasFunil } from './src/funil.js';
 import { rotasImportador } from './src/importador.js';
 import { rotasCreditoJudicial } from './src/credito-judicial.js';
 import { rotasPrevisaoCaixa } from './src/previsao-caixa.js';
+import { rotasRaioX, retomarVarreduras } from './src/raiox.js';
 import { rotasCofre } from './src/cofre.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
@@ -87,7 +88,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -292,6 +293,7 @@ export async function tratar(req, res) {
       || caminho.startsWith('/api/conexoes') || caminho.startsWith('/api/meta')
       // cofre de certificados e códigos de acesso: só com login
       || caminho.startsWith('/api/cofre')
+      || caminho.startsWith('/api/raio-x') // o Raio-X só roda com a pessoa logada
       // webhooks (destino de dados do escritório), IA (chave e conta), ajustes do escritório e LGPD (exportar ou
       // anonimizar um titular): um token vazado não pode desviar dados, trocar a IA nem apagar cliente
       || (caminho.startsWith('/api/webhooks') && req.method !== 'GET') || (caminho.startsWith('/api/whatsapp/ia') && req.method !== 'GET')
@@ -434,6 +436,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', () => desligar('SIGINT'));
   if (!process.env.DATAJUD_API_KEY) console.warn('Aviso: sem DATAJUD_API_KEY no .env, o monitoramento de processos não consulta o DataJud.');
   iniciarMonitor();
+  retomarVarreduras().catch((e) => console.error('Raio-X:', e.message)); // OpenJus: varredura interrompida recomeça
   iniciarBomDia(); // OpenJus: resumo do dia no WhatsApp de cada pessoa
   iniciarAutomacao(); // OpenJus: publicação nova vira prazo e tarefa (fila em segundo plano)
   iniciarRotinaDjen();

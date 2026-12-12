@@ -957,3 +957,15 @@ Token de API não acessa `/api/cofre`. Precisa de `RITO_CHAVE_SEGREDOS`.
 | `GET /api/previsao-caixa?meses=` · `PUT /api/previsao-caixa/config` · `PUT /api/honorarios/:id/previsao` | Previsão de caixa (`src/previsao-caixa.js`). |
 
 Migração: `migracoes/059_openjus_v2.sql`. Testes: `testes/openjus-v2.test.js`.
+
+### Raio-X da carteira
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/raio-x` | OABs no Raio-X, sugestões (OABs do cadastro da equipe) e o teto do escritório. |
+| `POST /api/raio-x/oabs` `{ numero, uf }` · `DELETE /api/raio-x/oabs/:id` · `POST /api/raio-x/oabs/:id/varrer` | Inclui, remove e relê uma OAB. A varredura lê 12 meses do DJEN em segundo plano. |
+| `GET /api/raio-x/resultado?oabs=1,2` | Score, potencial de limite, fases, ritmo de novas ações e a lista de processos. Cada chamada fica em `raiox_consultas`. |
+
+Motor em `src/raiox-motor.js` (funções puras; todas as premissas estão no topo do arquivo). Travas: uma OAB ativa em um escritório só,
+teto de `RAIOX_MAX_OABS` (5) por escritório contando as removidas, OAB de fora da equipe só pelo responsável, sem token de API.
+A prova de titularidade da OAB ainda não existe. Migração `060_raio_x.sql`, testes em `testes/raiox.test.js`.

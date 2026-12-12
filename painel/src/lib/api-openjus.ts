@@ -203,3 +203,31 @@ export const bomDiaApi = {
   eu: (receber: boolean) => api<unknown>('/api/bom-dia/eu', { method: 'PUT', body: { receber } }),
   teste: () => api<{ ok: true }>('/api/bom-dia/teste', { method: 'POST', body: {} }),
 };
+
+// ---------- Raio-X da carteira ----------
+export interface OabRaioX { id: number; numero: string; uf: string; usuario_id: number | null; usuario_nome: string | null; titular_nome: string | null;
+  situacao: 'pendente' | 'varrendo' | 'pronta' | 'erro'; progresso: number; erro: string | null; varrida_em: string | null; processos: number }
+export interface TelaRaioX { oabs: OabRaioX[]; sugestoes: Array<{ numero: string; uf: string; usuario_id: number; nome: string }>; limite_oabs: number; usadas: number; pode_incluir_socio: boolean; meses: number }
+export type FaixaRX = 'alta' | 'media' | 'baixa' | 'critica';
+export interface ProcessoRX {
+  numero_cnj: string; processo_id: number | null; origem: 'cadastrado' | 'djen'; oabs: string[]; tribunal: string | null; classe: string | null; cliente: string | null;
+  materia: string; materia_nome: string; fase: 'req' | 'cumpr' | 'rec' | 'conh'; fase_nome: string; reu: string; reu_tipo: string; reu_nome: string | null; polo: string;
+  valor_causa_centavos: number; origem_valor: 'contrato' | 'valor_causa' | 'estimado'; honorarios_centavos: number; conv: number; score: number; faixa: FaixaRX;
+  lastro_centavos: number; meses: number; p_exito: number; p_receb: number; liquidez: number; parado: boolean; suspenso: boolean; ultima: string | null;
+}
+export interface ResultadoRX {
+  oabs: Array<{ id: number; numero: string; uf: string; titular: string | null }>; aguardando: number; n: number; cadastrados: number; so_djen: number;
+  score: number; faixa: FaixaRX; potencial_centavos: number; define: 'teto' | 'lastro'; teto_centavos: number; lastro_bruto_centavos: number; lastro_centavos: number; honorarios_centavos: number;
+  fatores: { processos: number; ritmo: number; exito: number; diversificacao: number };
+  ritmo: { media_mensal: number; estabilidade: number; tendencia: number; score: number; serie: number[] }; exito_premissa: number; sem_valor: number; lastro_estimado_centavos: number;
+  fases: Array<{ id: ProcessoRX['fase']; nome: string; n: number; lastro_centavos: number; honorarios_centavos: number; conv: number | null }>;
+  materias: Array<{ id: string; nome: string; n: number; lastro_centavos: number }>; reus: Array<{ nome: string; tipo: string; n: number; lastro_centavos: number }>;
+  processos: ProcessoRX[]; avisos: string[];
+}
+export const raioXApi = {
+  tela: () => api<TelaRaioX>('/api/raio-x'),
+  incluir: (numero: string, uf: string) => api<{ oab: OabRaioX; varrendo: boolean }>('/api/raio-x/oabs', { method: 'POST', body: { numero, uf } }),
+  varrer: (id: number) => api<{ varrendo: boolean }>(`/api/raio-x/oabs/${id}/varrer`, { method: 'POST', body: {} }),
+  remover: (id: number) => api<{ ok: true }>(`/api/raio-x/oabs/${id}`, { method: 'DELETE', body: {} }),
+  resultado: (ids: number[]) => api<ResultadoRX>(`/api/raio-x/resultado${ids.length ? `?oabs=${ids.join(',')}` : ''}`),
+};

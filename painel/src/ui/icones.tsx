@@ -52,3 +52,4 @@ export const OjChat = base('Chat', <><path d="M4 6.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2
 export const OjApoio = base('Apoio', <><path d="M12 20s-7.5-4.3-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.7-7.5 10-7.5 10z" />{no(12, 11.5, 1.8)}</>);
 export const OjAjustes = base('Ajustes', <><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9" /><circle cx="15.2" cy="7" r="2.3" /><circle cx="8.7" cy="17" r="2.3" stroke={A} /></>);
 export const OjImportar = base('Importar', <><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M4 9.5h16M9.5 9.5V20" /><path d="M15 12.5v4.5M12.8 15l2.2 2.2 2.2-2.2" stroke={A} /></>);
+export const OjRaioX = base('RaioX', <><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><path d="M8.5 15.5a5 5 0 0 1 7 0" /><path d="M3.5 12h17" stroke={A} />{no(12, 12, 1.9)}</>);

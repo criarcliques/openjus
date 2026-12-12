@@ -120,6 +120,7 @@ const REGRAS = [
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],
   [/^\/api\/bom-dia(\/|$)/, null], // cada pessoa cuida do próprio resumo; ligar para o escritório é do dono
+  [/^\/api\/raio-x(\/|$)/, null], // só advogado(a); a rota confere
   [/^\/api\/funil$/, 'clientes'],
   [/^\/api\/importar(\/|$)/, 'clientes'],
   [/^\/api\/credito-judicial(\/|$)/, 'processos'],
@@ -145,7 +146,7 @@ const REGRAS = [
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
 const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/];
-const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar)$/];
+const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar|varrer)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];
 // rotas que exigem uma ação especial além do módulo
 const ESPECIAL_DA_ROTA = [

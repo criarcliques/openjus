@@ -46,9 +46,10 @@ import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import { PaginaPedagio } from './pages/Pedagio';
 import {
-  OjAgenda, OjAjustes, OjApoio, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo,
+  OjAgenda, OjAjustes, OjApoio, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo, OjRaioX,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
+import { PaginaRaioX } from './pages/RaioX';
 import { PaginaFunil } from './pages/Funil';
 import { PaginaImportar } from './pages/Importar';
 import { PaginaCreditos } from './pages/Creditos';
@@ -110,6 +111,7 @@ const MENU: ItemMenu[] = [
 
   // Financeiro é um item só: contratos, recebimentos, horas, despesas e faturas ficam na lista única da tela
   { id: 'financeiro', rotulo: 'Financeiro', grupo: 'gestao', icone: OjFinanceiro, visivel: () => true },
+  { id: 'raiox', rotulo: 'Raio-X da carteira', grupo: 'gestao', icone: OjRaioX, visivel: (s) => s.permissoes.advogado },
   { id: 'caixa', rotulo: 'Previsão de caixa', grupo: 'gestao', icone: OjCaixa, visivel: veFinanceiro },
   { id: 'honorarios', rotulo: 'Contratos e recebimentos', grupo: 'gestao', icone: OjContrato, visivel: veFinanceiro },
   { id: 'horas', rotulo: 'Horas', grupo: 'gestao', icone: OjHoras, visivel: () => true },
@@ -1005,6 +1007,7 @@ export function App() {
               {secao === 'importar' && <PaginaImportar />}
               {secao === 'creditos' && <PaginaCreditos sessao={sessao} />}
               {secao === 'caixa' && <PaginaCaixa sessao={sessao} />}
+              {secao === 'raiox' && <PaginaRaioX sessao={sessao} />}
               {secao === 'bomdia' && <PaginaBomDia sessao={sessao} />}
               {secao === 'cofre' && <PaginaCofre sessao={sessao} />}
               {secao === 'automacao' && <PaginaAutomacao sessao={sessao} />}

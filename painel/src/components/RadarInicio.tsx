@@ -52,6 +52,7 @@ export type SecaoDestino =
   | 'creditos'
   | 'caixa'
   | 'bomdia'
+  | 'raiox'
   | 'jurisprudencia'
   | 'peticoes'
   | 'clientes'
