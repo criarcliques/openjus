@@ -138,7 +138,7 @@ async function responsavelDa(i) {
     const o = await linha('SELECT usuario_id FROM oabs_monitoradas WHERE id = $1', [i.oab_id]).catch(() => null);
     if (o?.usuario_id) return o.usuario_id;
   }
-  return (await linha(`SELECT id FROM usuarios WHERE papel = 'dono' AND ativo ORDER BY id LIMIT 1`))?.id ?? null;
+  return (await linha(`SELECT id FROM usuarios WHERE conta_id = conta_atual() AND papel = 'dono' AND ativo ORDER BY id LIMIT 1`))?.id ?? null;
 }
 
 /** Passo 1 (no escritório): confere se é o caso e lê por regras. Devolve null quando não há o que fazer. */

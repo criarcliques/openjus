@@ -211,8 +211,8 @@ export async function rotasRaioX(req, caminho, corpo, u, params) {
         SELECT om.numero, om.uf, om.usuario_id FROM oabs_monitoradas om WHERE om.ativo AND om.usuario_id IS NOT NULL
         UNION
         SELECT ltrim(regexp_replace(split_part(us2.oab, '/', 1), '\\D', '', 'g'), '0'), upper(regexp_replace(split_part(us2.oab, '/', 2), '[^A-Za-z]', '', 'g')), us2.id
-          FROM usuarios us2 WHERE us2.ativo AND us2.oab ~ '^[0-9. ]+/[A-Za-z]{2}$'
-      ) x JOIN usuarios us ON us.id = x.usuario_id
+          FROM usuarios us2 WHERE us2.conta_id = conta_atual() AND us2.ativo AND us2.oab ~ '^[0-9. ]+/[A-Za-z]{2}$'
+      ) x JOIN usuarios us ON us.id = x.usuario_id AND us.conta_id = conta_atual()
       WHERE x.numero <> '' AND NOT EXISTS (SELECT 1 FROM raiox_oabs o WHERE o.numero = x.numero AND o.uf = x.uf AND o.removida_em IS NULL)`);
     return [200, { oabs, sugestoes: equipe, limite_oabs: MAX_OABS, usadas, pode_incluir_socio: u.papel === 'dono', meses: MESES_VARREDURA }];
   }
@@ -220,7 +220,7 @@ export async function rotasRaioX(req, caminho, corpo, u, params) {
   if (caminho === '/api/raio-x/oabs' && m === 'POST') {
     const { numero, uf } = lerOab(corpo);
     // de quem é: alguém da equipe com esta OAB no cadastro, ou um sócio informado à mão (só o responsável inclui)
-    const dono = await linha(`SELECT us.id FROM usuarios us WHERE us.ativo AND (
+    const dono = await linha(`SELECT us.id FROM usuarios us WHERE us.conta_id = conta_atual() AND us.ativo AND (
         EXISTS (SELECT 1 FROM oabs_monitoradas om WHERE om.usuario_id = us.id AND om.numero = $1 AND om.uf = $2 AND om.ativo)
         OR (ltrim(regexp_replace(split_part(us.oab, '/', 1), '\\D', '', 'g'), '0') = $1 AND upper(regexp_replace(split_part(us.oab, '/', 2), '[^A-Za-z]', '', 'g')) = $2)
       ) ORDER BY (us.id = $3) DESC LIMIT 1`, [numero, uf, u.id]);

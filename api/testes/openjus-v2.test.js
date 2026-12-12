@@ -315,5 +315,15 @@ test('Bom dia do escritório: texto, janela de envio e um envio por dia', async 
   assert.equal(tela.dados.ultimos.length, 1);
   assert.equal(typeof tela.dados.previa, 'string');
   // só o dono liga para o escritório; o outro escritório segue desligado
-  assert.equal((await req('GET', '/api/bom-dia', { cookie: B })).dados.config.ligado, false);
+  const telaB = await req('GET', '/api/bom-dia', { cookie: B });
+  assert.equal(telaB.dados.config.ligado, false);
+  // a equipe listada é só a do próprio escritório (a tabela de usuários não tem RLS: a consulta precisa filtrar)
+  assert.deepEqual(telaB.dados.equipe.map((p) => p.nome), ['Carlos Beta']);
+  assert.deepEqual(tela.dados.equipe.map((p) => p.nome), ['Marina Alfa']);
+  // com o escritório B desligado e o A ligado, ninguém de B recebe o resumo de A, mesmo com celular cadastrado
+  await db.foraDoContexto(() => db.banco().query(`UPDATE usuarios SET telefone = '21977776666', bom_dia = true`));
+  enviados.length = 0;
+  assert.equal(await db.foraDoContexto(() => rodadaBomDia({ agora: new Date('2027-01-20T10:30:00Z'), enviarFn })), 1);
+  assert.deepEqual(enviados.map((e) => e.conta), [contaA]);
+  assert.match(enviados[0].texto, /^Bom dia, Marina\./);
 });

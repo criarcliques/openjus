@@ -115,7 +115,7 @@ export async function rodadaBomDia({ agora = new Date(), enviarFn = enviarTexto 
         if (!naJanela(cfg, agora, fuso)) return 0;
         const dia = hoje(agora, fuso);
         const pessoas = await linhas(`SELECT us.id, us.conta_id, us.nome, us.papel, us.telefone FROM usuarios us
-          WHERE us.ativo AND us.bom_dia AND us.telefone IS NOT NULL AND us.telefone <> ''
+          WHERE us.conta_id = conta_atual() AND us.ativo AND us.bom_dia AND us.telefone IS NOT NULL AND us.telefone <> ''
             AND NOT EXISTS (SELECT 1 FROM bom_dia_envios e WHERE e.usuario_id = us.id AND e.dia = $1) ORDER BY us.id LIMIT 200`, [dia]);
         let n = 0;
         for (const p of pessoas) {
@@ -140,7 +140,7 @@ export function pararBomDia() { if (timer) clearInterval(timer); timer = null; }
 export async function rotasBomDia(req, caminho, corpo, u) {
   if (!caminho.startsWith('/api/bom-dia')) return null;
   const m = req.method;
-  const eu = () => linha('SELECT id, conta_id, nome, papel, telefone, bom_dia FROM usuarios WHERE id = $1', [u.id]);
+  const eu = () => linha('SELECT id, conta_id, nome, papel, telefone, bom_dia FROM usuarios WHERE id = $1 AND conta_id = conta_atual()', [u.id]);
 
   if (caminho === '/api/bom-dia' && m === 'GET') {
     const cfg = await lerConfigBomDia();
@@ -149,7 +149,7 @@ export async function rotasBomDia(req, caminho, corpo, u) {
     const ultimos = await linhas(`SELECT e.dia, e.situacao, e.erro, e.itens FROM bom_dia_envios e WHERE e.usuario_id = $1 ORDER BY e.dia DESC LIMIT 7`, [u.id]);
     const equipe = u.papel === 'dono' ? await linhas(`SELECT us.id, us.nome, us.bom_dia, (us.telefone IS NOT NULL AND us.telefone <> '') AS tem_telefone,
         (SELECT e.situacao FROM bom_dia_envios e WHERE e.usuario_id = us.id ORDER BY e.dia DESC LIMIT 1) AS ultimo
-      FROM usuarios us WHERE us.ativo ORDER BY lower(us.nome)`) : undefined;
+      FROM usuarios us WHERE us.conta_id = conta_atual() AND us.ativo ORDER BY lower(us.nome)`) : undefined;
     return [200, { config: cfg, pode_configurar: u.papel === 'dono', eu: { receber: pessoa.bom_dia, tem_telefone: !!jidDoTelefone(pessoa.telefone) }, previa: previa.texto, resumo: previa.resumo, ultimos, equipe }];
   }
   if (caminho === '/api/bom-dia/config' && m === 'PUT') {
@@ -164,7 +164,7 @@ export async function rotasBomDia(req, caminho, corpo, u) {
     return [200, { config: novo }];
   }
   if (caminho === '/api/bom-dia/eu' && m === 'PUT') {
-    await query('UPDATE usuarios SET bom_dia = $2 WHERE id = $1', [u.id, booleano(corpo.receber, true)]);
+    await query('UPDATE usuarios SET bom_dia = $2 WHERE id = $1 AND conta_id = conta_atual()', [u.id, booleano(corpo.receber, true)]);
     return [200, { receber: booleano(corpo.receber, true) }];
   }
   // manda agora para mim (não conta como o envio do dia)

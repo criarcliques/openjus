@@ -276,6 +276,14 @@ test('Publicação vira prazo e tarefa: regras, IA, divergência e nunca duas ve
   assert.ok(conf.dados.prazo.conferido_em);
   assert.equal((await req('GET', '/api/automacao/publicacoes', { cookie: A })).dados.itens.length, 3);
   assert.equal((await req('GET', '/api/automacao/publicacoes', { cookie: B })).dados.itens.length, 0);
+  // no segundo escritório, o responsável é o dono DELE (a tabela de usuários não tem RLS: a consulta filtra o escritório)
+  const donoB = (await db.foraDoContexto(() => db.banco().query(`SELECT id, conta_id FROM usuarios WHERE email = 'carlos@beta.test'`))).rows[0];
+  const iB = await db.comConta(donoB.conta_id, async () => (await db.linha(`INSERT INTO intimacoes (djen_id, numero_limpo, numero_cnj, sigla_tribunal, tipo_comunicacao, tipo_documento, nome_orgao,
+      data_disponibilizacao, data_publicacao, texto) VALUES (9900, '00008323520184013202', '0000832-35.2018.4.01.3202', 'TRF1', 'Intimação', 'Despacho', '2ª Vara Federal',
+      '2026-11-03', '2026-11-04', 'Manifeste-se a parte autora no prazo de 10 (dez) dias.') RETURNING id`)).id);
+  const feitoB = await db.comConta(donoB.conta_id, () => automatizarPublicacao(iB));
+  assert.equal(feitoB.resultado, 'criado', JSON.stringify(feitoB));
+  assert.equal(feitoB.prazo.responsavel_id, donoB.id);
   const desl = await req('PUT', '/api/automacao/publicacoes/config', { cookie: A, corpo: { automacao_publicacoes: false } });
   assert.equal(desl.dados.automacao_publicacoes, false);
   const i3 = await inserir(9003, 'Manifeste-se em 5 dias.');

@@ -173,6 +173,8 @@ test('Raio-X: varredura por OAB, junção de sócios, travas e trilha', async ()
   assert.equal(t.dados.oabs.length, 0);
   assert.deepEqual(t.dados.sugestoes.map((s) => `${s.numero}/${s.uf}`), ['1/SP']);
 
+  // o escritório B não recebe como sugestão a OAB de alguém do escritório A
+  assert.deepEqual((await req('GET', '/api/raio-x', { cookie: B })).dados.sugestoes, []);
   // inclui a própria OAB e a de um sócio (o responsável pode)
   const o1 = await req('POST', '/api/raio-x/oabs', { cookie: A, corpo: { oab: '000001/SP' } });
   assert.equal(o1.status, 201, JSON.stringify(o1.dados));

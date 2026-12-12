@@ -179,7 +179,7 @@ export async function rotasCofre(req, caminho, corpo, u) {
       if (!(await linha('SELECT 1 FROM cofre_itens WHERE id = $1 AND ativo', [id]))) falha(404, 'Item não encontrado no cofre.');
       const ids = [...new Set((Array.isArray(corpo.usuarios) ? corpo.usuarios : []).map((x) => inteiro(x, { campo: 'usuário' })).filter(Boolean))];
       if (ids.length > 200) falha(400, 'Muitas pessoas.');
-      const validos = ids.length ? (await linhas(`SELECT id FROM usuarios WHERE id = ANY($1) AND ativo AND papel <> 'dono'`, [ids])).map((x) => x.id) : [];
+      const validos = ids.length ? (await linhas(`SELECT id FROM usuarios WHERE conta_id = conta_atual() AND id = ANY($1) AND ativo AND papel <> 'dono'`, [ids])).map((x) => x.id) : [];
       await transacao(async () => {
         await query('DELETE FROM cofre_permissoes WHERE item_id = $1', [id]);
         for (const uid of validos) await query('INSERT INTO cofre_permissoes (item_id, usuario_id) VALUES ($1, $2)', [id, uid]);

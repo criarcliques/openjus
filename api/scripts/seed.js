@@ -237,6 +237,34 @@ async function popular() {
           }
         }
 
+        // OpenJus: Raio-X da carteira de demonstração. Valor e data nos processos cadastrados, e duas OABs já "lidas" com
+        // processos fictícios (número de 2099). A demonstração nunca consulta o DJEN por estas inscrições (RAIOX_VARREDURA=0).
+        for (let i = 0; i < procIds.length; i++) {
+          await query(`UPDATE processos SET valor_causa = $2, data_ajuizamento = (now() - make_interval(days => $3))::date WHERE id = $1`, [procIds[i], [48000, 22000, 135000, 64000, 31000, 88000, 27000, 410000][i % 8], 60 + i * 75]);
+        }
+        const RX = [
+          ['Cumprimento de sentença', 'TJSP', 'Banco Meridional S.A. (teste)', { cumprimento: true }], ['Cumprimento de sentença', 'TJSP', 'Operadora Vértice Saúde S.A. (teste)', { cumprimento: true }],
+          ['Procedimento Comum Cível', 'TJSP', 'Loja Casa Nova Móveis Ltda. (teste)', {}], ['Apelação Cível', 'TJSP', 'Financeira Atlas S.A. (teste)', { recurso: true }],
+          ['Ação Trabalhista - Rito Ordinário', 'TRT2', 'Transportes Vale Norte Ltda. (teste)', {}], ['Cumprimento de sentença', 'TRT2', 'Rede Varejo Aurora Ltda. (teste)', { cumprimento: true }],
+          ['Procedimento do Juizado Especial Cível', 'TJSP', 'TeleNorte Telecom S.A. (teste)', {}], ['Procedimento Comum Cível', 'TRF3', 'Instituto Nacional do Seguro Social - INSS (teste)', {}],
+          ['Cumprimento de Sentença contra a Fazenda Pública', 'TRF3', 'Instituto Nacional do Seguro Social - INSS (teste)', { cumprimento: true }], ['Procedimento Comum Cível', 'TJSP', 'Construtora Pedra Alta Ltda. (teste)', {}],
+          ['Ação Trabalhista - Rito Sumaríssimo', 'TRT2', 'Padaria Estrela ME (teste)', {}], ['Procedimento Comum Cível', 'TJSP', 'J. R. Almeida (teste)', { suspenso: true }],
+        ];
+        const oabsDemo = [[esc1.donoId, '123456', 'Marina Nogueira'], [esc1.porPapel.advogado ?? null, '234567', 'Lucas Vasconcelos']];
+        for (let k = 0; k < oabsDemo.length; k++) {
+          const [uid, numero, nome] = oabsDemo[k];
+          if (!uid) continue;
+          const o = await linha(`INSERT INTO raiox_oabs (numero, uf, usuario_id, titular_nome, situacao, progresso, varrida_em, criado_por) VALUES ($1, 'SP', $2, $3, 'pronta', 100, now(), $4) RETURNING id`, [numero, uid, nome, esc1.donoId]);
+          for (let i = 0; i < 18; i++) {
+            const [classe, trib, reu, sinais] = RX[(i + k * 5) % RX.length];
+            const cnj = gerarCnjFicticio(String(1000 + k * 100 + i).padStart(7, '0'), '2099', trib === 'TRT2' ? '5' : trib === 'TRF3' ? '4' : '8', trib === 'TRT2' ? '02' : trib === 'TRF3' ? '03' : '26', '0000');
+            await query(`INSERT INTO raiox_processos (oab_id, numero_limpo, numero_cnj, tribunal, classe, orgao, primeira_pub, ultima_pub, publicacoes, distribuido_em, sinais, partes)
+              VALUES ($1, $2, $3, $4, $5, 'Vara de demonstração', (now() - make_interval(days => $6))::date, (now() - make_interval(days => $7))::date, 3, (now() - make_interval(days => $6))::date, $8, $9)`,
+            [o.id, cnj.limpo, cnj.formatado, trib, classe, 20 + ((i * 37 + k * 11) % 700), i === 7 ? 230 : 3 + (i % 25), JSON.stringify(sinais),
+              JSON.stringify([{ nome: 'Cliente de demonstração (teste)', polo: 'A' }, { nome: reu, polo: 'P' }])]);
+          }
+        }
+
         // Libera 2 processos para a estagiária (acesso_processos='selecionados') para testar a visão restrita
         if (esc1.porPapel.estagiario && procIds.length >= 2) {
           for (const pid of procIds.slice(0, 2)) {

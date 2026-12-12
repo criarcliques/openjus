@@ -36,6 +36,7 @@ const publica = (process.env.RITO_URL_PUBLICA || process.env.RENDER_EXTERNAL_URL
 const ambiente = {
   ...process.env,
   NODE_ENV: 'development', // o seed e o banco local só existem fora de produção
+  RAIOX_VARREDURA: process.env.RAIOX_VARREDURA ?? '0', // demonstração: as OABs fictícias nunca são buscadas no DJEN
   DATABASE_URL: `postgres://postgres@127.0.0.1:${PORTA_BANCO}/postgres?sslmode=disable`,
   DB_PAPEL: 'rito_app',
   PG_MAX_CONEXOES: '1',
