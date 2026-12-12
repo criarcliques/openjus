@@ -37,6 +37,25 @@ a landing page do produto (`site/`) e a identidade visual (`marca/openjus/`).
 O que **não** entrou nesta versão, por decisão de escopo: a jornada de crédito (segunda etapa), cobrança por Pix e boleto,
 e portal do cliente (substituído pelo link do processo).
 
+## Ver funcionando em um comando
+
+Para conhecer o sistema sem instalar PostgreSQL nem servidor web. Sobe o banco em arquivo, os dados fictícios, a API e
+o painel num processo só:
+
+```bash
+git clone https://github.com/ulyssesvercosa/openjus.git && cd openjus
+npm run demo:build     # uma vez: instala as dependências e gera o painel
+npm run demo           # abre em http://localhost:8080
+```
+
+Entre com `marina@exemplo.test` e a senha `RitoDemo2026`. Precisa do Node.js 24+.
+
+**Na internet, sem computador:** o arquivo [`render.yaml`](./render.yaml) sobe a mesma demonstração no plano gratuito do
+Render. Abra `https://render.com/deploy?repo=https://github.com/ulyssesvercosa/openjus`, entre com o GitHub e confirme.
+
+> É uma demonstração: a senha é pública, o banco aceita uma conexão por vez e, no plano gratuito, os dados somem a cada
+> reinício. Não coloque dados reais de clientes. Para uso de verdade, siga o [INSTALAR.md](./INSTALAR.md).
+
 ## Instalação rápida
 
 Precisa só do **Node.js 24+**.
