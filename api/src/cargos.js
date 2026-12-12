@@ -132,6 +132,8 @@ const REGRAS = [
   [/^\/api\/whatsapp\/numeros(\/|$)/, 'whatsapp'],
   [/^\/api\/whatsapp\/setores(\/|$)/, 'equipe'],
   [/^\/api\/whatsapp\/(ia|equipe)(\/|$)/, 'configuracoes'],
+  // transcrever e analisar um áudio é trabalho de quem atende (lê a conversa), não uma alteração de dados
+
   [/^\/api\/whatsapp(\/|$)/, 'whatsapp'],
   [/^\/api\/(compromissos|tarefas)(\/|$)/, 'agenda'],
   [/^\/api\/(clientes|leads|casos|documentos-pendentes)(\/|$)/, 'clientes'],
@@ -146,7 +148,7 @@ const REGRAS = [
   [/^\/api\/(ajustes|conexoes|integracoes|webhooks|tokens|meta)(\/|$)/, 'configuracoes'],
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
-const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
+const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/whatsapp\/midias\/\d+\/(transcrever|analisar)$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
   /^\/api\/calculos\/[a-z]+\/simular$/, /^\/api\/calculos\/cnis\/ler$/]; // simular um cálculo e ler um extrato não gravam nada
 const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar|varrer)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];

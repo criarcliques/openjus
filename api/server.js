@@ -47,6 +47,7 @@ import { rotasAcervo } from './src/acervo.js';
 import { rotasPeticoes } from './src/rotas-peticoes.js';
 import { rotasTriagem } from './src/rotas-triagem.js';
 import { rotasAtendimentoWhatsapp } from './src/rotas-atendimento-whatsapp.js';
+import { rotasTranscricao } from './src/transcricao.js';
 import { rotasPecas, ARQUIVO } from './src/pecas.js';
 import { rotasLegislacao } from './src/legislacao.js';
 import { rotasCasos } from './src/rotas-casos.js';
@@ -90,7 +91,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasCalculos, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasCalculos, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -229,6 +230,7 @@ export async function tratar(req, res) {
     const ehUploadDoc = (caminho === '/api/documentos' && req.method === 'POST')
       || (/^\/api\/pecas(\/\d+|\/modelos|\/modelos\/importar)?$/.test(caminho) && (req.method === 'POST' || req.method === 'PUT'))
       || (MIDIA_WA.test(caminho) && req.method === 'POST')
+      || (caminho === '/api/whatsapp/inbox/simular' && req.method === 'POST') // o simulador também manda áudio e foto
       || (caminho === '/api/acervo' && req.method === 'POST')
       || (/^\/api\/site\/fotos\/[a-z0-9-]{1,20}$/.test(caminho) && req.method === 'PUT') // foto da landing (até 3 MB)
       || (PETICAO_NOVA.test(caminho) && req.method === 'POST')

@@ -15,7 +15,8 @@
 // Limite por IP (antes de tudo) e por escritório: mensagem forjada ou em laço não vira enxurrada de resposta.
 import crypto from 'node:crypto';
 import { banco, comConta, linha, query } from './db.js';
-import { GATEWAYS, PROVEDORES_COM_SEGREDO, CABECALHO_SEGREDO, contextoProvedor, camposDecifrados, lerWebhook, assinaturaMetaValida, hmacWahaValido, segredoIgual } from './wa-provedores.js';
+import { GATEWAYS, PROVEDORES_COM_SEGREDO, CABECALHO_SEGREDO, contextoProvedor, camposDecifrados, lerWebhook, baixarMidiaRecebida, assinaturaMetaValida, hmacWahaValido, segredoIgual } from './wa-provedores.js';
+import { prepararMidia } from './wa-midia.js';
 import { receber } from './atendimento.js';
 import { excedeu, ipDe } from './auth.js';
 
@@ -137,7 +138,14 @@ export async function rotaWebhookWhatsapp(req, res, caminho, url) {
   const mensagens = lerWebhook(d.prov, corpo).slice(0, MAX_MENSAGENS);
   // o provedor quer o 200 logo (a Meta reenvia se demorar); o atendimento (IA, resposta) segue depois
   responder(res, 200, { ok: true, recebidas: mensagens.length });
-  for (const msg of mensagens) {
+  for (const { midiaRef, ...msg } of mensagens) {
+    // arquivo da mensagem (áudio, foto, PDF): se o provedor não entregar, a mensagem entra só com o aviso de sempre
+    if (midiaRef) {
+      try {
+        const baixada = await baixarMidiaRecebida(d.prov, d.campos || {}, midiaRef);
+        if (baixada) msg.midia = { ...prepararMidia(baixada.buf, baixada.nome), voz: baixada.voz };
+      } catch (e) { console.warn(`WhatsApp (webhook ${d.prov}, conta ${d.contaId}): não baixou o arquivo da mensagem: ${e.message}`); }
+    }
     await receber(d.contaId, msg, { numeroId: d.numeroId ?? null }).catch((e) => console.error(`WhatsApp (webhook ${d.prov}, conta ${d.contaId}):`, e.message));
   }
   return true;

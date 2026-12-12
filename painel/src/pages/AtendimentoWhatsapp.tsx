@@ -34,6 +34,7 @@ import { GerenciarRespostas, SeletorRespostas, filtrarRespostas } from '../compo
 import { AvisosClientes } from '../components/AvisosClientes';
 import { DetalheContato } from '../components/DetalheContato';
 import { MidiaNaMensagem, ehRotuloDeMidia, paraBase64, relogioTexto, useGravadorAudio } from '../components/MidiaWhatsapp';
+import { AudioNaMensagem } from '../components/AudioWhatsapp';
 import { ErroApi, numerosApi, type NumeroWhatsapp, type SessaoRito } from '../lib/api';
 import { NumerosWhatsapp } from '../components/NumerosWhatsapp';
 import { BotaoAssistente } from '../components/BotaoAssistente';
@@ -458,6 +459,13 @@ export function PaginaAtendimentoWhatsapp({
     }
   }
 
+  // resposta sugerida pela análise do áudio: vai para a caixa de mensagem, para revisar e enviar
+  function usarSugestao(texto: string) {
+    setModoComposer('mensagem');
+    setRascunho((atual) => (atual.trim() ? `${atual.replace(/\s+$/, '')}\n${texto}` : texto));
+    setAviso('Sugestão colocada na caixa de mensagem. Revise antes de enviar.');
+  }
+
   async function preencherResumoProcesso(processoId: number) {
     setErro(null);
     try {
@@ -484,14 +492,16 @@ export function PaginaAtendimentoWhatsapp({
     }
   }
 
-  async function enviarSimulador(textoMsg: string) {
+  // arquivo: o "cliente" do simulador manda um áudio, uma foto ou um PDF (para testar a transcrição sem celular)
+  async function enviarSimulador(textoMsg: string, arquivo?: File) {
     const t = textoMsg.trim();
-    if (!t || simOcupado) return;
+    if ((!t && !arquivo) || simOcupado) return;
     setSimOcupado(true);
     setSimTexto('');
     setErro(null);
     try {
-      const res = await atendimentoWhatsappApi.simular({ numero: simNumero, nome: simNome, texto: t, numero_id: simNumeroId || undefined });
+      const anexo = arquivo ? { arquivo_base64: await paraBase64(arquivo), arquivo_nome: arquivo.name, voz: arquivo.type.startsWith('audio/') } : {};
+      const res = await atendimentoWhatsappApi.simular({ numero: simNumero, nome: simNome, texto: t || undefined, numero_id: simNumeroId || undefined, ...anexo });
       setSimPassos(res.passos);
       setSimResposta(res.resposta?.texto || null);
       if (res.conversa?.id) {
@@ -1050,7 +1060,9 @@ export function PaginaAtendimentoWhatsapp({
                               )}
                             </div>
                           )}
-                          {m.midia && <MidiaNaMensagem midia={m.midia} clara={entrada} />}
+                          {m.midia && (m.midia.tipo === 'audio'
+                            ? <AudioNaMensagem midia={m.midia} clara={entrada} onUsarResposta={usarSugestao} />
+                            : <MidiaNaMensagem midia={m.midia} clara={entrada} />)}
                           {!(m.midia && ehRotuloDeMidia(m.texto)) && <TextoWhatsapp texto={m.texto} />}
                           <div
                             className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
@@ -1386,6 +1398,19 @@ export function PaginaAtendimentoWhatsapp({
                   placeholder="Digite como se fosse o cliente..."
                   className="flex-1 rounded-full bg-[#faf9f6] border border-black/10 px-4 py-2.5 text-xs focus:outline-none focus:border-[#e07a5f]"
                 />
+                <label
+                  title="Mandar um áudio, foto ou PDF como se fosse o cliente"
+                  className={`inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-4 py-2.5 text-xs font-medium text-[#1c2026] transition hover:border-[#e07a5f] ${simOcupado ? 'opacity-40' : 'cursor-pointer'}`}
+                >
+                  <Paperclip className="w-3.5 h-3.5" /> Áudio ou arquivo
+                  <input
+                    type="file"
+                    className="sr-only"
+                    accept="audio/*,image/jpeg,image/png,image/webp,application/pdf"
+                    disabled={simOcupado}
+                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void enviarSimulador(simTexto, f); }}
+                  />
+                </label>
                 <button
                   type="submit"
                   disabled={simOcupado || !simTexto.trim()}

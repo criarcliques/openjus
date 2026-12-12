@@ -61,3 +61,9 @@ O OpenJus é um fork do Rito. O que ele incorpora além do que está acima:
 - `painel/src/ui/icones.tsx`: ícones desenhados para o OpenJus (grade 24, traço 1,75, um nó âmbar por ícone). As telas internas
   seguem usando lucide-react (licença ISC).
 - A foto da colunata da tela de entrada do Rito deixou de ser usada no painel.
+
+## Transcrição de áudio
+
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0): motor local de reconhecimento de fala.
+- [Whisper](https://github.com/openai/whisper) (MIT, OpenAI): modelos de transcrição, convertidos para ONNX pelo projeto sherpa-onnx.
+- [ogg-opus-decoder e mpg123-decoder](https://github.com/eshaz/wasm-audio-decoders): leitura de OGG/Opus e MP3 em WebAssembly.

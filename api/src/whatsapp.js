@@ -15,7 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { comConta, query, banco, linha } from './db.js';
-import { GATEWAYS, contextoProvedor, camposDecifrados, situacao as situacaoGateway, pegarQr, enviar as enviarGateway, enviarMidia as enviarMidiaGateway } from './wa-provedores.js';
+import { GATEWAYS, contextoProvedor, camposDecifrados, situacao as situacaoGateway, pegarQr, enviar as enviarGateway, enviarMidia as enviarMidiaGateway, midiaBaileys, nomeDaMidiaRecebida } from './wa-provedores.js';
+import { prepararMidia, LIMITES } from './wa-midia.js';
 
 const PASTA_API = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pastaSessoes = () => path.resolve(PASTA_API, process.env.WA_PASTA || '.whatsapp-sessoes');
@@ -134,6 +135,7 @@ async function carregarBaileys() {
       authArquivos: b.useMultiFileAuthState,
       motivos: b.DisconnectReason,
       navegador: b.Browsers,
+      baixarMidia: b.downloadMediaMessage,
       qrPng: (texto) => (qr.toDataURL || qr.default.toDataURL)(texto, { margin: 1, width: 280 }),
     };
     return baileys;
@@ -214,10 +216,25 @@ async function conectarQr(contaId) {
       if (!texto) continue;
       // conta nova do WhatsApp pode vir com endereço "@lid" (sem telefone); o telefone vem no campo alternativo
       const numero = [jid, m.key.remoteJidAlt, m.key.senderPn].map(numeroDoJid).find(Boolean) || null;
-      aoReceber(contaId, { jid, numero, nome: m.pushName || null, texto: texto.slice(0, 4000), waId: m.key.id })
+      arquivoDaMensagem(B, sock, m)
+        .then((midia) => aoReceber(contaId, { jid, numero, nome: m.pushName || null, texto: texto.slice(0, 4000), waId: m.key.id, midia }))
         .catch((e) => console.error('WhatsApp (receber):', e.message));
     }
   });
+}
+
+// Arquivo de uma mensagem recebida pelo Baileys (áudio, foto, vídeo, PDF), já conferido; null se não tem, é grande
+// demais, de tipo não aceito ou o download falhou (a mensagem entra do mesmo jeito, só com o aviso de sempre).
+async function arquivoDaMensagem(B, sock, m) {
+  const ref = midiaBaileys(m.message);
+  if (!ref || !B.baixarMidia || (ref.tamanho && ref.tamanho > LIMITES[ref.tipo])) return null;
+  try {
+    const buf = await B.baixarMidia(m, 'buffer', {}, { logger: MUDO, reuploadRequest: sock.updateMediaMessage });
+    return { ...prepararMidia(Buffer.from(buf), nomeDaMidiaRecebida(ref)), voz: !!ref.voz };
+  } catch (e) {
+    console.warn('WhatsApp (arquivo recebido):', e.message);
+    return null;
+  }
 }
 
 // ---------- operações (login por QR, sessão salva, envio) ----------

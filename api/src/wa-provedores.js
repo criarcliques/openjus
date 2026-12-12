@@ -77,7 +77,7 @@ const LIMITE_RESPOSTA = 2 * 1024 * 1024;
 const PRAZO_MS = 15000;
 
 const MSG_HTTPS = 'O endereço do provedor precisa ser https:// (http:// só para gateway na mesma máquina ou liberado em WA_GATEWAY_LOCAIS).';
-export function requisitar(url, { method = 'GET', headers = {}, corpo, prazoMs = PRAZO_MS } = {}) {
+export function requisitar(url, { method = 'GET', headers = {}, corpo, prazoMs = PRAZO_MS, limite = LIMITE_RESPOSTA } = {}) {
   const u = new URL(url);
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && algumLocalLiberado())) {
     return Promise.reject(new ErroProvedor(MSG_HTTPS, 400));
@@ -96,7 +96,7 @@ export function requisitar(url, { method = 'GET', headers = {}, corpo, prazoMs =
     }, (res) => {
       const partes = [];
       let tam = 0;
-      res.on('data', (p) => { tam += p.length; if (tam > LIMITE_RESPOSTA) { req.destroy(new ErroProvedor('Resposta do provedor grande demais.')); return; } partes.push(p); });
+      res.on('data', (p) => { tam += p.length; if (tam > limite) { req.destroy(new ErroProvedor('Resposta do provedor grande demais.')); return; } partes.push(p); });
       res.on('end', () => {
         const texto = Buffer.concat(partes).toString('utf8');
         let json = null;
@@ -380,13 +380,30 @@ function textoBaileys(msg) {
   return null;
 }
 
+// mídia de uma mensagem no formato do Baileys: { tipo, mime, nome, voz } ou null (figurinha entra como imagem)
+function midiaBaileys(msg) {
+  if (!msg) return null;
+  const m = msg.ephemeralMessage?.message || msg.viewOnceMessage?.message || msg.viewOnceMessageV2?.message || msg;
+  if (m.audioMessage) return { tipo: 'audio', mime: m.audioMessage.mimetype, voz: !!m.audioMessage.ptt, tamanho: Number(m.audioMessage.fileLength) || null };
+  if (m.imageMessage) return { tipo: 'imagem', mime: m.imageMessage.mimetype, tamanho: Number(m.imageMessage.fileLength) || null };
+  if (m.videoMessage) return { tipo: 'video', mime: m.videoMessage.mimetype, tamanho: Number(m.videoMessage.fileLength) || null };
+  if (m.documentMessage) return { tipo: 'documento', mime: m.documentMessage.mimetype, nome: m.documentMessage.fileName, tamanho: Number(m.documentMessage.fileLength) || null };
+  if (m.stickerMessage) return { tipo: 'imagem', mime: m.stickerMessage.mimetype, tamanho: Number(m.stickerMessage.fileLength) || null };
+  return null;
+}
+export { midiaBaileys };
+
 // Devolve a lista de mensagens recebidas (só conversa individual, só de quem não é o escritório, só com texto).
+// Mensagem com arquivo traz também midiaRef: o que baixarMidiaRecebida precisa para buscar o arquivo no provedor.
 export function lerWebhook(prov, corpo) {
   const out = [];
-  const add = (numero, nome, texto, waId) => {
+  const add = (numero, nome, texto, waId, midiaRef = null) => {
     const n = soDigitos(numero);
     const t = corte(texto);
-    if (n.length >= 10 && n.length <= 15 && t) out.push({ jid: jidDe(n), numero: n, nome: corte(nome)?.slice(0, 100) || null, texto: t, waId: waId ? String(waId).slice(0, 200) : null });
+    if (n.length >= 10 && n.length <= 15 && t) {
+      out.push({ jid: jidDe(n), numero: n, nome: corte(nome)?.slice(0, 100) || null, texto: t, waId: waId ? String(waId).slice(0, 200) : null,
+        ...(midiaRef ? { midiaRef } : {}) });
+    }
   };
   if (!corpo || typeof corpo !== 'object') return out;
   if (prov === 'meta') {
@@ -398,7 +415,9 @@ export function lerWebhook(prov, corpo) {
           const texto = m?.type === 'text' ? m.text?.body : m?.type === 'button' ? m.button?.text
             : m?.type === 'interactive' ? (m.interactive?.button_reply?.title || m.interactive?.list_reply?.title)
               : ['image', 'video', 'document'].includes(m?.type) ? (m[m.type]?.caption || semTexto) : ['audio', 'sticker'].includes(m?.type) ? semTexto : null;
-          add(m?.from, nomes.get(m?.from), texto, m?.id);
+          const tm = { image: 'imagem', video: 'video', document: 'documento', audio: 'audio', sticker: 'imagem' }[m?.type];
+          const ref = tm && m[m.type]?.id ? { tipo: tm, id: String(m[m.type].id).slice(0, 200), mime: m[m.type].mime_type, nome: m[m.type].filename, voz: !!m[m.type].voice } : null;
+          add(m?.from, nomes.get(m?.from), texto, m?.id, ref);
         }
       }
     }
@@ -412,7 +431,9 @@ export function lerWebhook(prov, corpo) {
       if (k.fromMe || grupo(k.remoteJid)) continue;
       const jid = String(k.remoteJid || '');
       const numero = jid.endsWith('@s.whatsapp.net') ? jid.split('@')[0].split(':')[0] : String(k.remoteJidAlt || k.senderPn || '').split('@')[0];
-      add(numero, d?.pushName, textoBaileys(d?.message), k.id);
+      const md = midiaBaileys(d?.message);
+      // com "Webhook Base64" ligado na Evolution o arquivo já vem no corpo; senão, é pedido depois pelo id da mensagem
+      add(numero, d?.pushName, textoBaileys(d?.message), k.id, md && k.id ? { ...md, base64: typeof d?.message?.base64 === 'string' ? d.message.base64 : null, mensagem: { key: k, message: d.message } } : null);
     }
     return out;
   }
@@ -422,7 +443,11 @@ export function lerWebhook(prov, corpo) {
     if (p.fromMe || grupo(p.from)) return out;
     const from = String(p.from || '');
     const numero = from.endsWith('@c.us') || from.endsWith('@s.whatsapp.net') ? from.split('@')[0] : null;
-    add(numero, p._data?.notifyName || p.notifyName, p.body || (p.hasMedia ? semTexto : null), p.id);
+    const mime = String(p.media?.mimetype || '');
+    const ref = p.hasMedia && typeof p.media?.url === 'string' && p.media.url
+      ? { tipo: mime.startsWith('audio/') ? 'audio' : mime.startsWith('image/') ? 'imagem' : mime.startsWith('video/') ? 'video' : 'documento', url: p.media.url, mime, nome: p.media.filename || null,
+        voz: mime.startsWith('audio/ogg') } : null;
+    add(numero, p._data?.notifyName || p.notifyName, p.body || (p.hasMedia ? semTexto : null), p.id, ref);
     return out;
   }
   if (prov === 'zapi') {
@@ -430,7 +455,11 @@ export function lerWebhook(prov, corpo) {
     if (corpo.fromMe || corpo.isGroup || corpo.isNewsletter || corpo.broadcast) return out;
     const texto = corpo.text?.message || corpo.image?.caption || corpo.video?.caption || corpo.document?.caption
       || (corpo.audio || corpo.image || corpo.video || corpo.document || corpo.sticker ? semTexto : null);
-    add(corpo.phone, corpo.senderName || corpo.chatName, texto, corpo.messageId);
+    const z = corpo.audio ? { tipo: 'audio', url: corpo.audio.audioUrl, mime: corpo.audio.mimeType, voz: !!corpo.audio.ptt }
+      : corpo.image ? { tipo: 'imagem', url: corpo.image.imageUrl, mime: corpo.image.mimeType }
+        : corpo.video ? { tipo: 'video', url: corpo.video.videoUrl, mime: corpo.video.mimeType }
+          : corpo.document ? { tipo: 'documento', url: corpo.document.documentUrl, mime: corpo.document.mimeType, nome: corpo.document.fileName || corpo.document.title } : null;
+    add(corpo.phone, corpo.senderName || corpo.chatName, texto, corpo.messageId, z && typeof z.url === 'string' && z.url ? z : null);
     return out;
   }
   if (prov === 'uazapi') {
@@ -444,4 +473,49 @@ export function lerWebhook(prov, corpo) {
     return out;
   }
   return out;
+}
+
+// ---------- mídia recebida ----------
+// Busca no provedor o arquivo de uma mensagem recebida (ref = midiaRef do lerWebhook). Devolve { buf, nome, voz } ou
+// null quando o provedor não entrega o arquivo. Tamanho e prazo limitados; endereço interno recusado (requisitar).
+// UAZAPI ainda não: a mensagem entra só com o aviso de "mensagem sem texto".
+const LIMITE_MIDIA = 16 * 1024 * 1024;
+const EXT_DO_MIME = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'm4a', 'audio/amr': 'amr', 'image/jpeg': 'jpg', 'image/png': 'png',
+  'image/webp': 'webp', 'video/mp4': 'mp4', 'video/3gpp': '3gp', 'application/pdf': 'pdf', 'text/plain': 'txt', 'text/csv': 'csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx' };
+export function nomeDaMidiaRecebida(ref) {
+  const ext = EXT_DO_MIME[String(ref?.mime || '').split(';')[0].trim().toLowerCase()] || '';
+  const nome = typeof ref?.nome === 'string' && ref.nome.trim() ? ref.nome.trim().slice(0, 200) : { audio: 'audio', imagem: 'imagem', video: 'video', documento: 'documento' }[ref?.tipo] || 'arquivo';
+  return ext && !nome.toLowerCase().endsWith(`.${ext}`) ? `${nome}.${ext}` : nome;
+}
+const bufDeBase64 = (b) => Buffer.from(String(b).replace(/^data:[^;,]+(;[^,]*)?,/, ''), 'base64');
+export async function baixarMidiaRecebida(prov, cfg, ref) {
+  if (!ref) return null;
+  if (ref.tamanho && ref.tamanho > LIMITE_MIDIA) return null;
+  const pronto = (buf) => (buf?.length ? { buf, nome: nomeDaMidiaRecebida(ref), voz: !!ref.voz } : null);
+  const baixar = { prazoMs: PRAZO_MIDIA_MS, limite: LIMITE_MIDIA };
+  if (prov === 'meta') {
+    // 1) o id vira um endereço (vale 5 minutos); 2) o arquivo sai desse endereço, com o mesmo token
+    const info = conferir(prov, await requisitar(`${META_URL()}/${META_VERSAO()}/${enc(ref.id)}`, { headers: { Authorization: `Bearer ${cfg.token}` } }));
+    if (!info.json?.url || (Number(info.json.file_size) || 0) > LIMITE_MIDIA) return null;
+    return pronto(conferir(prov, await requisitar(info.json.url, { headers: { Authorization: `Bearer ${cfg.token}`, Accept: '*/*' }, ...baixar })).bruto);
+  }
+  if (prov === 'evolution') {
+    if (ref.base64) return pronto(bufDeBase64(ref.base64));
+    const r = conferir(prov, await requisitar(`${base(cfg)}/chat/getBase64FromMediaMessage/${enc(cfg.instancia)}`, {
+      method: 'POST', headers: { apikey: cfg.apiKey }, corpo: { message: ref.mensagem, convertToMp4: false }, prazoMs: PRAZO_MIDIA_MS, limite: Math.ceil(LIMITE_MIDIA * 1.4) }));
+    return r.json?.base64 ? pronto(bufDeBase64(r.json.base64)) : null;
+  }
+  if (prov === 'waha') {
+    // o WAHA manda o endereço como ele se enxerga (http://localhost:3000/...): vale o caminho, no endereço cadastrado
+    const u = new URL(ref.url, `${base(cfg)}/`);
+    return pronto(conferir(prov, await requisitar(`${base(cfg)}${u.pathname}${u.search}`, { headers: { ...(cfg.apiKey ? { 'X-Api-Key': cfg.apiKey } : {}), Accept: '*/*' }, ...baixar })).bruto);
+  }
+  if (prov === 'zapi') {
+    // endereço público do armazenamento da Z-API: só https, sem credencial nossa
+    if (!/^https:\/\//i.test(ref.url) && !modoTeste()) return null;
+    return pronto(conferir(prov, await requisitar(ref.url, { headers: { Accept: '*/*' }, ...baixar })).bruto);
+  }
+  return null;
 }

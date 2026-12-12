@@ -73,6 +73,33 @@ export interface WaMidia {
   nome: string;
   tamanho: number;
   voz: boolean;
+  /** só em áudio: transcrição pedida no clique e a análise feita sobre ela */
+  transcricao?: WaTranscricao | null;
+}
+
+export interface WaAnaliseAudio {
+  resumo: string;
+  pedido: string;
+  urgencia: 'alta' | 'normal';
+  /** vazia quando a IA propôs algo com dado que não estava na conversa */
+  sugestao: string;
+  aviso: string | null;
+}
+
+export interface WaTranscricao {
+  estado: 'fila' | 'pronta' | 'erro' | null;
+  texto: string | null;
+  erro: string | null;
+  /** local:small, openai:gpt-transcribe, gemini:... */
+  motor: string | null;
+  analise: WaAnaliseAudio | null;
+}
+
+export interface SituacaoTranscricao {
+  modo: 'local' | 'chave';
+  local: { pronto: boolean; modelo: string; falta: 'biblioteca' | 'modelo' | null; instrucao: string | null };
+  chave: { disponivel: boolean; motivo?: string; provedor?: string; nome?: string };
+  ia_texto: boolean;
 }
 
 export interface WaNotaInterna {
@@ -196,7 +223,14 @@ export const atendimentoWhatsappApi = {
     }),
   adicionarNota: (id: number, texto: string) =>
     api<{ nota: WaNotaInterna }>(`/api/whatsapp/inbox/${id}/notas`, { method: 'POST', body: { texto } }),
-  simular: (dados: { numero?: string; nome?: string; texto: string; numero_id?: number }) =>
+  transcreverAudio: (midiaId: number, refazer = false) =>
+    api<{ transcricao: WaTranscricao }>(`/api/whatsapp/midias/${midiaId}/transcrever`, { method: 'POST', body: { refazer } }),
+  estadoTranscricao: (midiaId: number) => api<{ transcricao: WaTranscricao }>(`/api/whatsapp/midias/${midiaId}/transcricao`),
+  analisarAudio: (midiaId: number, refazer = false) =>
+    api<{ analise: WaAnaliseAudio }>(`/api/whatsapp/midias/${midiaId}/analisar`, { method: 'POST', body: { refazer } }),
+  situacaoTranscricao: () => api<SituacaoTranscricao>('/api/whatsapp/transcricao'),
+  salvarModoTranscricao: (modo: 'local' | 'chave') => api<SituacaoTranscricao>('/api/whatsapp/transcricao', { method: 'PUT', body: { modo } }),
+  simular: (dados: { numero?: string; nome?: string; texto?: string; numero_id?: number; arquivo_base64?: string; arquivo_nome?: string; voz?: boolean }) =>
     api<{
       conversa: WaConversaInbox | null;
       resposta: WaMensagem | null;
