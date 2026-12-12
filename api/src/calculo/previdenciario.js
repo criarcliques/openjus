@@ -1,9 +1,9 @@
 // Motor de cálculo do OpenJus: tempo de contribuição e regras de aposentadoria do RGPS (EC 103/2019).
 //
-// Nesta versão: a pessoa informa os vínculos (ainda não há leitura do CNIS) e o motor conta o tempo, a carência e a
+// Nesta versão: os vínculos vêm do extrato do CNIS (src/calculo/cnis.js) ou são digitados, e o motor conta o tempo, a carência e a
 // idade, verifica cada regra na data de referência e projeta quando cada uma será cumprida. Se a média dos salários
 // de contribuição (salário de benefício) for informada, estima a renda pelas regras de coeficiente.
-// Ficam para a etapa seguinte: leitura do CNIS, cálculo da média com os índices do INSS, fator previdenciário,
+// Ficam para a etapa seguinte: cálculo da média com os salários do CNIS e os índices do INSS, fator previdenciário,
 // aposentadoria especial, da pessoa com deficiência, rural e híbrida.
 //
 // Convenções:
@@ -179,7 +179,7 @@ export function calcularPrevidenciario(entradaBruta) {
   if (!e.projetar) avisos.push('Projeção desligada: as datas futuras consideram só o passar da idade, sem novas contribuições.');
   if (sb) avisos.push(`A renda estimada aplica o coeficiente à média que você informou, com piso e teto de ${RGPS.ano}. Não substitui o cálculo da média com os salários do CNIS.`);
   else avisos.push('Informe a média dos salários de contribuição para ver a renda estimada de cada regra.');
-  avisos.push('Os vínculos foram digitados: confira com o CNIS. Recolhimento abaixo do mínimo, contribuição de MEI ou a 11% e períodos com pendência podem não contar.');
+  avisos.push('Confira os vínculos com o CNIS e a carteira. Recolhimento abaixo do mínimo, contribuição de MEI ou a 11% e períodos com pendência podem não contar.');
 
   const situacao = (r) => (r.quando === derN ? 'Cumpre hoje' : r.quando ? `Em ${brData(isoDeDia(r.quando))}` : 'Não alcança no horizonte de 60 anos');
   const total = melhorRmi?.rmi || 0;

@@ -464,3 +464,43 @@ test('Rotas: catálogo, simulação e histórico das novas calculadoras, com ví
   assert.equal((await req('POST', '/api/calculos', { cookie: B, corpo: { tipo: 'rescisao', titulo: 'x', processo_id: pr.dados.processo.id, entrada: resc } })).status, 404);
   assert.equal((await req('GET', '/api/calculos', { cookie: B })).dados.calculos.length, 0);
 });
+
+test('Rotas: lê o extrato do CNIS em PDF (camada de texto) e pede OCR quando o PDF não tem texto', async () => {
+  await escritorios();
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const linhas = [
+    'CNIS - Cadastro Nacional de Informacoes Sociais', 'Extrato Previdenciario',
+    'NIT: 123.45678.90-1 CPF: 111.222.333-44 Nome: MARIA DA SILVA SOUZA Data de nascimento: 20/05/1968',
+    'Relacoes Previdenciarias',
+    '1 123.45678.90-1 12.345.678/0001-90 TECELAGEM BOA VISTA LTDA Empregado ou Agente Publico 01/03/1990 28/02/2005 02/2005',
+    'Remuneracoes', '01/2005 1.250,00 02/2005 1.250,00',
+    '2 123.45678.90-1 98.765.432/0001-10 METALURGICA SAO JORGE Empregado ou Agente Publico 02/01/2006 03/2019 PEXT',
+    '02/2019 3.100,00 03/2019 3.200,50',
+  ];
+  const fazerPdf = async (textos) => {
+    const doc = await PDFDocument.create();
+    const fonte = await doc.embedFont(StandardFonts.Helvetica);
+    const pagina = doc.addPage([842, 595]);
+    textos.forEach((t, i) => pagina.drawText(t, { x: 30, y: 560 - i * 16, size: 8, font: fonte }));
+    return Buffer.from(await doc.save()).toString('base64');
+  };
+  const r = await req('POST', '/api/calculos/cnis/ler', { cookie: A, corpo: { pdf_base64: await fazerPdf(linhas) } });
+  assert.equal(r.status, 200, JSON.stringify(r.dados));
+  assert.equal(r.dados.origem, 'pdf');
+  assert.deepEqual([r.dados.segurado.nome, r.dados.segurado.data_nascimento], ['MARIA DA SILVA SOUZA', '1968-05-20']);
+  assert.deepEqual(r.dados.periodos.map((p) => [p.inicio, p.fim, p.descricao]), [['1990-03-01', '2005-02-28', 'TECELAGEM BOA VISTA LTDA'], ['2006-01-02', '2019-03-31', 'METALURGICA SAO JORGE']]);
+  assert.ok(r.dados.alertas.some((a) => a.texto.includes('PEXT')));
+  assert.equal(r.dados.vinculos[0].remuneracoes, undefined); // os salários não voltam para a tela nesta versão
+  // PDF sem texto (escaneado): o painel faz o OCR e manda o texto
+  const vazio = await req('POST', '/api/calculos/cnis/ler', { cookie: A, corpo: { pdf_base64: await fazerPdf([]) } });
+  assert.deepEqual(vazio.dados, { sem_texto: true });
+  const ocr = await req('POST', '/api/calculos/cnis/ler', { cookie: A, corpo: { texto: linhas.join('\n') } });
+  assert.equal(ocr.dados.origem, 'ocr');
+  assert.equal(ocr.dados.periodos.length, 2);
+  assert.ok(ocr.dados.aviso.includes('OCR'));
+  // o que não é extrato, o que não é PDF e quem não entrou
+  assert.equal((await req('POST', '/api/calculos/cnis/ler', { cookie: A, corpo: { pdf_base64: await fazerPdf(['Contrato de locacao de imovel residencial entre as partes abaixo qualificadas neste instrumento particular.', 'Clausula primeira: do objeto. Clausula segunda: do prazo. Clausula terceira: do valor do aluguel mensal.', 'Clausula quarta: das obrigacoes do locatario. Clausula quinta: da rescisao e da multa contratual aplicavel.']) } })).status, 400);
+  assert.equal((await req('POST', '/api/calculos/cnis/ler', { cookie: A, corpo: { pdf_base64: Buffer.from('isto nao e pdf').toString('base64') } })).status, 400);
+  assert.equal((await req('POST', '/api/calculos/cnis/ler', { cookie: A, corpo: {} })).status, 400);
+  assert.equal((await req('POST', '/api/calculos/cnis/ler', { corpo: { texto: linhas.join('\n') } })).status, 401);
+});

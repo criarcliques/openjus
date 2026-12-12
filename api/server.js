@@ -234,6 +234,7 @@ export async function tratar(req, res) {
       || (PETICAO_NOVA.test(caminho) && req.method === 'POST')
       || (caminho === '/api/assinaturas' && req.method === 'POST') // PDF para assinar (até 5 MB)
       || (/^\/api\/importar\/(analisar|executar)$/.test(caminho) && req.method === 'POST') // planilha (até 5 MB)
+      || (caminho === '/api/calculos/cnis/ler' && req.method === 'POST') // extrato do CNIS em PDF (até 5 MB) ou o texto lido por OCR
       || (caminho === '/api/raio-x/documentos/analisar' && req.method === 'POST') // sentença ou cumprimento em PDF (até 5 MB)
       || (PETICAO_EDITAR.test(caminho) && req.method === 'PATCH')
       // o Rito Coletor manda a resposta do tribunal (XML) de cada processo: o corpo maior só é lido DEPOIS de validar o
