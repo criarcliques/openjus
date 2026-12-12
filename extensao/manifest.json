@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "OpenJus Cofre",
+  "version": "0.1.0",
+  "description": "Gera o código de acesso (2FA) do PJe e do eproc a partir do cofre do escritório no OpenJus, com registro de uso.",
+  "icons": { "16": "icone-16.png", "48": "icone-48.png", "128": "icone-128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "OpenJus Cofre" },
+  "background": { "service_worker": "fundo.js" },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "optional_host_permissions": ["https://*/*", "http://127.0.0.1/*", "http://localhost/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://*.jus.br/*"],
+      "js": ["pagina.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ]
+}

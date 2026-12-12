@@ -1,0 +1,14 @@
+{
+  "name": "OpenJus",
+  "short_name": "OpenJus",
+  "description": "Menos gestão. Mais advocacia.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F3EE",
+  "theme_color": "#F5F3EE",
+  "icons": [
+    { "src": "/marca/openjus-icone-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/marca/openjus-icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

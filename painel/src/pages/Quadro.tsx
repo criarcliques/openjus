@@ -86,7 +86,7 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
         sub="Arraste os cartões entre as colunas. Publicações novas entram aqui sozinhas, já com prazo sugerido."
         lado={total > 0 ? <Pilula semPonto>{total === 1 ? '1 tarefa aberta' : `${total} tarefas abertas`}</Pilula> : undefined}
         acoes={
-          <>
+          <div className="oj-acoes-linha">
             <Busca valor={busca} onChange={setBusca} placeholder="Tarefa, cliente ou processo" />
             {sessao.permissoes.juridico && (
               <nav className="k-abas" aria-label="De quem">
@@ -94,7 +94,7 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
                 <button type="button" data-ativo={de === 'eu'} onClick={() => setDe('eu')}>Minhas</button>
               </nav>
             )}
-          </>
+          </div>
         }
       />
       {erro && <div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div>}
@@ -150,7 +150,7 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
                         if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); void mover(t.id, ORDEM[i - 1]); }
                       }}
                     >
-                      <div className="oj-cartao-titulo">{t.titulo}</div>
+                      <div className="oj-cartao-titulo">{t.numero_cnj && t.titulo.endsWith(` · ${t.numero_cnj}`) ? t.titulo.slice(0, -(t.numero_cnj.length + 3)) : t.titulo}</div>
                       {(t.cliente_nome || t.numero_cnj) && <div className="oj-cartao-sub">{t.cliente_nome}{t.cliente_nome && t.numero_cnj ? ' · ' : ''}{t.numero_cnj && <span className="oj-mono">{t.numero_cnj}</span>}</div>}
                       <div className="oj-cartao-pe">
                         {p && <Pilula tom={p.tom}>{p.rotulo}</Pilula>}
