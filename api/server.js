@@ -56,6 +56,12 @@ import { rotasFaturas } from './src/rotas-faturas.js';
 import { cacheLigado, chaveCache, geracaoConta, gravarCache, invalidarConta, lerCache, ttlDaRota } from './src/cache.js';
 import { rotasDespesas } from './src/rotas-despesas.js';
 import { rotasCatalogos } from './src/rotas-catalogos.js';
+// OpenJus
+import { rotasKanban } from './src/kanban.js';
+import { rotasLinkProcesso, rotaLinkPublico } from './src/link-processo.js';
+import { rotasAutomacao } from './src/automacao-publicacoes.js';
+import { rotasAssinaturas, rotaAssinaturaPublica } from './src/assinaturas.js';
+import { rotasCofre } from './src/cofre.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ORIGENS = new Set(String(process.env.CORS_ORIGENS || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -76,7 +82,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -218,6 +224,7 @@ export async function tratar(req, res) {
       || (caminho === '/api/acervo' && req.method === 'POST')
       || (/^\/api\/site\/fotos\/[a-z0-9-]{1,20}$/.test(caminho) && req.method === 'PUT') // foto da landing (até 3 MB)
       || (PETICAO_NOVA.test(caminho) && req.method === 'POST')
+      || (caminho === '/api/assinaturas' && req.method === 'POST') // PDF para assinar (até 5 MB)
       || (PETICAO_EDITAR.test(caminho) && req.method === 'PATCH')
       // o Rito Coletor manda a resposta do tribunal (XML) de cada processo: o corpo maior só é lido DEPOIS de validar o
       // token (antes, bastava o formato do cabeçalho para mandar 8 MB sem autenticar)
@@ -233,7 +240,9 @@ export async function tratar(req, res) {
       if (ehRotaPublicaEscrita) verificarLimiteEscritaPublico(req, caminho);
 
       const usuarioAntesSair = caminho === '/api/auth/sair' && req.method === 'POST' ? await usuarioDaRequisicao(req) : null;
-      const publica = (await rotasAuth(req, res, caminho, corpo)) || (await rotaContatoPublico(req, caminho, corpo));
+      const publica = (await rotasAuth(req, res, caminho, corpo)) || (await rotaContatoPublico(req, caminho, corpo))
+        // OpenJus: link compartilhável do processo e página de assinatura (sem login; o segredo vai no endereço)
+        || (await rotaLinkPublico(req, caminho)) || (await rotaAssinaturaPublica(req, caminho, corpo));
       if (publica) {
         if (publica[0] >= 200 && publica[0] < 300) {
           if ((caminho === '/api/auth/entrar' || caminho === '/api/auth/cadastro') && publica[1]?.conta?.id) {
@@ -275,6 +284,8 @@ export async function tratar(req, res) {
       || caminho.startsWith('/api/coletor') || caminho.startsWith('/api/mni') || /^\/api\/processos\/\d+\/mni/.test(caminho)
       // provedor, URL do gateway, credenciais e token do webhook do WhatsApp: só com login
       || caminho.startsWith('/api/conexoes') || caminho.startsWith('/api/meta')
+      // cofre de certificados e códigos de acesso: só com login
+      || caminho.startsWith('/api/cofre')
       // webhooks (destino de dados do escritório), IA (chave e conta), ajustes do escritório e LGPD (exportar ou
       // anonimizar um titular): um token vazado não pode desviar dados, trocar a IA nem apagar cliente
       || (caminho.startsWith('/api/webhooks') && req.method !== 'GET') || (caminho.startsWith('/api/whatsapp/ia') && req.method !== 'GET')

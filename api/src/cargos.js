@@ -117,6 +117,11 @@ const REGRAS = [
   [/^\/api\/(equipe|equipes)$/, null, ['GET']], // nomes da equipe para escolher responsável
   [/^\/api\/ajustes$/, null, ['GET']], // fuso e preferências do escritório
   [/^\/api\/radar(\/|$)/, 'radar'],
+  // OpenJus
+  [/^\/api\/kanban$/, 'agenda'],
+  [/^\/api\/cofre(\/|$)/, null], // o cofre confere a própria permissão (dono ou pessoa liberada no item)
+  [/^\/api\/assinaturas(\/|$)/, 'documentos'],
+  [/^\/api\/automacao(\/|$)/, 'intimacoes'],
   [/^\/api\/whatsapp\/numeros(\/|$)/, 'whatsapp'],
   [/^\/api\/whatsapp\/setores(\/|$)/, 'equipe'],
   [/^\/api\/whatsapp\/(ia|equipe)(\/|$)/, 'configuracoes'],
@@ -135,7 +140,7 @@ const REGRAS = [
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
 const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/];
-const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar)$/];
+const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];
 // rotas que exigem uma ação especial além do módulo
 const ESPECIAL_DA_ROTA = [

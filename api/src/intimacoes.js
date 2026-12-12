@@ -48,7 +48,7 @@ async function gravar(itens, { oabId = null, marcarAntesDe = null } = {}) {
   const linhasNovas = validas
     .map((c) => ({ ...c, data_publicacao: dataPublicacao(c.data_disponibilizacao, feriados, calendarios.get(String(c.sigla_tribunal || '').toLowerCase()) || null), lida: (!!marcarAntesDe && c.data_disponibilizacao < marcarAntesDe) || INFORMATIVA.test(c.tipo_comunicacao || '') }));
   if (!linhasNovas.length) return { novas: 0, total: 0 };
-  return transacao(async () => {
+  const gravado = await transacao(async () => {
     const inseridas = await linhas(`
       INSERT INTO intimacoes (djen_id, hash, numero_comunicacao, processo_id, oab_id, numero_limpo, numero_cnj, sigla_tribunal,
         tipo_comunicacao, tipo_documento, nome_orgao, nome_classe, meio, data_disponibilizacao, data_publicacao, texto, link,
@@ -75,8 +75,17 @@ async function gravar(itens, { oabId = null, marcarAntesDe = null } = {}) {
     const novas = novasLinhas.length;
     // aviso para outros sistemas: só identificadores, nunca o texto da publicação
     if (novas) await emitir('intimacao.nova', { intimacoes: novasLinhas.slice(0, 50) });
-    return { novas, total: linhasNovas.length };
+    return { novas, total: linhasNovas.length, ids: novasLinhas.map((n) => n.id) };
   });
+  // OpenJus: publicação nova vira prazo e tarefa (src/automacao-publicacoes.js). Fora da transação da gravação e sem
+  // nunca derrubar a rotina do DJEN: se a automação falhar, a intimação continua no Radar como antes.
+  if (gravado.ids?.length && process.env.AUTOMACAO_PUBLICACOES !== '0') {
+    try {
+      const { automatizarNovas } = await import('./automacao-publicacoes.js');
+      await automatizarNovas(gravado.ids);
+    } catch (e) { console.error('Automação de publicações:', e.message); }
+  }
+  return { novas: gravado.novas, total: gravado.total };
 }
 
 // ---------- consulta de uma OAB ----------
