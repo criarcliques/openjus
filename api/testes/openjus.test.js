@@ -263,10 +263,18 @@ test('Publicação vira prazo e tarefa: regras, IA, divergência e nunca duas ve
     assert.equal(comIa.fonte, 'regras'); // IA do ambiente de teste indisponível: caiu nas regras
   }
 
+  // fila em segundo plano: nos testes fica desligada (só liga quando o servidor sobe de verdade); as pendentes são
+  // achadas pelo banco e processadas uma vez só
+  const { automatizarPendentes, agendarAutomacao } = await import('../src/automacao-publicacoes.js');
+  assert.equal(agendarAutomacao(contaA), false);
+  await inserir(9004, 'Manifeste-se a parte ré no prazo de 10 (dez) dias.');
+  assert.equal(await automatizarPendentes(contaA), 1);
+  assert.equal(await automatizarPendentes(contaA), 0);
+
   // rota: conferir o prazo e histórico da automação; desligar só o dono
   const conf = await req('POST', `/api/prazos/${feito.prazo.id}/conferir`, { cookie: A, corpo: {} });
   assert.ok(conf.dados.prazo.conferido_em);
-  assert.equal((await req('GET', '/api/automacao/publicacoes', { cookie: A })).dados.itens.length, 2);
+  assert.equal((await req('GET', '/api/automacao/publicacoes', { cookie: A })).dados.itens.length, 3);
   assert.equal((await req('GET', '/api/automacao/publicacoes', { cookie: B })).dados.itens.length, 0);
   const desl = await req('PUT', '/api/automacao/publicacoes/config', { cookie: A, corpo: { automacao_publicacoes: false } });
   assert.equal(desl.dados.automacao_publicacoes, false);

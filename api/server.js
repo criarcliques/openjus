@@ -59,7 +59,7 @@ import { rotasCatalogos } from './src/rotas-catalogos.js';
 // OpenJus
 import { rotasKanban } from './src/kanban.js';
 import { rotasLinkProcesso, rotaLinkPublico } from './src/link-processo.js';
-import { rotasAutomacao } from './src/automacao-publicacoes.js';
+import { rotasAutomacao, iniciarAutomacao } from './src/automacao-publicacoes.js';
 import { rotasAssinaturas, rotaAssinaturaPublica } from './src/assinaturas.js';
 import { rotasCofre } from './src/cofre.js';
 
@@ -428,6 +428,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   process.on('SIGINT', () => desligar('SIGINT'));
   if (!process.env.DATAJUD_API_KEY) console.warn('Aviso: sem DATAJUD_API_KEY no .env, o monitoramento de processos não consulta o DataJud.');
   iniciarMonitor();
+  iniciarAutomacao(); // OpenJus: publicação nova vira prazo e tarefa (fila em segundo plano)
   iniciarRotinaDjen();
   iniciarWhatsapp(receber).catch((e) => console.error('WhatsApp:', e.message));
   iniciarSecretaria();

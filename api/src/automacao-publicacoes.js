@@ -9,7 +9,7 @@
 //     devolve providência, prazo e resumo.
 // Se as duas divergem, vale o prazo MENOR, e a divergência fica escrita na tarefa. Nada aqui dispensa a conferência
 // do advogado: o prazo nasce com conferido_em vazio e a intimação continua como não lida.
-import { linha, linhas, query, transacao, ctx } from './db.js';
+import { linha, linhas, transacao, ctx, comConta, foraDoContexto } from './db.js';
 import { falha, booleano } from './http.js';
 import { exigirAdvogado, exigirJuridico } from './auth.js';
 import { gerarTexto, lerIa } from './ia.js';
@@ -95,13 +95,14 @@ export function interpretarRespostaIa(bruto) {
   };
 }
 
-async function lerPelaIa(i, { fetchFn } = {}) {
-  const cfg = await lerIa();
-  if (!cfg || cfg.provedor === 'nenhum') return null;
+async function lerPelaIa(i, { fetchFn, cfg } = {}) {
+  // cfg já lida (lerIa) quando roda em segundo plano: a chamada à IA acontece SEM segurar conexão do banco
+  const conf = cfg || await lerIa();
+  if (!conf || conf.provedor === 'nenhum') return null;
   const mapa = novoMapa();
   const texto = ocultar(String(i.texto || '').slice(0, MAX_TEXTO_IA), mapa);
   const usuario = `Tribunal: ${i.sigla_tribunal || '-'}\nÓrgão: ${i.nome_orgao || '-'}\nClasse: ${i.nome_classe || '-'}\nTipo: ${i.tipo_documento || i.tipo_comunicacao || '-'}\n\nPublicação:\n${texto}`;
-  const bruto = await gerarTexto({ sistema: SISTEMA, usuario }, { fetchFn, cfg });
+  const bruto = await gerarTexto({ sistema: SISTEMA, usuario }, { fetchFn, cfg: conf });
   const r = interpretarRespostaIa(bruto);
   if (!r) return null;
   // os marcadores voltam a ser os dados reais só dentro do escritório (na tarefa)
@@ -140,21 +141,31 @@ async function responsavelDa(i) {
   return (await linha(`SELECT id FROM usuarios WHERE papel = 'dono' AND ativo ORDER BY id LIMIT 1`))?.id ?? null;
 }
 
-/** Processa uma intimação (dentro do escritório). Devolve o registro da automação ou null se não era o caso. */
-export async function automatizarPublicacao(intimacaoId, { fetchFn, forcar = false, usarIa } = {}) {
+/** Passo 1 (no escritório): confere se é o caso e lê por regras. Devolve null quando não há o que fazer. */
+async function preparar(intimacaoId, { forcar = false, usarIa } = {}) {
   const cfg = await lerConfig();
   if (!cfg.automacao_publicacoes && !forcar) return null;
   const i = await linha('SELECT * FROM intimacoes WHERE id = $1', [intimacaoId]);
   if (!i || i.cancelada || i.principal_id) return null;
   if (await linha('SELECT 1 FROM automacao_publicacoes WHERE intimacao_id = $1', [intimacaoId])) return null;
   if (await linha('SELECT 1 FROM prazos WHERE intimacao_id = $1', [intimacaoId])) return null;
-  const { sugerirPrazoIntimacao, republicacaoDa } = await import('./rotas-intimacoes.js');
-
-  const regras = lerPorRegras(i, sugerirPrazoIntimacao);
+  const { sugerirPrazoIntimacao } = await import('./rotas-intimacoes.js');
   const comIa = usarIa ?? cfg.automacao_com_ia;
-  const ia = comIa ? await lerPelaIa(i, { fetchFn }).catch((e) => { console.warn(`Automação: IA falhou (${e.message}).`); return null; }) : null;
-  const d = decidir(regras, ia);
+  return { i, regras: lerPorRegras(i, sugerirPrazoIntimacao), cfgIa: comIa ? await lerIa() : null };
+}
 
+/** Passo 2 (pode rodar fora do banco): a leitura da IA. Nunca lança. */
+const lerComIa = (prep, { fetchFn } = {}) => (prep.cfgIa
+  ? lerPelaIa(prep.i, { fetchFn, cfg: prep.cfgIa }).catch((e) => { console.warn(`Automação: IA falhou (${e.message}).`); return null; })
+  : Promise.resolve(null));
+
+/** Passo 3 (no escritório): calcula o vencimento e grava prazo, tarefa e o registro da automação. */
+async function gravarAutomacao({ i, regras }, ia) {
+  // outra rodada pode ter passado na frente enquanto a IA lia
+  if (await linha('SELECT 1 FROM automacao_publicacoes WHERE intimacao_id = $1', [i.id])) return null;
+  if (await linha('SELECT 1 FROM prazos WHERE intimacao_id = $1', [i.id])) return null;
+  const { republicacaoDa } = await import('./rotas-intimacoes.js');
+  const d = decidir(regras, ia);
   const rep = await republicacaoDa(i);
   const inicio = String(rep.primeira_publicacao).slice(0, 10);
   const tribunal = (i.processo_id ? (await linha('SELECT tribunal FROM processos WHERE id = $1', [i.processo_id]))?.tribunal : null)
@@ -198,14 +209,67 @@ export async function automatizarPublicacao(intimacaoId, { fetchFn, forcar = fal
   });
 }
 
-/** Chamado pelo DJEN logo depois de gravar as novas. Nunca derruba a rotina de intimações. */
-export async function automatizarNovas(ids, opcoes = {}) {
-  if (!ctx() || !ids?.length) return 0;
+/** Processa uma intimação (dentro do escritório). Devolve o registro da automação ou null se não era o caso. */
+export async function automatizarPublicacao(intimacaoId, { fetchFn, forcar = false, usarIa } = {}) {
+  const prep = await preparar(intimacaoId, { forcar, usarIa });
+  if (!prep) return null;
+  return gravarAutomacao(prep, await lerComIa(prep, { fetchFn }));
+}
+
+// ---------- fila em segundo plano ----------
+// O DJEN só avisa "este escritório tem publicação nova" (agendarAutomacao) e segue: a leitura pela IA pode levar
+// segundos por publicação, e não pode segurar a rotina de intimações nem uma conexão do banco. Um trabalhador por
+// processo atende um escritório de cada vez. Nada se perde num reinício: as pendentes são achadas pelo banco
+// (intimação recente, não lida, sem prazo e sem registro da automação).
+let ligada = false;
+const fila = new Set();
+let trabalhando = false;
+
+/** Liga a automação automática. Chamado quando o servidor sobe de verdade (server.js), não nos testes. */
+export function iniciarAutomacao() { ligada = process.env.AUTOMACAO_PUBLICACOES !== '0'; return ligada; }
+
+async function pendentesDoEscritorio(contaId, limite) {
+  return comConta(contaId, async () => {
+    if (!(await lerConfig()).automacao_publicacoes) return [];
+    return (await linhas(`SELECT i.id FROM intimacoes i
+      WHERE i.lida_em IS NULL AND NOT i.cancelada AND i.principal_id IS NULL AND i.criado_em > now() - interval '5 days'
+        AND NOT EXISTS (SELECT 1 FROM automacao_publicacoes a WHERE a.intimacao_id = i.id)
+        AND NOT EXISTS (SELECT 1 FROM prazos z WHERE z.intimacao_id = i.id)
+      ORDER BY i.id LIMIT $1`, [limite])).map((r) => r.id);
+  });
+}
+
+/** Processa as pendentes de um escritório (fora de qualquer requisição). Devolve quantas viraram prazo ou tarefa. */
+export async function automatizarPendentes(contaId, { fetchFn, limite = POR_LOTE } = {}) {
   let feitas = 0;
-  for (const id of ids.slice(0, POR_LOTE)) {
-    try { if (await automatizarPublicacao(id, opcoes)) feitas += 1; } catch (e) { console.error(`Automação da intimação ${id}:`, e.message); }
+  for (const id of await pendentesDoEscritorio(contaId, limite)) {
+    try {
+      const prep = await comConta(contaId, () => preparar(id));
+      if (!prep) continue;
+      const ia = await lerComIa(prep, { fetchFn }); // sem conexão do banco presa
+      if (await comConta(contaId, () => gravarAutomacao(prep, ia))) feitas += 1;
+    } catch (e) { console.error(`Automação da intimação ${id}:`, e.message); }
   }
   return feitas;
+}
+
+async function trabalhar() {
+  while (fila.size) {
+    const contaId = fila.values().next().value;
+    fila.delete(contaId);
+    try { await foraDoContexto(() => automatizarPendentes(contaId)); } catch (e) { console.error('Automação de publicações:', e.message); }
+  }
+}
+
+/** Chamado pelo DJEN logo depois de gravar intimações novas. Não espera nada e nunca derruba a rotina. */
+export function agendarAutomacao(contaId = ctx()?.contaId) {
+  if (!ligada || !contaId) return false;
+  fila.add(contaId);
+  if (!trabalhando) {
+    trabalhando = true;
+    setImmediate(() => trabalhar().finally(() => { trabalhando = false; }));
+  }
+  return true;
 }
 
 export async function rotasAutomacao(req, caminho, corpo, u, params) {

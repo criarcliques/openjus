@@ -77,13 +77,10 @@ async function gravar(itens, { oabId = null, marcarAntesDe = null } = {}) {
     if (novas) await emitir('intimacao.nova', { intimacoes: novasLinhas.slice(0, 50) });
     return { novas, total: linhasNovas.length, ids: novasLinhas.map((n) => n.id) };
   });
-  // OpenJus: publicação nova vira prazo e tarefa (src/automacao-publicacoes.js). Fora da transação da gravação e sem
-  // nunca derrubar a rotina do DJEN: se a automação falhar, a intimação continua no Radar como antes.
-  if (gravado.ids?.length && process.env.AUTOMACAO_PUBLICACOES !== '0') {
-    try {
-      const { automatizarNovas } = await import('./automacao-publicacoes.js');
-      await automatizarNovas(gravado.ids);
-    } catch (e) { console.error('Automação de publicações:', e.message); }
+  // OpenJus: publicação nova vira prazo e tarefa (src/automacao-publicacoes.js). Só avisa a fila em segundo plano:
+  // a leitura (regras e IA) roda depois, fora desta rotina. Se a automação falhar, a intimação continua no Radar.
+  if (gravado.ids?.length) {
+    try { (await import('./automacao-publicacoes.js')).agendarAutomacao(); } catch (e) { console.error('Automação de publicações:', e.message); }
   }
   return { novas: gravado.novas, total: gravado.total };
 }
