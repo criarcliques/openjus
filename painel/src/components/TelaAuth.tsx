@@ -18,8 +18,8 @@ export function TelaAuth({ onAutenticado }: Props) {
 
   return (
     <div className="k-auth sl-palco k-pagina">
-      {/* foto: colunata em preto e branco (Pexels 21263262, a mesma da landing; ver landing/CREDITOS.md) */}
-      <img className="k-auth-foto" src="/entrada-colunas.webp" alt="" />
+      {/* ilustração da marca: a porta aberta e o caminho âmbar (public/ilustra/entrada.webp) */}
+      <img className="k-auth-foto" src="/ilustra/entrada.webp" alt="" />
       <div className="k-auth-veu" />
       {estado && (estado.primeira_conta ? <PrimeiraConta onAutenticado={onAutenticado} /> : <Entrar onAutenticado={onAutenticado} />)}
     </div>
@@ -49,7 +49,7 @@ function Entrar({ onAutenticado }: Props) {
   return (
     <div className="k-auth-palco">
       <Lateral>
-        <h1>O escritório em ordem,<br />sem perder <em>um prazo</em>.</h1>
+        <h1>O escritório em ordem, sem perder <em>um prazo</em>.</h1>
         <ul className="k-auth-pontos">
           <li><CalendarClock className="w-4 h-4" strokeWidth={1.8} /><span><b>Radar</b>prazos e intimações do dia</span></li>
           <li><MessageCircle className="w-4 h-4" strokeWidth={1.8} /><span><b>WhatsApp</b>um número por equipe</span></li>

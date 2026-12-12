@@ -125,3 +125,81 @@ export function linkWhatsapp(telefone: string | null | undefined, mensagem: stri
   const numero = d.length >= 12 ? d : d.length >= 10 ? `55${d}` : '';
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
 }
+
+// ---------- v2: funil de leads ----------
+export type EtapaFunil = 'novo' | 'triagem' | 'qualificado' | 'reuniao' | 'equipe' | 'cliente' | 'perdido';
+export interface CartaoLead {
+  id: number; nome: string | null; telefone: string | null; email: string | null; origem: string; funil: EtapaFunil; funil_em: string; area: string | null;
+  resumo: string | null; urgente: boolean | null; temperatura: string | null; motivo_perda: string | null; valor_estimado_centavos: number | null;
+  campanha_nome: string | null; cliente_id: number | null; responsavel_id: number | null; responsavel_nome: string | null; ultima_entrada_em: string | null; criado_em: string;
+}
+export interface Funil {
+  colunas: Array<{ id: EtapaFunil; nome: string; leads: CartaoLead[] }>;
+  resumo: { entraram: number; fecharam: number; perdidos: number; conversao_pct: number | null };
+  motivos_perda: Array<{ motivo: string; n: number }>; motivos_sugeridos: string[];
+}
+export const funilApi = {
+  ler: (de: 'eu' | 'todos') => api<Funil>(`/api/funil?de=${de}`),
+  mover: (id: number, etapa: EtapaFunil, extra: { antes_de?: number | null; motivo_perda?: string } = {}) =>
+    api<{ lead: CartaoLead }>(`/api/leads/${id}/funil`, { method: 'POST', body: { etapa, ...extra } }),
+  valor: (id: number, centavos: number | null) => api<{ lead: CartaoLead }>(`/api/leads/${id}/valor`, { method: 'PUT', body: { valor_estimado_centavos: centavos } }),
+  criar: (dados: { nome: string; telefone?: string; email?: string }) => api<{ lead: CartaoLead }>('/api/leads', { method: 'POST', body: { ...dados, origem: 'outro' } }),
+  virarCliente: (id: number) => api<unknown>(`/api/leads/${id}/cliente`, { method: 'POST', body: {} }),
+};
+
+// ---------- v2: importador ----------
+export type TipoImportacao = 'clientes' | 'processos' | 'honorarios';
+export interface AnaliseImportacao {
+  tipo: TipoImportacao; arquivo: string; cabecalho: string[]; mapa: Record<string, number>; faltam: string[]; linhas: number; validas: number;
+  erros: Array<{ linha: number; erro: string }>; total_erros: number; amostra: Array<Record<string, unknown>>;
+}
+export interface ResultadoImportacao { id: number; total: number; criados: number; atualizados: number; ignorados: number; clientes_criados?: number; erros: Array<{ linha: number; erro: string }>; total_erros: number }
+export interface ImportacaoFeita { id: number; tipo: TipoImportacao; arquivo_nome: string | null; total: number; criados: number; atualizados: number; ignorados: number; erros: number; criado_em: string; por: string | null }
+type CorpoImportacao = { tipo: TipoImportacao; arquivo: { nome: string; base64: string }; mapa?: Record<string, number | null> };
+export const importadorApi = {
+  info: () => api<{ campos: Record<TipoImportacao, string[]>; obrigatorios: Record<TipoImportacao, string[]>; historico: ImportacaoFeita[] }>('/api/importar'),
+  analisar: (c: CorpoImportacao) => api<AnaliseImportacao>('/api/importar/analisar', { method: 'POST', body: c }),
+  executar: (c: CorpoImportacao) => api<ResultadoImportacao>('/api/importar/executar', { method: 'POST', body: c }),
+};
+
+// ---------- v2: precatórios e RPV ----------
+export interface ProcessoComCredito {
+  id: number; numero_cnj: string; tribunal: string | null; classe: string | null; valor_causa: string | null; requisitorio: 'precatorio' | 'rpv' | null;
+  requisitorio_em: string | null; fase_execucao: boolean; ente_publico: boolean; credito_base: string | null; responsavel_nome: string | null; clientes: string | null;
+}
+export const creditoJudicialApi = {
+  listar: (tipo?: string) => api<{ processos: ProcessoComCredito[]; totais: { precatorios: number; rpvs: number; em_execucao: number; processos: number }; aviso: string }>(`/api/credito-judicial${tipo ? `?tipo=${tipo}` : ''}`),
+  reavaliar: () => api<{ avaliados: number }>('/api/credito-judicial/reavaliar', { method: 'POST', body: {} }),
+};
+
+// ---------- v2: previsão de caixa ----------
+export interface ItemCaixa {
+  honorario_id: number; cliente_nome: string; descricao: string; numero_cnj: string | null; modalidade: string; tipo: 'firme' | 'exito'; valor_centavos: number;
+  valor_cheio_centavos?: number; chance_exito?: number | null; vencimento: string | null; parcela?: string | null;
+}
+export interface MesCaixa { mes: string; firme_centavos: number; exito_centavos: number; itens: ItemCaixa[]; custo_fixo_centavos: number | null; saldo_centavos: number | null; alerta: boolean }
+export interface PrevisaoCaixa {
+  hoje: string; meses: MesCaixa[]; atrasado: { total_centavos: number; itens: ItemCaixa[] }; sem_data: { total_centavos: number; itens: ItemCaixa[] };
+  depois: { firme_centavos: number; exito_centavos: number }; custo_fixo_mensal_centavos: number | null;
+  totais: { firme_centavos: number; exito_centavos: number; meses_em_alerta: number }; aviso: string;
+}
+export const caixaApi = {
+  ler: (meses: number) => api<PrevisaoCaixa>(`/api/previsao-caixa?meses=${meses}`),
+  custoFixo: (centavos: number | null) => api<unknown>('/api/previsao-caixa/config', { method: 'PUT', body: { custo_fixo_mensal_centavos: centavos } }),
+  previsao: (id: number, previsao_exito: string | null, chance_exito: number | null) => api<unknown>(`/api/honorarios/${id}/previsao`, { method: 'PUT', body: { previsao_exito, chance_exito } }),
+};
+
+// ---------- v2: bom dia do escritório ----------
+export interface ConfigBomDia { ligado: boolean; hora: number; dias_uteis: boolean; enviar_sem_pendencias: boolean }
+export interface TelaBomDia {
+  config: ConfigBomDia; pode_configurar: boolean; eu: { receber: boolean; tem_telefone: boolean }; previa: string;
+  resumo: { vencem_hoje: number; atrasados: number; compromissos: number; tarefas: number; intimacoes: number; a_conferir: number };
+  ultimos: Array<{ dia: string; situacao: 'enviado' | 'sem_pendencias' | 'falhou'; erro: string | null; itens: number }>;
+  equipe?: Array<{ id: number; nome: string; bom_dia: boolean; tem_telefone: boolean; ultimo: string | null }>;
+}
+export const bomDiaApi = {
+  ler: () => api<TelaBomDia>('/api/bom-dia'),
+  config: (c: Partial<ConfigBomDia>) => api<{ config: ConfigBomDia }>('/api/bom-dia/config', { method: 'PUT', body: c }),
+  eu: (receber: boolean) => api<unknown>('/api/bom-dia/eu', { method: 'PUT', body: { receber } }),
+  teste: () => api<{ ok: true }>('/api/bom-dia/teste', { method: 'POST', body: {} }),
+};

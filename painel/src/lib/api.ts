@@ -221,6 +221,11 @@ export interface Lead {
 
 export interface ProcessoResumo {
   id: number;
+  /** OpenJus: selo de precatório/RPV, calculado pelas movimentações */
+  requisitorio?: 'precatorio' | 'rpv' | null;
+  fase_execucao?: boolean;
+  ente_publico?: boolean;
+  credito_base?: string | null;
   /** equipe do escritório (setor) em que o processo está; null = sem equipe */
   equipe_id?: number | null;
   /** o mais recente entre o DataJud e a publicação no DJEN (só na lista) */

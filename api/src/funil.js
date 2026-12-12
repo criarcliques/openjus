@@ -44,8 +44,9 @@ export async function rotasFunil(req, caminho, corpo, u, params) {
     }];
   }
 
-  // mover no quadro: { etapa, antes_de?, motivo_perda? }
-  if ((r = caminho.match(/^\/api\/leads\/(\d+)\/funil$/)) && m === 'POST') {
+  // mover no quadro: { etapa, antes_de?, motivo_perda? }. O formato antigo do Rito ({ funil }, usado pela tela do
+  // Assistente) segue para a rota original, em rotas-triagem.js.
+  if ((r = caminho.match(/^\/api\/leads\/(\d+)\/funil$/)) && m === 'POST' && corpo.etapa !== undefined) {
     const id = Number(r[1]);
     const etapa = opcao(corpo.etapa, IDS, { campo: 'a etapa' });
     if (!etapa) falha(400, 'Informe a etapa de destino.');

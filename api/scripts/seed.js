@@ -224,6 +224,17 @@ async function popular() {
                     ($1, $5, 'G1', now() - make_interval(days => $6), 26, 'Distribuição por sorteio', $4, false)`,
             [p.id, `seed-m1-${p.id}`, i + 2, sp.orgao, `seed-m2-${p.id}`, i + 5],
           );
+          // OpenJus: dois processos federais contra o INSS com requisitório expedido, para a tela de Precatórios e RPV
+          if (sp.trib === 'trf3') {
+            const rpv = sp.classe.includes('Juizado');
+            await query(`INSERT INTO processo_partes (processo_id, polo, nome, tipo_pessoa) VALUES ($1, 'PA', 'Instituto Nacional do Seguro Social - INSS (teste)', 'juridica')`, [p.id]);
+            await query(
+              `INSERT INTO movimentacoes (processo_id, impressao, grau, data_hora, codigo, nome, orgao, relevante)
+               VALUES ($1, $2, 'G1', now() - make_interval(days => $3), 848, 'Trânsito em julgado', $4, true),
+                      ($1, $5, 'G1', now() - make_interval(days => $6), 12164, $7, $4, true)`,
+              [p.id, `seed-m3-${p.id}`, 40, sp.orgao, `seed-m4-${p.id}`, rpv ? 6 : 12, rpv ? 'Expedição de Requisição de Pequeno Valor' : 'Expedição de precatório'],
+            );
+          }
         }
 
         // Libera 2 processos para a estagiária (acesso_processos='selecionados') para testar a visão restrita

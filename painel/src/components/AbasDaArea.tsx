@@ -5,6 +5,8 @@ import type { SecaoDestino } from './RadarInicio';
 export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   prazos: 'processos',
   automacao: 'processos',
+  creditos: 'processos',
+  importar: 'clientes',
   intimacoes: 'processos',
   pecas: 'processos',
   peticoes: 'processos',

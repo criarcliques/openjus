@@ -37,6 +37,21 @@ a landing page do produto (`site/`) e a identidade visual (`marca/openjus/`).
 O que **não** entrou nesta versão, por decisão de escopo: a jornada de crédito (segunda etapa), cobrança por Pix e boleto,
 e portal do cliente (substituído pelo link do processo).
 
+## O que entrou na segunda etapa (v2)
+
+| Recurso | Onde fica | O que faz |
+|---|---|---|
+| Bom dia do escritório | Escritório > Bom dia | No horário escolhido (7h por padrão), cada pessoa recebe no WhatsApp os prazos de hoje, os atrasados, a agenda, as tarefas e quantas intimações há para ler. Um envio por pessoa por dia. Vem desligado. |
+| Funil de leads | Atendimento > Funil | Os contatos em colunas (novo, em triagem, qualificado, reunião, proposta, fechou, perdido), com arrastar, valor estimado, dias parado e motivo de perda. |
+| Importar planilha | Clientes > Importar planilha | Clientes, processos e honorários de um CSV ou XLSX. Reconhece as colunas pelo cabeçalho, mostra o que vai gravar e não duplica. |
+| Precatórios e RPV | Processos > Precatórios e RPV | Selo e filtro nos processos com requisitório expedido, ou em execução contra ente público. Só leitura das movimentações: nada sai do escritório e não há oferta. |
+| Previsão de caixa | Gestão > Previsão de caixa | Honorários a receber por mês, êxito esperado por contrato e alerta dos meses em que o contratado não cobre o custo fixo. |
+| Interface | todas as telas | Barra lateral em carvão, ícones próprios, cantos e tabelas no padrão da marca, ilustrações nos estados vazios e na entrada. |
+
+Limites conhecidos: o importador reconhece nomes de coluna comuns, mas não foi testado com exportações reais de Astrea, Projuris ou ADVBOX; o
+selo de precatório/RPV é uma leitura de texto das movimentações e precisa de conferência nos autos; com a API oficial do WhatsApp (Meta), a
+mensagem do Bom dia exige modelo aprovado e é cobrada pela Meta.
+
 ## Ver funcionando em um comando
 
 Para conhecer o sistema sem instalar PostgreSQL nem servidor web. Sobe o banco em arquivo, os dados fictícios, a API e

@@ -1,6 +1,6 @@
 // Kit do painel: componentes com a linguagem do Radar (ver ui/kit.css).
 import { useEffect, useMemo, useState, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from 'react';
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Inbox, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { iniciais, tomAvatar } from '../lib/format';
 import './kit.css';
 
@@ -156,10 +156,14 @@ export function Avatar({ nome, tamanho = 36 }: { nome?: string | null; tamanho?:
   );
 }
 
-export function Vazio({ icone: I = Inbox, titulo, children }: { icone?: Icone; titulo: ReactNode; children?: ReactNode }) {
+export function Vazio({ icone: I, titulo, children }: { icone?: Icone; titulo: ReactNode; children?: ReactNode }) {
+  // sem ícone próprio, entra a ilustração da marca (public/ilustra/vazio*.webp)
   return (
     <div className="k-vazio">
-      <I className="w-8 h-8" strokeWidth={1.5} />
+      {I ? <I className="w-8 h-8" strokeWidth={1.5} /> : (<>
+        <img className="oj-ilustra oj-so-claro" src="/ilustra/vazio.webp" alt="" aria-hidden="true" loading="lazy" />
+        <img className="oj-ilustra oj-so-escuro" src="/ilustra/vazio-escuro.webp" alt="" aria-hidden="true" loading="lazy" />
+      </>)}
       <b>{titulo}</b>
       {children}
     </div>

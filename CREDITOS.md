@@ -50,3 +50,11 @@ O OpenJus é um fork do Rito. O que ele incorpora além do que está acima:
 | PDF.js (`pdfjs-dist`) | https://github.com/mozilla/pdf.js | Apache-2.0 | mostrar o PDF na página pública de assinatura (`painel/src/publico/VerPdf.tsx`) |
 | Manrope (fonte) | https://github.com/sharanda/manrope | SIL OFL 1.1 | textos do painel e da landing |
 | DM Mono (fonte) | https://github.com/googlefonts/dm-mono | SIL OFL 1.1 | números, datas e metadados |
+
+### Ilustrações e ícones (v2)
+
+- `painel/public/ilustra/*.webp`: ilustrações geradas no Higgsfield (modelo GPT Image) a partir do guia de marca do OpenJus
+  (traço grafite, um caminho âmbar, porta, círculos abertos). O fundo foi removido e a versão para o tema escuro foi recolorida aqui.
+- `painel/src/ui/icones.tsx`: ícones desenhados para o OpenJus (grade 24, traço 1,75, um nó âmbar por ícone). As telas internas
+  seguem usando lucide-react (licença ISC).
+- A foto da colunata da tela de entrada do Rito deixou de ser usada no painel.

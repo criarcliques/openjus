@@ -945,3 +945,15 @@ Roda sozinha depois que o DJEN grava intimações novas (`src/intimacoes.js`), a
 | `PUT /api/cofre/:id/permissoes` · `GET /api/cofre/:id/usos` · `POST /api/cofre/:id/baixar` · `DELETE /api/cofre/:id` | só o dono |
 
 Token de API não acessa `/api/cofre`. Precisa de `RITO_CHAVE_SEGREDOS`.
+
+### OpenJus v2
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/bom-dia` · `PUT /api/bom-dia/config` · `PUT /api/bom-dia/eu` · `POST /api/bom-dia/teste` | Resumo diário no WhatsApp (`src/bom-dia.js`). Agendador a cada 5 min; `BOM_DIA=0` desliga. |
+| `GET /api/funil` · `POST /api/leads/:id/funil` `{ etapa, antes_de?, motivo_perda? }` · `PUT /api/leads/:id/valor` | Funil de leads em quadro (`src/funil.js`). O corpo `{ funil }` continua na rota original do Rito. |
+| `GET /api/importar` · `POST /api/importar/analisar` · `POST /api/importar/executar` | Importador de CSV/XLSX (`src/importador.js`), até 5 MB e 5.000 linhas. |
+| `GET /api/credito-judicial?tipo=` · `POST /api/credito-judicial/reavaliar` | Selo de precatório/RPV (`src/credito-judicial.js`). |
+| `GET /api/previsao-caixa?meses=` · `PUT /api/previsao-caixa/config` · `PUT /api/honorarios/:id/previsao` | Previsão de caixa (`src/previsao-caixa.js`). |
+
+Migração: `migracoes/059_openjus_v2.sql`. Testes: `testes/openjus-v2.test.js`.

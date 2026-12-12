@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Selo } from './Creditos';
 import { AlertTriangle, ArrowRight, Briefcase, Check, Plus, Upload, X } from 'lucide-react';
 import { CardMonitoramento, ModalImportar } from './ProcessoDetalhe';
 import { ProcessoAberto } from './ProcessoAberto';
@@ -18,7 +19,7 @@ interface Props {
 const processoDaUrl = () => Number(new URLSearchParams(window.location.search).get('processo')) || null;
 
 export function PaginaProcessos({ sessao, buscaGlobal, onAtualizarResumo, onAbrirCaso, onLancarHoras }: Props) {
-  const [aba, setAba] = useState<'todos' | 'novidades' | 'meus'>('todos');
+  const [aba, setAba] = useState<'todos' | 'novidades' | 'meus' | 'creditos'>('todos');
   const [processos, setProcessos] = useState<ProcessoResumo[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   // processo aberto na tela detalhada (fica na URL: ?processo=ID)
@@ -97,6 +98,7 @@ export function PaginaProcessos({ sessao, buscaGlobal, onAtualizarResumo, onAbri
     return processos.filter((p) => {
       if (aba === 'novidades') return Number(p.movimentacoes_novas || 0) > 0;
       if (aba === 'meus') return p.responsavel?.id === sessao.usuario.id;
+      if (aba === 'creditos') return !!p.requisitorio || (!!p.fase_execucao && !!p.ente_publico);
       return true;
     });
   }, [processos, aba, sessao.usuario.id]);
@@ -161,6 +163,7 @@ export function PaginaProcessos({ sessao, buscaGlobal, onAtualizarResumo, onAbri
     { id: 'cnj', titulo: 'Processo', celula: (p) => (
       <div className="min-w-0 max-w-[290px]">
         <b className="k-mono block font-medium">{p.numero_cnj}</b>
+        {(p.requisitorio || (p.fase_execucao && p.ente_publico)) && <span className="block my-1" title={p.credito_base || undefined}><Selo p={{ requisitorio: p.requisitorio ?? null, fase_execucao: !!p.fase_execucao, ente_publico: !!p.ente_publico }} /></span>}
         <small className="block text-[12.5px] k-suave truncate">{[p.tribunal ? p.tribunal.toUpperCase() : null, p.classe, p.orgao_julgador].filter(Boolean).join(' · ') || 'aguardando DataJud'}</small>
       </div>
     ) },
@@ -194,6 +197,7 @@ export function PaginaProcessos({ sessao, buscaGlobal, onAtualizarResumo, onAbri
           { id: 'todos', rotulo: 'Todos', qtd: processos.length },
           { id: 'novidades', rotulo: 'Com novidades', qtd: processos.filter((p) => Number(p.movimentacoes_novas || 0) > 0).length },
           { id: 'meus', rotulo: 'Meus', qtd: processos.filter((p) => p.responsavel?.id === sessao.usuario.id).length },
+          { id: 'creditos', rotulo: 'Precatório e RPV', qtd: processos.filter((p) => !!p.requisitorio || (!!p.fase_execucao && !!p.ente_publico)).length },
         ]} />
       }>
         {carregando && !processos.length ? <div className="k-tabela-caixa"><div className="k-vazio">Carregando processos…</div></div> : (

@@ -1,46 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import {
-  BookMarked,
-  KanbanSquare,
-  KeyRound,
-  PenLine,
-  Zap,
-  Send,
-  Briefcase,
-  Calculator,
-  CalendarClock,
-  CalendarDays,
+                    CalendarDays,
   ChevronLeft,
   ChevronRight,
-  FileSignature,
-  FileText,
-  Gavel,
+      Gavel,
   LogOut,
   Menu,
-  MessageCircle,
-  Moon,
+    Moon,
   Plus,
-  Radar,
-  Receipt,
-  Scale,
-  Search,
+        Search,
   Settings,
-  ShieldCheck,
-  Sun,
-  Timer,
-  UserCog,
-  Users,
-  UsersRound,
-  BarChart3,
-  Wallet,
-  X,
-  Megaphone,
-  Bot,
-  UserPlus,
-  BadgeCheck,
-  MessagesSquare,
-  HeartHandshake,
-} from 'lucide-react';
+    Sun,
+              X,
+              } from 'lucide-react';
 import { authApi, radarApi, type Notificacao, type SessaoRito } from './lib/api';
 import { atendimentoWhatsappApi } from './lib/api-atendimento';
 import { formatarDataDiaMes, hojeIso } from './lib/format';
@@ -73,7 +45,15 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import { PaginaPedagio } from './pages/Pedagio';
+import {
+  OjAgenda, OjAjustes, OjApoio, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo,
+} from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
+import { PaginaFunil } from './pages/Funil';
+import { PaginaImportar } from './pages/Importar';
+import { PaginaCreditos } from './pages/Creditos';
+import { PaginaCaixa } from './pages/Caixa';
+import { PaginaBomDia } from './pages/BomDia';
 import { PaginaAssinaturas } from './pages/Assinaturas';
 import { PaginaCofre } from './pages/Cofre';
 import { PaginaAutomacao } from './pages/Automacao';
@@ -105,49 +85,54 @@ const veFinanceiro = (s: SessaoRito) => s.permissoes.admin || podeFaturar(s);
 // as telas "de dentro" ficam no MENU também, para o ⌘K achar rótulo e permissão;
 // a barra lateral mostra só as áreas (as que não estão em AREA_DE)
 const MENU: ItemMenu[] = [
-  { id: 'radar', rotulo: 'Radar', grupo: 'atendimento', icone: Radar, visivel: () => true },
-  { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'atendimento', icone: MessageCircle, visivel: () => true },
-  { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: Bot, visivel: () => true },
-  { id: 'agenda', rotulo: 'Agenda', grupo: 'atendimento', icone: CalendarDays, visivel: () => true },
-  { id: 'quadro', rotulo: 'Quadro', grupo: 'atendimento', icone: KanbanSquare, visivel: () => true },
-  { id: 'clientes', rotulo: 'Clientes', grupo: 'atendimento', icone: Users, visivel: () => true },
-  { id: 'contatos', rotulo: 'Contatos', grupo: 'atendimento', icone: UserPlus, visivel: () => true },
-  { id: 'documentos', rotulo: 'Documentos', grupo: 'atendimento', icone: FileText, visivel: () => true },
-  { id: 'campanhas', rotulo: 'Campanhas', grupo: 'atendimento', icone: Megaphone, visivel: () => true },
-  { id: 'assinaturas', rotulo: 'Assinaturas', grupo: 'atendimento', icone: PenLine, visivel: (s) => s.permissoes.juridico },
+  { id: 'radar', rotulo: 'Radar', grupo: 'atendimento', icone: OjRadar, visivel: () => true },
+  { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'atendimento', icone: OjConversa, visivel: () => true },
+  { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: OjAssistente, visivel: () => true },
+  { id: 'agenda', rotulo: 'Agenda', grupo: 'atendimento', icone: OjAgenda, visivel: () => true },
+  { id: 'quadro', rotulo: 'Quadro', grupo: 'atendimento', icone: OjQuadro, visivel: () => true },
+  { id: 'funil', rotulo: 'Funil', grupo: 'atendimento', icone: OjFunil, visivel: () => true },
+  { id: 'clientes', rotulo: 'Clientes', grupo: 'atendimento', icone: OjClientes, visivel: () => true },
+  { id: 'importar', rotulo: 'Importar planilha', grupo: 'atendimento', icone: OjImportar, visivel: (s) => s.permissoes.juridico },
+  { id: 'contatos', rotulo: 'Contatos', grupo: 'atendimento', icone: OjContato, visivel: () => true },
+  { id: 'documentos', rotulo: 'Documentos', grupo: 'atendimento', icone: OjDocumento, visivel: () => true },
+  { id: 'campanhas', rotulo: 'Campanhas', grupo: 'atendimento', icone: OjCampanha, visivel: () => true },
+  { id: 'assinaturas', rotulo: 'Assinaturas', grupo: 'atendimento', icone: OjAssinatura, visivel: (s) => s.permissoes.juridico },
 
-  { id: 'processos', rotulo: 'Processos', grupo: 'juridico', icone: Briefcase, visivel: (s) => s.permissoes.juridico },
-  { id: 'prazos', rotulo: 'Pra fazer', grupo: 'juridico', icone: CalendarClock, visivel: (s) => s.permissoes.juridico },
-  { id: 'intimacoes', rotulo: 'Intimações', grupo: 'juridico', icone: Gavel, visivel: (s) => s.permissoes.juridico },
-  { id: 'pecas', rotulo: 'Peças', grupo: 'juridico', icone: FileSignature, visivel: (s) => s.permissoes.juridico },
-  { id: 'peticoes', rotulo: 'Petições', grupo: 'juridico', icone: Send, visivel: (s) => s.permissoes.juridico },
-  { id: 'jurisprudencia', rotulo: 'Jurisprudência', grupo: 'juridico', icone: BookMarked, visivel: (s) => s.permissoes.juridico },
-  { id: 'automacao', rotulo: 'Automação de publicações', grupo: 'juridico', icone: Zap, visivel: (s) => s.permissoes.juridico },
-  { id: 'jurimetria', rotulo: 'Jurimetria', grupo: 'gestao', icone: Scale, visivel: (s) => s.permissoes.advogado },
+  { id: 'processos', rotulo: 'Processos', grupo: 'juridico', icone: OjProcesso, visivel: (s) => s.permissoes.juridico },
+  { id: 'prazos', rotulo: 'Pra fazer', grupo: 'juridico', icone: OjPrazo, visivel: (s) => s.permissoes.juridico },
+  { id: 'intimacoes', rotulo: 'Intimações', grupo: 'juridico', icone: OjIntimacao, visivel: (s) => s.permissoes.juridico },
+  { id: 'pecas', rotulo: 'Peças', grupo: 'juridico', icone: OjPeca, visivel: (s) => s.permissoes.juridico },
+  { id: 'peticoes', rotulo: 'Petições', grupo: 'juridico', icone: OjPeticao, visivel: (s) => s.permissoes.juridico },
+  { id: 'jurisprudencia', rotulo: 'Jurisprudência', grupo: 'juridico', icone: OjJurisprudencia, visivel: (s) => s.permissoes.juridico },
+  { id: 'automacao', rotulo: 'Automação de publicações', grupo: 'juridico', icone: OjAutomacao, visivel: (s) => s.permissoes.juridico },
+  { id: 'creditos', rotulo: 'Precatórios e RPV', grupo: 'juridico', icone: OjSelo, visivel: (s) => s.permissoes.juridico },
+  { id: 'jurimetria', rotulo: 'Jurimetria', grupo: 'gestao', icone: OjGrafico, visivel: (s) => s.permissoes.advogado },
 
   // Financeiro é um item só: contratos, recebimentos, horas, despesas e faturas ficam na lista única da tela
-  { id: 'financeiro', rotulo: 'Financeiro', grupo: 'gestao', icone: Wallet, visivel: () => true },
-  { id: 'honorarios', rotulo: 'Contratos e recebimentos', grupo: 'gestao', icone: Receipt, visivel: veFinanceiro },
-  { id: 'horas', rotulo: 'Horas', grupo: 'gestao', icone: Timer, visivel: () => true },
-  { id: 'despesas', rotulo: 'Despesas', grupo: 'gestao', icone: Calculator, visivel: () => true },
-  { id: 'faturamento', rotulo: 'Faturas', grupo: 'gestao', icone: FileText, visivel: verFaturamento },
-  { id: 'relatorios', rotulo: 'Relatórios', grupo: 'gestao', icone: BarChart3, visivel: () => true },
+  { id: 'financeiro', rotulo: 'Financeiro', grupo: 'gestao', icone: OjFinanceiro, visivel: () => true },
+  { id: 'caixa', rotulo: 'Previsão de caixa', grupo: 'gestao', icone: OjCaixa, visivel: veFinanceiro },
+  { id: 'honorarios', rotulo: 'Contratos e recebimentos', grupo: 'gestao', icone: OjContrato, visivel: veFinanceiro },
+  { id: 'horas', rotulo: 'Horas', grupo: 'gestao', icone: OjHoras, visivel: () => true },
+  { id: 'despesas', rotulo: 'Despesas', grupo: 'gestao', icone: OjDespesa, visivel: () => true },
+  { id: 'faturamento', rotulo: 'Faturas', grupo: 'gestao', icone: OjDocumento, visivel: verFaturamento },
+  { id: 'relatorios', rotulo: 'Relatórios', grupo: 'gestao', icone: OjRelatorio, visivel: () => true },
 
-  { id: 'equipes', rotulo: 'Equipe', grupo: 'escritorio', icone: UsersRound, visivel: () => true },
-  { id: 'equipe', rotulo: 'Pessoas e acessos', grupo: 'escritorio', icone: UserCog, visivel: (s) => s.permissoes.admin },
-  { id: 'cargos', rotulo: 'Cargos', grupo: 'escritorio', icone: BadgeCheck, visivel: (s) => s.permissoes.admin },
-  { id: 'auditoria', rotulo: 'Auditoria', grupo: 'escritorio', icone: ShieldCheck, visivel: (s) => s.permissoes.admin },
-  { id: 'cofre', rotulo: 'Cofre', grupo: 'escritorio', icone: KeyRound, visivel: () => true },
-  { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: MessagesSquare, visivel: () => true },
-  { id: 'pedagio', rotulo: 'Pedágio', grupo: 'escritorio', icone: HeartHandshake, visivel: () => CONTRIBUIDORES.length > 0 },
-  { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: Settings, visivel: () => true },
+  { id: 'equipes', rotulo: 'Equipe', grupo: 'escritorio', icone: OjEquipe, visivel: () => true },
+  { id: 'equipe', rotulo: 'Pessoas e acessos', grupo: 'escritorio', icone: OjPessoas, visivel: (s) => s.permissoes.admin },
+  { id: 'cargos', rotulo: 'Cargos', grupo: 'escritorio', icone: OjCargo, visivel: (s) => s.permissoes.admin },
+  { id: 'auditoria', rotulo: 'Auditoria', grupo: 'escritorio', icone: OjAuditoria, visivel: (s) => s.permissoes.admin },
+  { id: 'bomdia', rotulo: 'Bom dia', grupo: 'escritorio', icone: OjBomDia, visivel: () => true },
+  { id: 'cofre', rotulo: 'Cofre', grupo: 'escritorio', icone: OjCofre, visivel: () => true },
+  { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: OjChat, visivel: () => true },
+  { id: 'pedagio', rotulo: 'Pedágio', grupo: 'escritorio', icone: OjApoio, visivel: () => CONTRIBUIDORES.length > 0 },
+  { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: OjAjustes, visivel: () => true },
 ];
 
 // cargo (Recepcionista, Estagiário...): cada tela pertence a um módulo; sem "ver" no módulo, a tela some do menu e
 // da busca ⌘K (a API recusa de qualquer jeito: api/src/cargos.js). Configurações fica sempre (tem "Minha conta").
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
-  quadro: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes',
+  quadro: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', caixa: 'financeiro',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
   processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
   financeiro: 'financeiro', honorarios: 'financeiro', horas: 'financeiro', despesas: 'financeiro', faturamento: 'financeiro',
@@ -166,11 +151,13 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
   processos: [
     { id: 'processos', rotulo: 'Todos os processos' },
     { id: 'prazos' }, { id: 'intimacoes' }, { id: 'pecas', rotulo: 'Peças e petições' },
-    { id: 'automacao', rotulo: 'Automação', separar: true },
+    { id: 'creditos', rotulo: 'Precatórios e RPV', separar: true },
+    { id: 'automacao', rotulo: 'Automação' },
   ],
   clientes: [
     { id: 'clientes', rotulo: 'Visão geral' },
     { id: 'contatos', separar: true }, { id: 'documentos' }, { id: 'campanhas' },
+    { id: 'importar', rotulo: 'Importar planilha', separar: true },
   ],
   relatorios: [
     { id: 'relatorios', rotulo: 'Visão geral' }, { id: 'jurimetria' },
@@ -204,7 +191,8 @@ export function App() {
   const [sidebarCurta, setSidebarCurta] = useState<boolean>(() => {
     try {
       const salvo = window.localStorage.getItem('rito-sidebar');
-      return salvo ? salvo === 'curta' : true;
+      // sem escolha salva: aberta em tela larga (rótulos à vista), curta em tela estreita
+      return salvo ? salvo === 'curta' : window.innerWidth < 1280;
     } catch {
       return true;
     }
@@ -1013,6 +1001,11 @@ export function App() {
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
               {secao === 'quadro' && <PaginaQuadro sessao={sessao} onAtualizarResumo={atualizarResumo} />}
               {secao === 'assinaturas' && <PaginaAssinaturas />}
+              {secao === 'funil' && <PaginaFunil sessao={sessao} onAtualizarResumo={atualizarResumo} />}
+              {secao === 'importar' && <PaginaImportar />}
+              {secao === 'creditos' && <PaginaCreditos sessao={sessao} />}
+              {secao === 'caixa' && <PaginaCaixa sessao={sessao} />}
+              {secao === 'bomdia' && <PaginaBomDia sessao={sessao} />}
               {secao === 'cofre' && <PaginaCofre sessao={sessao} />}
               {secao === 'automacao' && <PaginaAutomacao sessao={sessao} />}
               {secao === 'jurisprudencia' && sessao.permissoes.juridico && <Pagina><PaginaJurisprudencia sessao={sessao} /></Pagina>}
