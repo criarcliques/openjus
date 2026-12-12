@@ -198,7 +198,8 @@ export async function rotasAtendimentoWhatsapp(req, caminho, corpo, u) {
     }
     const msgs = await linhas(
       `SELECT w.*, us.nome AS usuario_nome,
-         CASE WHEN md.id IS NOT NULL THEN json_build_object('id', md.id, 'tipo', md.tipo, 'mime', md.mime, 'nome', md.nome, 'tamanho', md.tamanho, 'voz', md.voz) END AS midia
+         CASE WHEN md.id IS NOT NULL THEN json_build_object('id', md.id, 'tipo', md.tipo, 'mime', md.mime, 'nome', md.nome, 'tamanho', md.tamanho, 'voz', md.voz,
+           'transcricao', CASE WHEN md.tipo = 'audio' THEN json_build_object('estado', md.transcricao_estado, 'texto', md.transcricao, 'erro', md.transcricao_erro, 'motor', md.transcricao_motor, 'analise', md.analise) END) END AS midia
        FROM (SELECT * FROM wa_mensagens WHERE conversa_id = $1 ORDER BY id DESC LIMIT 200) w
        LEFT JOIN usuarios us ON us.id = w.usuario_id
        LEFT JOIN wa_midias md ON md.id = w.midia_id
@@ -517,7 +518,12 @@ export async function rotasAtendimentoWhatsapp(req, caminho, corpo, u) {
 
     const numero = String(corpo.numero || '11999887766').replace(/\D/g, '') || '11999887766';
     const nome = texto(corpo.nome, { campo: 'nome', max: 100 }) || 'Cliente Teste (Simulador)';
-    const msg = texto(corpo.texto, { campo: 'mensagem', max: 4000, obrigatorio: true });
+    // o "celular do cliente" também pode mandar um arquivo (áudio gravado, foto, PDF): arquivo_base64 + arquivo_nome
+    let midia = null;
+    if (typeof corpo.arquivo_base64 === 'string' && corpo.arquivo_base64) {
+      try { midia = { ...prepararMidia(Buffer.from(corpo.arquivo_base64.replace(/^data:[^;,]+(;[^,]*)?,/, ''), 'base64'), texto(corpo.arquivo_nome, { campo: 'o nome do arquivo', max: 200 }) || 'arquivo'), voz: booleano(corpo.voz, false) }; } catch (e) { falha(e.status || 400, e.message); }
+    }
+    const msg = texto(corpo.texto, { campo: 'mensagem', max: 4000, obrigatorio: !midia }) || '(mensagem sem texto: áudio, foto, vídeo ou arquivo)';
     const jid = wa.jidDoTelefone(numero);
     if (!jid) falha(400, 'Número inválido: use DDD + número (ex.: 11999887766).');
 
@@ -528,7 +534,7 @@ export async function rotasAtendimentoWhatsapp(req, caminho, corpo, u) {
       const n = await linha('SELECT id, provedor, ativo FROM wa_numeros WHERE id = $1', [numeroId]);
       if (!n || !n.ativo || n.provedor !== 'simulador') falha(400, 'Esse número do escritório não está no simulador.');
     }
-    const resultado = await receber(u.conta_id, { jid, numero: jid.split('@')[0], nome, texto: msg }, { numeroId });
+    const resultado = await receber(u.conta_id, { jid, numero: jid.split('@')[0], nome, texto: msg, midia }, { numeroId });
     // a triagem de setor e o contador de não lidas acontecem no próprio receber (igual a mensagem de verdade)
     const conv = await linha('SELECT c.*, s.nome AS setor_nome FROM wa_conversas c LEFT JOIN wa_setores s ON s.id = c.setor_id WHERE c.jid = $1', [jid]);
     const setorSugerido = conv?.setor_id ? { nome: conv.setor_nome } : null;

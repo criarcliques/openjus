@@ -132,11 +132,19 @@ const limiteAutomaticasHora = () => Math.max(1, Number(process.env.WA_RESPOSTAS_
 const automaticasNaHora = (conversaId) => linha(`SELECT count(*) FILTER (WHERE autor IN ('ia', 'modelo'))::int AS resumos, count(*)::int AS todas
   FROM wa_mensagens WHERE conversa_id = $1 AND direcao = 'saida' AND autor IN ('ia', 'modelo', 'sistema') AND criado_em > now() - interval '1 hour'`, [conversaId]);
 
+const ROTULO_MIDIA = { audio: '[áudio]', imagem: '[imagem]', video: '[vídeo]', documento: '[documento]' };
 // Ponto de entrada: mensagem recebida (do WhatsApp real ou do simulador). Roda fora de requisição: usa comConta.
 // numeroId: por qual número do escritório chegou (src/wa-numeros.js); null = o número principal (Conexões)
-export async function receber(contaId, { jid, numero = null, nome = null, texto, waId = null, canal = 'whatsapp' }, { fetchFn, numeroId = null } = {}) {
+// midia: arquivo que veio na mensagem, já conferido por prepararMidia ({ buf, tipo, mime, ext, nome, voz }); fica guardado
+// e aparece na conversa (o áudio pode ser transcrito no clique: src/transcricao.js)
+export async function receber(contaId, { jid, numero = null, nome = null, texto, waId = null, canal = 'whatsapp', midia = null }, { fetchFn, numeroId = null } = {}) {
   return comConta(contaId, async () => {
     if (waId && await linha('SELECT 1 FROM wa_mensagens WHERE wa_id = $1', [waId])) return { duplicada: true };
+    // o arquivo vai para o disco antes da transação (a trava da conversa não espera o disco)
+    const arquivo = midia?.buf?.length ? await gravarArquivo(contaId, midia.buf, midia.ext) : null;
+    // na conversa: a legenda, ou só o rótulo ("[áudio]"); a triagem e o lead continuam recebendo o texto original
+    const semLegenda = /^\(mensagem sem texto/.test(texto);
+    const textoNaConversa = !arquivo ? texto : !semLegenda ? texto : midia.tipo === 'documento' ? `${ROTULO_MIDIA.documento} ${midia.nome}` : ROTULO_MIDIA[midia.tipo];
     // Registro numa transação: o upsert trava a linha da conversa até o COMMIT, então duas primeiras mensagens
     // simultâneas do mesmo número entram uma depois da outra (antes, cada uma criava o seu lead). O envio da resposta
     // fica fora (rede lenta não segura a trava).
@@ -160,7 +168,11 @@ export async function receber(contaId, { jid, numero = null, nome = null, texto,
         const c = await acharCliente(conv.numero);
         if (c) conv = await linha('UPDATE wa_conversas SET cliente_id = $2 WHERE id = $1 RETURNING *', [conv.id, c.id]);
       }
-      await query(`INSERT INTO wa_mensagens (conversa_id, direcao, autor, texto, wa_id) VALUES ($1, 'entrada', 'contato', $2, $3)`, [conv.id, texto, waId]);
+      const md = arquivo ? await linha(`INSERT INTO wa_midias (conversa_id, tipo, mime, nome, tamanho, sha256, caminho, voz, recebida)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true) RETURNING id`,
+      [conv.id, midia.tipo, midia.mime, midia.nome, midia.buf.length, arquivo.sha256, arquivo.caminho, !!midia.voz]) : null;
+      await query(`INSERT INTO wa_mensagens (conversa_id, direcao, autor, texto, wa_id, midia_id) VALUES ($1, 'entrada', 'contato', $2, $3, $4)`,
+        [conv.id, textoNaConversa, waId, md?.id ?? null]);
       // caixa de entrada: conta como não lida, reabre se estava resolvida e, sem setor, recebe a sugestão da triagem
       let setorId = conv.setor_id;
       // número de uma equipe só: a conversa nova já entra nela
@@ -184,7 +196,7 @@ export async function receber(contaId, { jid, numero = null, nome = null, texto,
     const { conv, cliente } = reg;
     const cfg = await lerConfig();
     if (!cliente) {
-      const triagem = await assistenteDeAtendimento(contaId, conv, texto, { fetchFn });
+      const triagem = await assistenteDeAtendimento(contaId, conv, texto, { fetchFn, midia: arquivo ? midia.tipo : null });
       if (triagem) return { lead_id: reg.lead.lead_id, ...triagem };
       if (!reg.lead.avisar) return { acao: 'lead', lead_id: reg.lead.lead_id };
       const fora = foraDoExpediente(cfg) ? ` ${preencher(cfg.modelos.fora_expediente, { expediente: expedienteTexto(cfg) })}` : '';
@@ -261,7 +273,7 @@ async function enviarResumos(contaId, conv, cliente, processos, { fetchFn } = {}
 
 // Assistente de atendimento (src/triagem.js), se o escritório ligou. null = desligado (segue a mensagem fixa).
 // Fica quieto quando a equipe assumiu ou respondeu há pouco, e respeita o teto de respostas automáticas por hora.
-async function assistenteDeAtendimento(contaId, conv, texto, { fetchFn } = {}) {
+async function assistenteDeAtendimento(contaId, conv, texto, { fetchFn, midia = null } = {}) {
   const pausado = conv.ia_pausada || (conv.pausado_ate && new Date(conv.pausado_ate) > new Date());
   const desligado = (await linha('SELECT ia_ligada FROM wa_conexoes'))?.ia_ligada === false;
   // desligado por padrão: só atende quando o escritório ligou o assistente (dados.ativo = true)
@@ -278,7 +290,7 @@ async function assistenteDeAtendimento(contaId, conv, texto, { fetchFn } = {}) {
   }
   const ia = await iaDoAssistente({ nomes: [conv.nome].filter(Boolean), fetchFn }).catch(() => null);
   return atenderNovoContato(conv, texto, {
-    escritorio: await nomeEscritorio(), ia,
+    escritorio: await nomeEscritorio(), ia, midia,
     responder: (m) => responder(contaId, conv, m, { autor: 'sistema' }),
     paraEquipe,
   });
@@ -315,7 +327,6 @@ async function assinar(texto, usuarioId) {
 
 // Equipe manda mídia (áudio, imagem, vídeo, documento) já conferida por src/wa-midia.js. A legenda vai assinada; o áudio
 // não tem legenda. Grava a mídia, a mensagem (texto = legenda ou o tipo) e depois de enviar faz o mesmo que o texto.
-const ROTULO_MIDIA = { audio: '[áudio]', imagem: '[imagem]', video: '[vídeo]', documento: '[documento]' };
 export async function respostaMidiaDaEquipe(contaId, conversaId, midia, usuarioId) {
   const conv = await linha('SELECT * FROM wa_conversas WHERE id = $1', [conversaId]);
   if (!conv) return null;

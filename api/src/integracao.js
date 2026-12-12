@@ -14,6 +14,7 @@ import { banco, comConta, linha, linhas, query } from './db.js';
 import { falha, texto } from './http.js';
 import { jidDoTelefone, numeroDoJid, soDigitos } from './whatsapp.js';
 import { receber } from './atendimento.js';
+import { prepararMidia } from './wa-midia.js';
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const REENTREGA_MS = 2 * 60000;
@@ -103,9 +104,14 @@ export async function rotasIntegracao(req, caminho, corpo) {
     if (caminho === '/api/integracao/whatsapp/recebida' && m === 'POST') {
       const jid = corpo.jid ? String(corpo.jid).slice(0, 120) : jidDoTelefone(corpo.telefone);
       if (!jid || !/@(s\.whatsapp\.net|lid)$/.test(jid)) falha(400, 'Informe telefone (DDD + número) ou jid de conversa individual.');
-      const t = texto(corpo.texto, { campo: 'o texto', max: 4000, obrigatorio: true });
+      // arquivo da mensagem (opcional): arquivo_base64 + arquivo_nome; sem texto, entra o aviso de "mensagem sem texto"
+      let midia = null;
+      if (typeof corpo.arquivo_base64 === 'string' && corpo.arquivo_base64) {
+        try { midia = { ...prepararMidia(Buffer.from(corpo.arquivo_base64.replace(/^data:[^;,]+(;[^,]*)?,/, ''), 'base64'), texto(corpo.arquivo_nome, { campo: 'o nome do arquivo', max: 200 }) || 'arquivo'), voz: corpo.voz === true }; } catch (e) { falha(e.status || 400, e.message); }
+      }
+      const t = texto(corpo.texto, { campo: 'o texto', max: 4000, obrigatorio: !midia }) || '(mensagem sem texto: áudio, foto, vídeo ou arquivo)';
       const antes = Number((await linha('SELECT coalesce(max(id), 0) AS m FROM wa_saida')).m);
-      const res = await receber(contaId, { jid, numero: numeroDoJid(jid), nome: texto(corpo.nome, { campo: 'o nome', max: 100 }), texto: t,
+      const res = await receber(contaId, { jid, numero: numeroDoJid(jid), nome: texto(corpo.nome, { campo: 'o nome', max: 100 }), texto: t, midia,
         waId: corpo.id ? String(corpo.id).slice(0, 120) : null });
       // as respostas geradas por esta mensagem vão direto na resposta (o painel envia na hora)
       const saida = res.duplicada ? [] : await pegarSaida(10, antes);

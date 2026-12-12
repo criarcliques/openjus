@@ -17,7 +17,8 @@
     "test": "node --test --test-concurrency=1 \"testes/*.test.js\"",
     "banco-local": "node scripts/banco-local.js",
     "legislacao": "node --env-file-if-exists=.env scripts/baixar-legislacao.js",
-    "segredos:trocar": "node --env-file-if-exists=.env scripts/trocar-chave-segredos.js"
+    "segredos:trocar": "node --env-file-if-exists=.env scripts/trocar-chave-segredos.js",
+    "whisper": "node --env-file-if-exists=.env scripts/baixar-whisper.js"
   },
   "dependencies": {
     "pg": "^8.23.1"
@@ -28,9 +29,12 @@
   },
   "optionalDependencies": {
     "baileys": "^7.1.1",
+    "mpg123-decoder": "^1.0.3",
     "node-forge": "^1.4.4",
+    "ogg-opus-decoder": "^1.7.5",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "sherpa-onnx-node": "^2.0.4"
   }
 }

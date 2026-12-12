@@ -1,3 +1,4 @@
+import { ConfigTranscricao } from '../components/AudioWhatsapp';
 import { Pagina, Topo } from '../ui/kit';
 // WhatsApp do escritório: conversas (secretária + assistente), conexão por QR, secretária e fila de lembretes,
 // IA do assistente e simulador. Referência funcional: api/hud/whatsapp.html. Todo texto vindo da API entra como
@@ -772,6 +773,7 @@ function AbaIa(props: {
           )
         )}
       </section>
+      <ConfigTranscricao ehDono={ehDono} onOk={onOk} onErro={onErro} />
     </div>
   );
 }
