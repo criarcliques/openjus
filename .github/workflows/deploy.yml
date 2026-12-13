@@ -1,0 +1,34 @@
+# Deploy automático: todo push na main publica em https://app.openjus.criarcliques.com.br
+# A chave (segredo DEPLOY_SSH_KEY) só consegue rodar ~/app/deploy.sh no servidor: o authorized_keys força esse comando.
+name: Deploy produção
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'criarcliques/openjus'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Publicar no servidor
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          echo "187.77.11.168 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMJsqDGNayJYRIUBphY/6r3vXwHSWIDRYzUjNnwwzVHW" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes criarcliques-app-openjus@187.77.11.168
+
+      - name: Conferir se o sistema respondeu
+        run: |
+          sleep 15
+          curl -fsS https://app.openjus.criarcliques.com.br/api/auth/estado
+          curl -fsS -o /dev/null https://app.openjus.criarcliques.com.br/login
