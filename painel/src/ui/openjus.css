@@ -685,3 +685,20 @@ html.tema-escuro .oj-atv-visao { background: rgba(245, 173, 40, 0.16); color: va
 .oj-atv-acompanha button { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; background: var(--k-campo); cursor: pointer; }
 .oj-atv-acompanha button[data-ativo='true'] { background: var(--sl-tinta); color: var(--sl-interno); }
 @media (max-width: 760px) { .oj-atv-detalhe { grid-template-columns: 1fr; padding-left: 0; } }
+
+/* ---------- notas com menção ---------- */
+.oj-notas { display: grid; gap: 12px; }
+.oj-notas-form { position: relative; display: grid; gap: 6px; }
+.oj-notas-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+.oj-notas-sugestoes { position: absolute; z-index: 30; left: 0; top: calc(100% - 34px); width: min(300px, 100%); list-style: none; margin: 0; padding: 5px; border-radius: 12px; background: var(--oj-white); box-shadow: 0 0 0 1px var(--sl-linha), var(--oj-shadow); }
+html.tema-escuro .oj-notas-sugestoes { background: #232A34; }
+.oj-notas-sugestoes button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 8px; border-radius: 8px; font-size: 13px; text-align: left; cursor: pointer; }
+.oj-notas-sugestoes button small { margin-left: auto; font-size: 11.5px; color: var(--sl-suave); }
+.oj-notas-sugestoes button[data-ativo='true'], .oj-notas-sugestoes button:hover { background: var(--oj-amber-soft); color: var(--oj-ink); }
+.oj-notas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.oj-notas-lista li { padding: 10px 12px; border-radius: 12px; background: var(--k-campo); }
+.oj-notas-cab { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.oj-notas-cab time { color: var(--sl-suave); font-size: 12px; margin-right: auto; }
+.oj-notas-lista p { margin-top: 4px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.oj-nota-mencao { background: var(--oj-amber-soft); color: #5C3F00; padding: 0 3px; border-radius: 4px; font-weight: 600; }
+html.tema-escuro .oj-nota-mencao { background: rgba(245, 173, 40, 0.2); color: var(--oj-amber); }

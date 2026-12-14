@@ -7,6 +7,7 @@ import { equipeApi, ErroApi, type MembroEquipe, type SessaoRito } from '../lib/a
 import { atividadesApi, etiquetasApi, type Atividade, type Etiqueta, type FiltrosAtividades, type PapelAtividade, type VisaoAtividades } from '../lib/api-openjus';
 import { diffDiasIso, hojeIso, somarDiasIso } from '../lib/format';
 import { ChipEtiqueta, EtiquetasDoItem } from '../components/Etiquetas';
+import { Notas } from '../components/Notas';
 import { Busca, Campo, dataBr, Migalha, Pagina, Pilula, Topo, Vazio } from '../ui/kit';
 import { OjPrazo } from '../ui/icones';
 
@@ -147,6 +148,7 @@ export function PaginaAtividades({ sessao }: { sessao: SessaoRito }) {
               </div>
             </div>
             <div className="oj-atv-etq"><EtiquetasDoItem entidade="tarefa" id={x.id} /></div>
+            <div className="oj-atv-etq"><Notas entidade="tarefa" id={x.id} usuarioId={eu} podeApagarTodas={sessao.permissoes.advogado} semMoldura /></div>
           </div>
         )}
       </div>

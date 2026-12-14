@@ -625,3 +625,51 @@ test('Atividades: executor, revisor e interessado; quem não é do jurídico só
   assert.equal((await req('GET', '/api/atividades', { cookie: B })).dados.tarefas.some((t) => [t1.id, t2.id, t3.id].includes(t.id) && t.titulo.startsWith('Atividade')), false);
   assert.equal((await req('PUT', `/api/tarefas/${t2.id}/papeis`, { cookie: B, corpo: { revisor_id: null } })).status, 404);
 });
+
+// ---------- notas com menção (@) ----------
+test('Notas: escrever em cliente e tarefa, mencionar colega, aviso no sino e isolamento', async () => {
+  await escritorios();
+  const col = await req('POST', '/api/equipe', { cookie: A, corpo: { nome: 'Nina Mencionada', email: 'nina.notas@alfa.test', papel: 'advogado' } });
+  assert.equal(col.status, 201, JSON.stringify(col.dados));
+  const ninaId = col.dados.usuario?.id ?? col.dados.membro?.id ?? col.dados.id;
+  const N = (await req('POST', '/api/auth/entrar', { corpo: { email: 'nina.notas@alfa.test', senha: col.dados.senha_provisoria } })).cookie;
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Noé das Notas' } })).dados.cliente;
+
+  assert.equal((await req('GET', '/api/mencoes/novas', { cookie: N })).dados.novas, 0);
+  const nota = await req('POST', `/api/notas/cliente/${cli.id}`, { cookie: A, corpo: { texto: '@Nina confere a procuração dele antes de sexta?', mencoes: [ninaId, donoA] } });
+  assert.equal(nota.status, 201, JSON.stringify(nota.dados));
+  assert.equal(nota.dados.mencionados, 1); // mencionar a si mesma não gera aviso
+  assert.equal((await req('POST', `/api/notas/cliente/${cli.id}`, { cookie: A, corpo: { texto: '' } })).status, 400);
+  assert.equal((await req('POST', `/api/notas/cliente/${cli.id}`, { cookie: A, corpo: { texto: 'x', mencoes: [999999] } })).status >= 400, true);
+
+  // a mencionada: contador de novas, aviso no sino com o caminho até o cliente, e o contador zera depois de chegar
+  assert.equal((await req('GET', '/api/mencoes/novas', { cookie: N })).dados.novas, 1);
+  const sino = await req('GET', '/api/notificacoes', { cookie: N });
+  const aviso = sino.dados.itens.find((i) => i.tipo === 'mencao');
+  assert.ok(aviso, 'a menção aparece no sino');
+  assert.equal(aviso.titulo, 'Marina mencionou você');
+  assert.match(aviso.resumo, /Noé das Notas: @Nina confere/);
+  assert.equal(aviso.cliente.id, cli.id);
+  assert.equal(aviso.lida, false);
+  assert.equal((await req('GET', '/api/mencoes/novas', { cookie: N })).dados.novas, 0);
+  // quem escreveu não recebe aviso da própria nota
+  assert.equal((await req('GET', '/api/notificacoes', { cookie: A })).dados.itens.some((i) => i.tipo === 'mencao'), false);
+  // marcar como lida usa o mesmo mecanismo do sino
+  await req('POST', '/api/notificacoes/lidas', { cookie: N, corpo: { chaves: [aviso.chave] } });
+  assert.equal((await req('GET', '/api/notificacoes', { cookie: N })).dados.itens.find((i) => i.tipo === 'mencao').lida, true);
+
+  // lista das notas do cliente, com quem foi mencionado
+  const lista = await req('GET', `/api/notas/cliente/${cli.id}`, { cookie: N });
+  assert.equal(lista.dados.notas.length, 1);
+  assert.deepEqual(lista.dados.notas[0].mencoes.map((x) => x.nome), ['Nina Mencionada']);
+  // nota em tarefa leva o aviso para Atividades
+  const t = (await req('POST', '/api/tarefas', { cookie: A, corpo: { titulo: 'Tarefa com nota' } })).dados.tarefa;
+  await req('POST', `/api/notas/tarefa/${t.id}`, { cookie: A, corpo: { texto: 'Olha isto', mencoes: [ninaId] } });
+  assert.equal((await req('GET', '/api/notificacoes', { cookie: N })).dados.itens.find((i) => i.id === `mencao:${lista.dados.notas[0].id + 1}`)?.destino, 'atividades');
+
+  // apagar: só quem escreveu ou advogado; outro escritório não vê nem apaga
+  assert.equal((await req('GET', `/api/notas/cliente/${cli.id}`, { cookie: B })).status, 404);
+  assert.equal((await req('DELETE', `/api/notas/${nota.dados.nota.id}`, { cookie: B, corpo: {} })).status, 404);
+  assert.equal((await req('DELETE', `/api/notas/${nota.dados.nota.id}`, { cookie: A, corpo: {} })).status, 200);
+  assert.equal((await req('GET', `/api/notas/cliente/${cli.id}`, { cookie: A })).dados.notas.length, 0);
+});

@@ -13,6 +13,11 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Notas com @',
+    resumo: 'Anote no cliente, no processo ou na tarefa e chame um colega com @. O aviso chega no sino dele em segundos.',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Ferramentas de PDF',
     resumo: 'Juntar, dividir, comprimir, proteger, gerar capa e separar por tipo de documento, sem o arquivo sair do seu computador.',
     tela: 'pdf',

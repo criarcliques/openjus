@@ -437,11 +437,11 @@ export function App() {
       window.dispatchEvent(new CustomEvent('rito:abrir-conversa', { detail: numero }));
       return;
     }
-    if (processoId && ['prazo', 'movimentacao', 'intimacao', 'processo', 'novo_processo', 'compartilhado'].includes(i.tipo)) {
+    if (processoId && ['prazo', 'movimentacao', 'intimacao', 'processo', 'novo_processo', 'compartilhado', 'mencao'].includes(i.tipo)) {
       window.dispatchEvent(new CustomEvent('rito:abrir-processo', { detail: processoId }));
       return;
     }
-    if (clienteId && ['lead', 'documento'].includes(i.tipo)) {
+    if (clienteId && ['lead', 'documento', 'mencao'].includes(i.tipo)) {
       irPara('clientes');
       setClienteAlvo((c) => ({ id: clienteId, n: (c?.n || 0) + 1 }));
       return;
