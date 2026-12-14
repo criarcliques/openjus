@@ -86,18 +86,19 @@ vêm prontos.
     incapacidade), e a pessoa corrige na lista antes de salvar.
   - Empregado, doméstico e avulso contam pelas datas do vínculo; sem data de fim, vale a última remuneração.
     Contribuinte individual e facultativo contam pelos meses recolhidos, sem os que estão abaixo do mínimo.
-  - Os salários são lidos, mas ainda não entram no cálculo (a média fica para a etapa seguinte).
+  - Os salários de cada competência vão para a lista "Salários de contribuição" e entram na média (ver
+    [previdenciario.md](previdenciario.md)).
 - Conta o tempo dia a dia, sem somar vínculos concomitantes; ano de 365 dias e mês de 30 na conversão do total.
 - Tempo especial convertido em comum só até 13/11/2019 (fatores 1,4/1,2; 1,75/1,5; 2,33/2,0). Não aumenta a carência.
 - Regras avaliadas: pontos (art. 15), idade progressiva (art. 16), pedágio de 50% (art. 17), idade (art. 18), pedágio
   de 100% (art. 20) e regra permanente, com as reduções de professor. Para cada uma: se cumpre na data de referência,
   o que falta e a data em que será cumprida (com ou sem contribuição daqui para a frente).
 - Direito adquirido em 13/11/2019 é apontado em aviso.
-- Renda: só estimativa, quando a pessoa informa a média dos salários. Aplica 60% + 2% por ano acima de 20 (homem) ou 15
-  (mulher), ou 100% no pedágio de 100%, com piso e teto de 2026.
-- **Fora desta versão:** média calculada com os salários e os índices do INSS, descarte de contribuições, fator
-  previdenciário, aposentadoria especial, da pessoa com deficiência, rural e híbrida, benefícios por incapacidade e
-  pensão por morte.
+- Renda: com os salários de contribuição, a média é calculada (correção mês a mês, teto, descarte, divisor mínimo e
+  fator previdenciário no pedágio de 50%). Sem os salários, vale a média informada à mão. Detalhes e o que falta validar
+  em [previdenciario.md](previdenciario.md).
+- **Fora desta versão:** renda do direito adquirido (80% maiores com fator), aposentadoria especial, da pessoa com
+  deficiência, rural e híbrida, benefícios por incapacidade e pensão por morte.
 
 ### Rescisão trabalhista
 - Saldo de salário, aviso prévio (30 dias + 3 por ano, até 90), 13º e férias proporcionais com a projeção do aviso

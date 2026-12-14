@@ -7,6 +7,7 @@ import { calcularRescisao, MOTIVOS } from './rescisao.js';
 import { calcularAlimentos } from './alimentos.js';
 import { calcularBancario, SERIES_TAXAS } from './bancario.js';
 import { calcularPrevidenciario } from './previdenciario.js';
+import { SERIES_PREV } from './prev-media.js';
 
 const INDICES = [{ id: 'inpc', nome: 'INPC' }, { id: 'ipca', nome: 'IPCA' }, { id: 'ipca_e', nome: 'IPCA-E' }, { id: 'igpm', nome: 'IGP-M' }];
 
@@ -14,21 +15,24 @@ export const TIPOS = {
   previdenciario: {
     nome: 'Aposentadoria: tempo e regras',
     resumo: 'Conta tempo, carência e pontos, verifica cada regra da reforma e diz quando cada uma será cumprida.',
-    series: [],
-    calcular: (e) => calcularPrevidenciario(e),
+    series: SERIES_PREV,
+    calcular: (e, indices) => calcularPrevidenciario(e, indices),
     campos: [
       { grupo: 'Segurado', id: 'sexo', rotulo: 'Sexo', tipo: 'opcao', padrao: 'F', opcoes: [{ id: 'F', nome: 'Mulher' }, { id: 'M', nome: 'Homem' }] },
       { grupo: 'Segurado', id: 'data_nascimento', rotulo: 'Nascimento', tipo: 'data', obrigatorio: true },
       { grupo: 'Segurado', id: 'der', rotulo: 'Data de referência (DER)', tipo: 'data', padrao: 'hoje', obrigatorio: true },
       { grupo: 'Segurado', id: 'professor', rotulo: 'Professor(a) da educação infantil, fundamental ou médio', tipo: 'sim_nao', padrao: false },
       { grupo: 'Segurado', id: 'projetar', rotulo: 'Projetar com contribuição contínua daqui para a frente', tipo: 'sim_nao', padrao: true },
-      { grupo: 'Segurado', id: 'salario_beneficio_centavos', rotulo: 'Média dos salários de contribuição (opcional)', tipo: 'dinheiro', ajuda: 'Com a média, o cálculo estima a renda de cada regra.' },
+      { grupo: 'Segurado', id: 'salario_beneficio_centavos', rotulo: 'Média dos salários de contribuição (opcional)', tipo: 'dinheiro', ajuda: 'Só se você já tem a média. Com os salários preenchidos abaixo, a média é calculada e este campo é ignorado.' },
+      { grupo: 'Segurado', id: 'expectativa_sobrevida', rotulo: 'Expectativa de sobrevida, em anos (opcional)', tipo: 'percentual', ajuda: 'Só para o pedágio de 50%: é a da tábua do IBGE em vigor na data de referência, para a idade do segurado (por exemplo, 22,5).' },
       { grupo: 'Vínculos e períodos de contribuição', id: 'vinculos', tipo: 'lista', rotulo: 'Vínculo', minimo: 1, ajuda: 'Vêm do extrato do CNIS importado acima, ou digite como está na carteira. Sem data de fim, conta até a data de referência. Períodos sobrepostos contam uma vez só.',
         colunas: [
           { id: 'inicio', rotulo: 'Início', tipo: 'data' }, { id: 'fim', rotulo: 'Fim', tipo: 'data' },
           { id: 'tipo', rotulo: 'Tipo', tipo: 'opcao', padrao: 'comum', opcoes: [{ id: 'comum', nome: 'Comum' }, { id: 'especial_25', nome: 'Especial 25 anos' }, { id: 'especial_20', nome: 'Especial 20 anos' }, { id: 'especial_15', nome: 'Especial 15 anos' }] },
           { id: 'descricao', rotulo: 'Empregador ou descrição', tipo: 'texto' },
         ] },
+      { grupo: 'Salários de contribuição', id: 'salarios', tipo: 'lista', rotulo: 'Salário', minimo: 0, ajuda: 'Vêm do extrato do CNIS importado acima, ou digite mês a mês. Entram os de 07/1994 em diante. Dois salários no mesmo mês são somados, até o teto.',
+        colunas: [{ id: 'competencia', rotulo: 'Competência', tipo: 'mes' }, { id: 'valor_centavos', rotulo: 'Salário de contribuição (R$)', tipo: 'dinheiro' }] },
     ],
   },
   rescisao: {
