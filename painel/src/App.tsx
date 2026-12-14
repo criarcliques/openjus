@@ -35,6 +35,7 @@ import { EVENTO_CONFIG_WHATSAPP, PaginaWhatsApp, type AbaWhatsApp } from './page
 import { PaginaConfiguracoes } from './pages/Configuracoes';
 import { PaginaEquipeArea } from './pages/EquipeArea';
 import { PaginaPraFazer } from './pages/PraFazer';
+import { PaginaAreaDeTrabalho } from './pages/AreaDeTrabalho';
 import { Pagina } from './ui/kit';
 import { ChipCronometro } from './components/ChipCronometro';
 import { PaginaCaso } from './pages/Caso';
@@ -46,7 +47,7 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import {
-  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
 import { PaginaRaioX } from './pages/RaioX';
@@ -63,7 +64,7 @@ import { MarcaRito } from './components/MarcaRito';
 import { marcarNotificacoes, notificacaoDaArea, useNotificacoes } from './lib/notificacoes-estado';
 import { cargoPode, chatApi, type ModuloCargo } from './lib/api';
 
-type GrupoMenu = 'atendimento' | 'juridico' | 'gestao' | 'escritorio';
+type GrupoMenu = 'inicio' | 'atendimento' | 'juridico' | 'gestao' | 'escritorio';
 
 interface ItemMenu {
   id: SecaoDestino;
@@ -75,6 +76,7 @@ interface ItemMenu {
 
 // de cima para baixo: atendimento → jurídico → dinheiro → equipe e configurações (sempre por último)
 const GRUPOS_ORDEM: Array<{ id: GrupoMenu; rotulo: string }> = [
+  { id: 'inicio', rotulo: '' },
   { id: 'atendimento', rotulo: 'Atendimento' },
   { id: 'juridico', rotulo: 'Jurídico' },
   { id: 'gestao', rotulo: 'Gestão' },
@@ -86,6 +88,8 @@ const veFinanceiro = (s: SessaoRito) => s.permissoes.admin || podeFaturar(s);
 // as telas "de dentro" ficam no MENU também, para o ⌘K achar rótulo e permissão;
 // a barra lateral mostra só as áreas (as que não estão em AREA_DE)
 const MENU: ItemMenu[] = [
+  // a primeira tela: o mapa de tudo (não tem módulo de cargo: todo mundo vê, só com os atalhos que pode abrir)
+  { id: 'inicio', rotulo: 'Área de trabalho', grupo: 'inicio', icone: OjInicio, visivel: () => true },
   { id: 'radar', rotulo: 'Radar', grupo: 'atendimento', icone: OjRadar, visivel: () => true },
   { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'atendimento', icone: OjConversa, visivel: () => true },
   { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: OjAssistente, visivel: () => true },
@@ -215,7 +219,7 @@ const secaoDoEndereco = (): SecaoDestino | null => {
 export function App() {
   const [sessao, setSessao] = useState<SessaoRito | null>(null);
   const [verificando, setVerificando] = useState(true);
-  const [secao, setSecao] = useState<SecaoDestino>(() => secaoDoEndereco() || 'radar');
+  const [secao, setSecao] = useState<SecaoDestino>(() => secaoDoEndereco() || 'inicio');
   // trocar a equipe no topo recarrega o conteúdo (as listas chegam recortadas pela API)
   const [versaoEquipe, setVersaoEquipe] = useState(0);
   const notif = useNotificacoes();
@@ -421,7 +425,7 @@ export function App() {
       return;
     }
     const tela: Record<string, SecaoDestino> = { intimacao: 'intimacoes', tarefa: 'agenda', compromisso: 'agenda', documento: 'documentos', lead: 'contatos', faturamento: 'financeiro', prazo: 'prazos' };
-    irPara(tela[i.tipo] || 'radar');
+    irPara(tela[i.tipo] || 'inicio');
   }
   function lancarHoras(casoId: number, processoId: number | null = null) {
     setCasoAberto(null);
@@ -497,7 +501,7 @@ export function App() {
   async function sair() {
     await authApi.sair().catch(() => {});
     setSessao(null);
-    setSecao('radar');
+    setSecao('inicio');
   }
 
   if (verificando) {
@@ -616,7 +620,7 @@ export function App() {
         <div className={sidebarCurta ? 'mb-2' : 'px-3.5 mb-2.5'}>
           <button
             type="button"
-            onClick={() => irPara('radar')}
+            onClick={() => irPara('inicio')}
             onMouseEnter={(e) =>
               mostrarTooltip(e.currentTarget, 'rito', { subtitulo: sessao.conta.nome })
             }
@@ -730,7 +734,7 @@ export function App() {
                     : ''
               }
             >
-              {!sidebarCurta && (
+              {!sidebarCurta && grupo.rotulo && (
                 <div className="px-2.5 pb-1 text-[10.5px] font-medium text-neutral-400">
                   {grupo.rotulo}
                 </div>
@@ -1184,6 +1188,19 @@ export function App() {
             />
           ) : (
             <>
+              {secao === 'inicio' && (
+                <PaginaAreaDeTrabalho
+                  sessao={sessao}
+                  telas={MENU.filter((m) => m.id !== 'inicio' && m.visivel(sessao)).map((m) => ({ id: m.id, rotulo: m.rotulo, icone: m.icone }))}
+                  resumo={resumo}
+                  avisosDe={(id) => (id === 'prazos' || id === 'contatos' || id === 'radar' ? 0 : badgeDaTela(id))}
+                  fixos={fixos}
+                  maxFixos={MAX_FIXOS}
+                  onFixar={alternarFixo}
+                  onIrPara={irPara}
+                  onBuscaGeral={() => setPaleta(true)}
+                />
+              )}
               {secao === 'radar' && (
                 <RadarInicio
                   sessao={sessao}

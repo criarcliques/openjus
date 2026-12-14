@@ -1,0 +1,43 @@
+// Novidades do OpenJus mostradas na Área de trabalho. A mais recente em cima.
+// Entrou algo que o escritório precisa saber? Acrescente uma linha aqui no mesmo PR (título curto, uma frase de resumo).
+import type { SecaoDestino } from '../components/RadarInicio';
+
+export interface Novidade {
+  data: string; // AAAA-MM-DD
+  titulo: string;
+  resumo: string;
+  /** tela que o título abre, se houver */
+  tela?: SecaoDestino;
+}
+
+export const NOVIDADES: Novidade[] = [
+  {
+    data: '2026-12-14',
+    titulo: 'Área de trabalho',
+    resumo: 'A primeira tela agora reúne todos os atalhos do painel, com busca e o que pede atenção.',
+  },
+  {
+    data: '2026-12-12',
+    titulo: 'Cálculos',
+    resumo: 'Atualização monetária e juros, com o cálculo guardado no processo.',
+    tela: 'calculos',
+  },
+  {
+    data: '2026-12-12',
+    titulo: 'Áudio do WhatsApp transcrito',
+    resumo: 'Clique no áudio do cliente para ler a transcrição e receber uma sugestão de resposta.',
+    tela: 'whatsapp',
+  },
+  {
+    data: '2026-12-12',
+    titulo: 'Raio-X da carteira',
+    resumo: 'Sua carteira de processos em números, por OAB.',
+    tela: 'raiox',
+  },
+  {
+    data: '2026-12-12',
+    titulo: 'Bom dia do escritório',
+    resumo: 'O resumo do dia chega às 7h no WhatsApp.',
+    tela: 'bomdia',
+  },
+];
