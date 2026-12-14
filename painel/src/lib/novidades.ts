@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Etiquetas e campos do escritório',
+    resumo: 'Etiquete clientes e processos, filtre a lista por cor e crie os campos que o seu escritório controla.',
+    tela: 'clientes',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Documentos do cliente em um clique',
     resumo: 'Contrato, procuração, declarações e recibo saem preenchidos com o cadastro. E o logotipo do escritório vai para as peças.',
     tela: 'clientes',

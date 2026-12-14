@@ -60,6 +60,7 @@ import { rotasCatalogos } from './src/rotas-catalogos.js';
 // OpenJus
 import { rotasKanban } from './src/kanban.js';
 import { rotasWorkflows } from './src/workflows.js';
+import { rotasEtiquetas } from './src/etiquetas.js';
 import { rotasLinkProcesso, rotaLinkPublico } from './src/link-processo.js';
 import { rotasAutomacao, iniciarAutomacao } from './src/automacao-publicacoes.js';
 import { rotasAssinaturas, rotaAssinaturaPublica } from './src/assinaturas.js';
@@ -92,7 +93,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasCalculos, rotasWorkflows, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasCalculos, rotasWorkflows, rotasEtiquetas, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js

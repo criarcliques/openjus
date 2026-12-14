@@ -120,6 +120,12 @@ const REGRAS = [
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],
   [/^\/api\/workflows(\/|$)/, 'agenda'],
+  // etiquetas e campos personalizados seguem o módulo do item; a lista de etiquetas e de campos é livre
+  [/^\/api\/(etiquetas\/de|campos\/valores)\/cliente(\/|$)/, 'clientes'],
+  [/^\/api\/(etiquetas\/de|campos\/valores)\/processo(\/|$)/, 'processos'],
+  [/^\/api\/etiquetas\/de\/tarefa(\/|$)/, 'agenda'],
+  [/^\/api\/etiquetas\/de\/honorario(\/|$)/, 'financeiro'],
+  [/^\/api\/(etiquetas|campos)(\/|$)/, null],
   [/^\/api\/bom-dia(\/|$)/, null], // cada pessoa cuida do próprio resumo; ligar para o escritório é do dono
   [/^\/api\/raio-x(\/|$)/, null], // só advogado(a); a rota confere
   [/^\/api\/funil$/, 'clientes'],

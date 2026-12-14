@@ -88,6 +88,9 @@ export async function rotasLgpd(req, caminho, corpo, u) {
     if (!antes) falha(404, 'Cliente não encontrado.');
     const novoNome = `Titular anonimizado #${id}`;
     const { depois, resumo, midias } = await transacao(async () => {
+      // campos personalizados podem guardar dado pessoal (número do benefício, RG): saem junto. As etiquetas também.
+      await query(`DELETE FROM campos_valores WHERE entidade_id = $1 AND campo_id IN (SELECT id FROM campos_personalizados WHERE entidade = 'cliente')`, [id]);
+      await query(`DELETE FROM etiquetas_itens WHERE entidade = 'cliente' AND entidade_id = $1`, [id]);
       const cli = await linha(
         `UPDATE clientes
          SET nome = $2, cpf_cnpj = NULL, telefone = NULL, email = NULL, endereco = NULL,

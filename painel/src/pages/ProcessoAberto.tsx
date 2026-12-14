@@ -33,6 +33,7 @@ import { Peticionar } from '../components/Peticionar';
 import { ModalEditarProcesso, SecaoCapa, SecaoClientes, SecaoEquipe, SecaoResumoCliente } from './ProcessoDetalhe';
 import { EquipeDoProcesso } from '../components/EquipeDoProcesso';
 import { Botao, Migalha, Pagina, Pilula, Topo } from '../ui/kit';
+import { CamposDoItem, EtiquetasDoItem } from '../components/Etiquetas';
 import { TrabalhoDoProcesso } from '../components/TrabalhoDoProcesso';
 import { ModalLinkProcesso } from '../components/LinkProcesso';
 import { Share2 } from 'lucide-react';
@@ -237,6 +238,8 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
           </Botao>
         </>}
       />
+      <EtiquetasDoItem entidade="processo" id={id} podeEditar={juridico} />
+      <CamposDoItem entidade="processo" id={id} podeEditar={juridico} podeGerir={sessao.usuario.papel === 'dono'} />
 
       {compartilhar && processo && <ModalLinkProcesso processoId={id} numeroCnj={p.numero_cnj} clientes={processo.clientes} onFechar={() => setCompartilhar(false)} />}
       {casosLigar && !casoId && (
