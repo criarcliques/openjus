@@ -497,3 +497,78 @@ test('Documentos: modelos do cliente saem preenchidos com o cadastro, e o logoti
   // o outro escritório não ganha o logotipo de ninguém
   assert.equal((await req('GET', '/api/pecas/config', { cookie: B })).dados.config.logo, '');
 });
+
+// ---------- etiquetas e campos personalizados ----------
+test('Etiquetas: criar, pôr em cliente, processo e tarefa, mapa para filtro, permissões e isolamento', async () => {
+  await escritorios();
+  const e1 = await req('POST', '/api/etiquetas', { cookie: A, corpo: { nome: 'Urgente', cor: 'vermelho' } });
+  assert.equal(e1.status, 201);
+  // mesmo nome (sem diferenciar maiúsculas) devolve a mesma etiqueta
+  assert.equal((await req('POST', '/api/etiquetas', { cookie: A, corpo: { nome: 'urgente' } })).dados.etiqueta.id, e1.dados.etiqueta.id);
+  const e2 = (await req('POST', '/api/etiquetas', { cookie: A, corpo: { nome: 'INSS' } })).dados.etiqueta;
+  assert.equal(e2.cor, 'grafite');
+  assert.equal((await req('POST', '/api/etiquetas', { cookie: A, corpo: { nome: 'X', cor: 'roxo' } })).status, 400);
+
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Eva Etiqueta' } })).dados.cliente;
+  const t = (await req('POST', '/api/tarefas', { cookie: A, corpo: { titulo: 'Tarefa etiquetada' } })).dados.tarefa;
+  assert.equal((await req('PUT', `/api/etiquetas/de/cliente/${cli.id}`, { cookie: A, corpo: { ids: [e1.dados.etiqueta.id, e2.id] } })).status, 200);
+  assert.equal((await req('PUT', `/api/etiquetas/de/tarefa/${t.id}`, { cookie: A, corpo: { ids: [e2.id] } })).status, 200);
+  assert.deepEqual((await req('GET', `/api/etiquetas/de/cliente/${cli.id}`, { cookie: A })).dados.etiquetas.map((e) => e.nome), ['INSS', 'Urgente']);
+  assert.deepEqual((await req('GET', '/api/etiquetas/de/cliente', { cookie: A })).dados.itens[cli.id].sort(), [e1.dados.etiqueta.id, e2.id].sort());
+  assert.equal((await req('GET', '/api/etiquetas', { cookie: A })).dados.etiquetas.find((e) => e.nome === 'INSS').usos, 2);
+  // trocar o conjunto tira as que saíram
+  await req('PUT', `/api/etiquetas/de/cliente/${cli.id}`, { cookie: A, corpo: { ids: [e2.id] } });
+  assert.deepEqual((await req('GET', `/api/etiquetas/de/cliente/${cli.id}`, { cookie: A })).dados.etiquetas.map((e) => e.nome), ['INSS']);
+  // etiqueta ou item que não existe
+  assert.equal((await req('PUT', `/api/etiquetas/de/cliente/${cli.id}`, { cookie: A, corpo: { ids: [999999] } })).status, 400);
+  assert.equal((await req('PUT', '/api/etiquetas/de/cliente/999999', { cookie: A, corpo: { ids: [] } })).status, 404);
+
+  // o outro escritório não vê as etiquetas, não usa as daqui e não etiqueta cliente daqui
+  assert.equal((await req('GET', '/api/etiquetas', { cookie: B })).dados.etiquetas.length, 0);
+  const cliB = (await req('POST', '/api/clientes', { cookie: B, corpo: { nome: 'Do Beta' } })).dados.cliente;
+  assert.equal((await req('PUT', `/api/etiquetas/de/cliente/${cliB.id}`, { cookie: B, corpo: { ids: [e2.id] } })).status, 400);
+  assert.equal((await req('PUT', `/api/etiquetas/de/cliente/${cli.id}`, { cookie: B, corpo: { ids: [] } })).status, 404);
+  assert.deepEqual((await req('GET', '/api/etiquetas/de/cliente', { cookie: B })).dados.itens, {});
+
+  // renomear, trocar a cor e apagar (some dos itens)
+  assert.equal((await req('PATCH', `/api/etiquetas/${e2.id}`, { cookie: A, corpo: { nome: 'Previdenciário', cor: 'azul' } })).dados.etiqueta.cor, 'azul');
+  assert.equal((await req('PATCH', `/api/etiquetas/${e2.id}`, { cookie: A, corpo: { nome: 'Urgente' } })).status, 409);
+  assert.equal((await req('DELETE', `/api/etiquetas/${e2.id}`, { cookie: A, corpo: {} })).status, 200);
+  assert.deepEqual((await req('GET', `/api/etiquetas/de/cliente/${cli.id}`, { cookie: A })).dados.etiquetas, []);
+});
+
+test('Campos personalizados: definir, preencher com validação, buscar o cliente pelo valor e anonimizar', async () => {
+  await escritorios();
+  const nb = (await req('POST', '/api/campos', { cookie: A, corpo: { entidade: 'cliente', nome: 'Número do benefício' } })).dados.campo;
+  const pericia = (await req('POST', '/api/campos', { cookie: A, corpo: { entidade: 'cliente', nome: 'Data da perícia', tipo: 'data' } })).dados.campo;
+  const fase = (await req('POST', '/api/campos', { cookie: A, corpo: { entidade: 'cliente', nome: 'Fase interna', tipo: 'opcao', opcoes: ['Triagem', 'Em análise', 'Protocolado'] } })).dados.campo;
+  assert.equal((await req('POST', '/api/campos', { cookie: A, corpo: { entidade: 'cliente', nome: 'Ruim', tipo: 'opcao', opcoes: ['só uma'] } })).status, 400);
+  assert.equal((await req('POST', '/api/campos', { cookie: A, corpo: { entidade: 'tarefa', nome: 'X' } })).status, 400);
+  assert.equal((await req('POST', '/api/campos', { cookie: A, corpo: { entidade: 'cliente', nome: 'número do benefício' } })).status, 409);
+
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Caio Campo' } })).dados.cliente;
+  const url = `/api/campos/valores/cliente/${cli.id}`;
+  assert.equal((await req('PUT', url, { cookie: A, corpo: { valores: { [nb.id]: '187.654.321-0', [pericia.id]: '2027-02-10', [fase.id]: 'Em análise' } } })).status, 200);
+  const lidos = (await req('GET', url, { cookie: A })).dados.campos;
+  assert.deepEqual(lidos.map((c) => c.valor), ['187.654.321-0', '2027-02-10', 'Em análise']);
+  assert.equal((await req('PUT', url, { cookie: A, corpo: { valores: { [pericia.id]: 'amanhã' } } })).status, 400);
+  assert.equal((await req('PUT', url, { cookie: A, corpo: { valores: { [fase.id]: 'Outra' } } })).status, 400);
+  // vazio apaga o valor; campo que não veio fica como está
+  await req('PUT', url, { cookie: A, corpo: { valores: { [pericia.id]: '' } } });
+  assert.deepEqual((await req('GET', url, { cookie: A })).dados.campos.map((c) => c.valor), ['187.654.321-0', null, 'Em análise']);
+
+  // a busca de clientes acha pelo valor do campo
+  const achou = await req('GET', '/api/clientes?busca=187.654', { cookie: A });
+  assert.deepEqual(achou.dados.clientes.map((c) => c.nome), ['Caio Campo']);
+  // o outro escritório não vê campo nem valor, e a busca dele não acha
+  assert.equal((await req('GET', '/api/campos?entidade=cliente', { cookie: B })).dados.campos.length, 0);
+  assert.equal((await req('GET', url, { cookie: B })).status, 404);
+  assert.equal((await req('GET', '/api/clientes?busca=187.654', { cookie: B })).dados.clientes.length, 0);
+
+  // anonimizar o cliente apaga os valores (podem ser dado pessoal)
+  assert.equal((await req('POST', `/api/clientes/${cli.id}/anonimizar`, { cookie: A, corpo: { confirmar: true } })).status, 200);
+  assert.deepEqual((await req('GET', url, { cookie: A })).dados.campos.map((c) => c.valor), [null, null, null]);
+  // tirar um campo
+  assert.equal((await req('DELETE', `/api/campos/${nb.id}`, { cookie: A, corpo: {} })).status, 200);
+  assert.equal((await req('GET', '/api/campos?entidade=cliente', { cookie: A })).dados.campos.length, 2);
+});

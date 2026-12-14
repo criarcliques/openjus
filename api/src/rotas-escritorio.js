@@ -87,6 +87,9 @@ export async function rotasEscritorio(req, caminho, corpo, u, params) {
       const doc = busca.toUpperCase().replace(/[^A-Z0-9]/g, '');
       const iBusca = vals.push(`%${escLike(busca)}%`);
       const conds = [`nome ILIKE $${iBusca}`, `email ILIKE $${iBusca}`];
+      // também acha pelo valor de um campo personalizado do cliente (número do benefício, por exemplo).
+      // Cuidado: o WHERE passa por um replace que prefixa nome, email, telefone, cpf_cnpj e a coluna de situação com "c."
+      conds.push(`EXISTS (SELECT 1 FROM campos_valores cv JOIN campos_personalizados cp ON cp.id = cv.campo_id AND cp.entidade = 'cliente' WHERE cv.entidade_id = c.id AND cv.valor ILIKE $${iBusca})`);
       // só procura no documento se o termo tem algum algarismo: "ana" não deve trazer empresa cujo CNPJ contém "ANA"
       if (doc.length >= 3 && dig.length) {
         const iDoc = vals.push(`%${doc}%`);

@@ -262,3 +262,23 @@ export const workflowsApi = {
   aplicar: (id: number, dados: { inicio: string; cliente_id?: number | null; processo_id?: number | null; responsavel_id?: number | null; criar_honorario?: boolean }) =>
     api<{ aplicacao_id: number; tarefas: Array<{ id: number; titulo: string; vencimento: string }>; honorario_id: number | null; aviso: string | null }>(`/api/workflows/${id}/aplicar`, { method: 'POST', body: dados }),
 };
+
+// ---------- etiquetas e campos personalizados ----------
+export type CorEtiqueta = 'grafite' | 'ambar' | 'verde' | 'azul' | 'vermelho' | 'areia';
+export type EntidadeEtiqueta = 'cliente' | 'processo' | 'tarefa' | 'honorario';
+export interface Etiqueta { id: number; nome: string; cor: CorEtiqueta; usos?: number }
+export const etiquetasApi = {
+  listar: () => api<{ etiquetas: Etiqueta[]; cores: CorEtiqueta[] }>('/api/etiquetas'),
+  criar: (nome: string, cor: CorEtiqueta) => api<{ etiqueta: Etiqueta }>('/api/etiquetas', { method: 'POST', body: { nome, cor } }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/etiquetas/${id}`, { method: 'DELETE', body: {} }),
+  mapa: (entidade: EntidadeEtiqueta) => api<{ itens: Record<string, number[]> }>(`/api/etiquetas/de/${entidade}`),
+  de: (entidade: EntidadeEtiqueta, id: number) => api<{ etiquetas: Etiqueta[] }>(`/api/etiquetas/de/${entidade}/${id}`),
+  definir: (entidade: EntidadeEtiqueta, id: number, ids: number[]) => api<{ ids: number[] }>(`/api/etiquetas/de/${entidade}/${id}`, { method: 'PUT', body: { ids } }),
+};
+export interface CampoPersonalizado { id: number; entidade?: 'cliente' | 'processo'; nome: string; tipo: 'texto' | 'numero' | 'data' | 'opcao'; opcoes: string[]; valor?: string | null }
+export const camposApi = {
+  valores: (entidade: 'cliente' | 'processo', id: number) => api<{ campos: CampoPersonalizado[] }>(`/api/campos/valores/${entidade}/${id}`),
+  salvar: (entidade: 'cliente' | 'processo', id: number, valores: Record<number, string>) => api<{ ok: true }>(`/api/campos/valores/${entidade}/${id}`, { method: 'PUT', body: { valores } }),
+  criar: (dados: { entidade: 'cliente' | 'processo'; nome: string; tipo: CampoPersonalizado['tipo']; opcoes?: string[] }) => api<{ campo: CampoPersonalizado }>('/api/campos', { method: 'POST', body: dados }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/campos/${id}`, { method: 'DELETE', body: {} }),
+};
