@@ -119,6 +119,7 @@ const REGRAS = [
   [/^\/api\/radar(\/|$)/, 'radar'],
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],
+  [/^\/api\/workflows(\/|$)/, 'agenda'],
   [/^\/api\/bom-dia(\/|$)/, null], // cada pessoa cuida do próprio resumo; ligar para o escritório é do dono
   [/^\/api\/raio-x(\/|$)/, null], // só advogado(a); a rota confere
   [/^\/api\/funil$/, 'clientes'],

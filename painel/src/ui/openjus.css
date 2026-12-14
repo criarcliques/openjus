@@ -583,3 +583,24 @@ html.tema-escuro .oj-at-agora strong[data-urgente='true'] { color: #F2808A; }
 html.tema-escuro .oj-chave-valor { background: rgba(245, 173, 40, 0.14); color: var(--oj-paper); }
 .oj-pub-chave { border-color: var(--oj-amber); }
 .oj-pub-chave-valor { font-size: 22px; font-weight: 600; padding: 12px 14px; border-radius: var(--oj-radius-sm); background: var(--oj-amber-soft); color: var(--oj-ink); width: fit-content; }
+
+/* ---------- workflows ---------- */
+.oj-wf-exemplos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.oj-wf-exemplo { display: grid; gap: 5px; padding: 16px; border-radius: 16px; background: var(--sl-interno); box-shadow: 0 0 0 1px var(--sl-linha); text-align: left; cursor: pointer; transition: transform 0.16s ease; }
+.oj-wf-exemplo:hover:not(:disabled) { transform: translateY(-2px); }
+.oj-wf-exemplo:disabled { cursor: default; opacity: 0.7; }
+.oj-wf-exemplo b { font-size: 14px; font-weight: 600; }
+.oj-wf-exemplo span { font-size: 12.5px; color: var(--sl-suave); line-height: 1.45; }
+.oj-wf-exemplo small { font-size: 11.5px; color: var(--oj-amber-texto); font-weight: 600; }
+html.tema-escuro .oj-wf-exemplo small { color: var(--oj-amber); }
+.oj-wf-etapas { display: grid; gap: 8px; }
+.oj-wf-etapa { display: grid; grid-template-columns: minmax(0, 1fr) 108px 118px auto; gap: 8px; align-items: center; }
+.oj-wf-cab { font-size: 12px; color: var(--sl-suave); padding: 0 2px; }
+.oj-wf-dias { display: flex; align-items: center; gap: 6px; }
+.oj-wf-dias small { font-size: 12px; color: var(--sl-suave); }
+.oj-wf-acoes { display: flex; }
+.oj-wf-acoes button:disabled { opacity: 0.3; cursor: default; }
+.oj-wf-previa { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--oj-radius); background: var(--k-campo); max-height: 220px; overflow-y: auto; }
+.oj-wf-previa div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 5px 0; font-size: 13px; }
+.oj-wf-previa time { color: var(--sl-suave); font-size: 12.5px; }
+@media (max-width: 640px) { .oj-wf-etapa { grid-template-columns: minmax(0, 1fr) 84px; } .oj-wf-cab { display: none; } }

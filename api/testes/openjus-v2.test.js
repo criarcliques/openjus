@@ -389,3 +389,66 @@ test('Cliente: chave de segurança é gerada, trocada, apagada e aparece no link
   assert.equal((await req('DELETE', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: A, corpo: {} })).dados.cliente.chave_seguranca, null);
   assert.equal((await req('GET', `/api/publico/processo/${comCliente.dados.token}`)).dados.chave_seguranca, null);
 });
+
+// ---------- workflows: modelo de tarefas da rotina, com prazos contados e honorários ----------
+test('Workflows: criar, editar, prévia das datas, aplicar ao cliente e isolamento', async () => {
+  await escritorios();
+  const corpo = {
+    nome: 'Contratação de cliente', descricao: 'Do contrato ao protocolo',
+    honorario_centavos: 300000, honorario_descricao: 'Honorários iniciais', honorario_parcelas: 3,
+    etapas: [
+      { titulo: 'Assinar contrato e procuração', dias: 0 },
+      { titulo: 'Pedir documentos', dias: 2, dias_uteis: true },
+      { titulo: 'Protocolar', dias: 10, dias_uteis: false },
+    ],
+  };
+  const criado = await req('POST', '/api/workflows', { cookie: A, corpo });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  const w = criado.dados.workflow;
+  assert.deepEqual(w.etapas.map((e) => [e.ordem, e.titulo, e.dias, e.dias_uteis]), [[1, 'Assinar contrato e procuração', 0, true], [2, 'Pedir documentos', 2, true], [3, 'Protocolar', 10, false]]);
+  assert.equal(w.honorario_centavos, 300000);
+  // validação
+  assert.equal((await req('POST', '/api/workflows', { cookie: A, corpo: { nome: 'Vazio', etapas: [] } })).status, 400);
+  assert.equal((await req('POST', '/api/workflows', { cookie: A, corpo: { etapas: [{ titulo: 'x' }] } })).status, 400);
+
+  // prévia: início na sexta 05/06/2026. 0 dias = o próprio dia; 2 dias úteis = terça 09/06; 10 corridos = 15/06
+  const previa = await req('POST', `/api/workflows/${w.id}/previa`, { cookie: A, corpo: { inicio: '2026-06-05' } });
+  assert.deepEqual(previa.dados.etapas.map((e) => e.vencimento), ['2026-06-05', '2026-06-09', '2026-06-15']);
+
+  // aplicar a um cliente: três tarefas com as datas e o contrato de honorários
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Wanda Workflow' } })).dados.cliente;
+  const ap = await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: A, corpo: { inicio: '2026-06-05', cliente_id: cli.id } });
+  assert.equal(ap.status, 201, JSON.stringify(ap.dados));
+  assert.deepEqual(ap.dados.tarefas.map((t) => String(t.vencimento).slice(0, 10)), ['2026-06-05', '2026-06-09', '2026-06-15']);
+  assert.ok(ap.dados.honorario_id > 0);
+  assert.equal(ap.dados.aviso, null);
+  const ficha = await req('GET', `/api/clientes/${cli.id}`, { cookie: A });
+  assert.equal(ficha.dados.tarefas.length, 3);
+  const hon = await req('GET', `/api/honorarios?cliente=${cli.id}`, { cookie: A });
+  assert.equal(hon.status, 200);
+  assert.ok(JSON.stringify(hon.dados).includes('Honorários iniciais'));
+  // sem cliente: tarefas saem, honorários não, e a resposta avisa
+  const solto = await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: A, corpo: { inicio: '2026-06-05' } });
+  assert.equal(solto.dados.honorario_id, null);
+  assert.match(solto.dados.aviso, /escolha um cliente/);
+  // cliente de outro escritório não serve
+  const cliB = (await req('POST', '/api/clientes', { cookie: B, corpo: { nome: 'Cliente do Beta' } })).dados.cliente;
+  assert.equal((await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: A, corpo: { cliente_id: cliB.id } })).status, 400);
+
+  // editar troca as tarefas; a lista conta tarefas e aplicações
+  const ed = await req('PUT', `/api/workflows/${w.id}`, { cookie: A, corpo: { nome: 'Contratação', etapas: [{ titulo: 'Só uma', dias: 1 }] } });
+  assert.equal(ed.dados.workflow.etapas.length, 1);
+  assert.equal(ed.dados.workflow.honorario_centavos, null);
+  const lista = await req('GET', '/api/workflows', { cookie: A });
+  assert.deepEqual([lista.dados.workflows[0].nome, lista.dados.workflows[0].tarefas, lista.dados.workflows[0].aplicacoes], ['Contratação', 1, 2]);
+
+  // outro escritório não vê, não edita e não aplica
+  assert.equal((await req('GET', '/api/workflows', { cookie: B })).dados.workflows.length, 0);
+  assert.equal((await req('GET', `/api/workflows/${w.id}`, { cookie: B })).status, 404);
+  assert.equal((await req('PUT', `/api/workflows/${w.id}`, { cookie: B, corpo })).status, 404);
+  assert.equal((await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: B, corpo: {} })).status, 404);
+  // apagar tira da lista e mantém as tarefas já criadas
+  assert.equal((await req('DELETE', `/api/workflows/${w.id}`, { cookie: A, corpo: {} })).status, 200);
+  assert.equal((await req('GET', '/api/workflows', { cookie: A })).dados.workflows.length, 0);
+  assert.equal((await req('GET', `/api/clientes/${cli.id}`, { cookie: A })).dados.tarefas.length, 3);
+});

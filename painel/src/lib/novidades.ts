@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Workflows',
+    resumo: 'Monte as tarefas de cada rotina uma vez e aplique ao cliente ou ao processo, com os prazos contados.',
+    tela: 'workflows',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Aposentadoria: média e renda',
     resumo: 'Os salários do CNIS entram na média, com correção, teto, descarte e fator previdenciário.',
     tela: 'calculos',
