@@ -1,4 +1,4 @@
-﻿// Tela de entrada do OpenJus (/login), com recuperação de senha por e-mail (/redefinir-senha#token).
+// Tela de entrada do OpenJus (/login), com recuperação de senha por e-mail (/redefinir-senha#token).
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { CircleHelp, Eye, EyeOff, Infinity as Infinito, LockKeyhole, Mail, MailCheck, X } from 'lucide-react';
 import { authApi, ErroApi, type SessaoRito } from '../lib/api';

@@ -1,4 +1,4 @@
-﻿# Atualizar o OpenJus com as novidades do Ulysses (rodar no computador, na pasta sistema)
+# Atualizar o OpenJus com as novidades do Ulysses (rodar no computador, na pasta sistema)
 # 1) busca o que o Ulysses publicou  2) mostra o que mudou  3) junta no nosso fork  4) envia para o GitHub
 # Depois, no servidor: bash ~/app/deploy.sh
 $ErrorActionPreference = 'Stop'
