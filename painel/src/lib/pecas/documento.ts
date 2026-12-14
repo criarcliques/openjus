@@ -19,6 +19,8 @@ export type ConfigPecas = {
   citacao: { recuo_cm: number; tamanho: number };
   numerar_paginas: boolean; numeracao_titulos: "romanos" | "arabicos" | "nenhuma";
   cabecalho: string; rodape: string; cidade: string;
+  /** logotipo do escritório (data URL PNG ou JPEG) e a largura dele no papel */
+  logo?: string; logo_largura_cm?: number;
 };
 
 const CAMPO = /(\{\{\s*[a-z_]+(?:\.[a-z_]+)?\s*\}\})/g;
@@ -190,11 +192,15 @@ export function estiloDaFolha(c: ConfigPecas): Record<string, string> {
   };
 }
 
+// no PDF o logotipo vai no alto da primeira página (o navegador não põe imagem na margem); no Word, no cabeçalho
+const alturaLogo = (c: ConfigPecas) => Math.min(3, Math.max(1, (c.logo_largura_cm || 4) * 0.45));
+
 /** @page da impressão (PDF): margens do escritório e número da página no canto superior direito. */
 export function paginaImpressa(c: ConfigPecas): string {
   const txt = (v: string) => JSON.stringify(v);
   return `@page { size: A4; margin: ${c.margens.sup}cm ${c.margens.dir}cm ${c.margens.inf}cm ${c.margens.esq}cm;
     ${c.numerar_paginas ? "@top-right { content: counter(page); font: 10pt sans-serif; }" : ""}
     ${c.cabecalho ? `@top-center { content: ${txt(c.cabecalho)}; font: 9pt sans-serif; color: #555; }` : ""}
-    ${c.rodape ? `@bottom-center { content: ${txt(c.rodape)}; font: 8pt sans-serif; color: #555; }` : ""} }`;
+    ${c.rodape ? `@bottom-center { content: ${txt(c.rodape)}; font: 8pt sans-serif; color: #555; }` : ""} }
+  ${c.logo ? `@media print { .rito-pecas .folha::before { content: ""; display: block; visibility: visible; height: ${alturaLogo(c)}cm; margin: 0 0 0.6cm; background: url(${txt(c.logo)}) center / contain no-repeat; print-color-adjust: exact; -webkit-print-color-adjust: exact; } }` : ""}`;
 }

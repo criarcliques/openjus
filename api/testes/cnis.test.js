@@ -63,7 +63,9 @@ test('CNIS: identifica o segurado, os vínculos, as remunerações e o benefíci
 });
 
 test('CNIS: vira períodos de contagem, com um alerta para cada coisa que pede conferência', () => {
-  const { periodos, alertas, resumo } = periodosDoCnis(lerCnis(EXTRATO));
+  const { periodos, alertas, resumo, salarios } = periodosDoCnis(lerCnis(EXTRATO));
+  // salários por competência, em ordem, para a média (uma linha por mês)
+  assert.ok(salarios.length > 0 && salarios.every((x, i) => /^\d{4}-\d{2}$/.test(x.competencia) && x.valor_centavos > 0 && (i === 0 || salarios[i - 1].competencia < x.competencia)));
   assert.deepEqual(periodos.map((p) => [p.seq, p.inicio, p.fim]), [
     [1, '1990-03-01', '2005-02-28'],
     [2, '2006-01-02', '2019-03-31'],      // sem data de fim: última remuneração

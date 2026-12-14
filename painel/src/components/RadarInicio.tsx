@@ -25,8 +25,10 @@ import {
 } from '../lib/format';
 
 export type SecaoDestino =
+  | 'inicio'
   | 'radar'
   | 'quadro'
+  | 'workflows'
   | 'assinaturas'
   | 'cofre'
   | 'automacao'

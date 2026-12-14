@@ -186,6 +186,7 @@ export function BancadaQuadro({ sessao, tipo, inicial, onFechar, onCriado }: {
             <ImportarCnis temVinculos={((v.vinculos as Linha[]) || []).some((l) => String(l.inicio || '').trim())} onLido={(r) => setV((a) => ({
               ...a,
               vinculos: r.periodos.map((p) => ({ inicio: p.inicio, fim: p.fim || '', tipo: 'comum', descricao: p.descricao })),
+              ...(r.salarios?.length ? { salarios: r.salarios.map((x) => ({ competencia: x.competencia, valor_centavos: formatarCentavosInput(x.valor_centavos) })) } : {}),
               ...(r.segurado.data_nascimento ? { data_nascimento: r.segurado.data_nascimento } : {}),
             }))} />
           )}

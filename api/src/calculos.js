@@ -167,9 +167,9 @@ async function lerExtratoCnis(corpo) {
   if (texto.length > 2_000_000) falha(413, 'Texto grande demais para um extrato do CNIS.');
   try {
     const cnis = lerCnis(texto);
-    const { periodos, alertas, resumo } = periodosDoCnis(cnis);
+    const { periodos, alertas, resumo, salarios } = periodosDoCnis(cnis);
     return {
-      origem, segurado: cnis.segurado, periodos, alertas, resumo,
+      origem, segurado: cnis.segurado, periodos, alertas, resumo, salarios,
       vinculos: cnis.vinculos.map((v) => ({ ...v, remuneracoes: undefined, competencias: v.remuneracoes.length })), beneficios: cnis.beneficios,
       aviso: origem === 'ocr'
         ? 'Leitura por OCR de imagem: datas e números podem ter sido lidos errado. Confira cada vínculo com o extrato.'

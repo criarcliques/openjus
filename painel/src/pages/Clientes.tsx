@@ -15,6 +15,8 @@ import { CasosDoCliente } from '../components/CasosDoCliente';
 import { CampanhasMeta } from '../components/CampanhasMeta';
 import { PaginaDocumentos } from './Documentos';
 import { VerContrato } from '../components/VerContrato';
+import { ChaveDoCliente, RepasseDoCliente } from '../components/RepasseCliente';
+import { GerarDocumento } from '../components/GerarDocumento';
 import {
  Avatar, Busca, Campo, Chips, dataBr, Grupo, Kpi, Modal, Pagina, Pilula, reais, Tabela, Topo, Vazio, type Coluna,
 } from '../ui/kit';
@@ -442,6 +444,10 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
               {c.observacoes && <p className="mt-4 text-[13px] k-suave">{c.observacoes}</p>}
             </div>
           </Grupo>
+
+          {juridico && <GerarDocumento clienteId={c.id} />}
+          <RepasseDoCliente cliente={c} podeEditar={sessao.permissoes.advogado} onSalvo={carregar} />
+          <ChaveDoCliente cliente={c} podeEditar={sessao.permissoes.advogado} onSalvo={carregar} />
 
           <Grupo icone={FileText} titulo="Documentos pedidos">
             {ficha.documentos_pendentes.length ? (

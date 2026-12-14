@@ -513,3 +513,100 @@ html.tema-escuro .oj-rx-reus em { background: var(--oj-paper); }
 /* o redesenho põe position: relative em todo botão da barra; a setinha e o alfinete ficam por cima da linha */
 aside.rito-sidebar nav button.oj-menu-seta,
 aside.rito-sidebar nav button.oj-menu-fixar { position: absolute; }
+
+/* ---------- Área de trabalho: a primeira tela (atalhos por assunto + o que pede atenção) ---------- */
+.oj-at-topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 6px 4px 8px; }
+.oj-at-saudacao { font-size: 14px; color: var(--sl-suave); }
+.oj-at-topo .k-titulo { margin-top: 6px; }
+.oj-at-busca { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border-radius: 14px; background: var(--sl-interno); box-shadow: 0 0 0 1px var(--sl-linha); color: var(--sl-suave); flex: 1 1 320px; max-width: 520px; transition: box-shadow 0.15s ease; }
+.oj-at-busca:focus-within { box-shadow: 0 0 0 2px var(--oj-amber); }
+.oj-at-busca input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 14.5px; color: var(--sl-tinta); }
+.oj-at-busca input::placeholder { color: var(--sl-suave); }
+.oj-at-busca button { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; cursor: pointer; }
+.oj-at-busca button:hover { background: var(--k-campo); color: var(--sl-tinta); }
+
+.oj-at-grade { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
+.oj-at-principal { display: grid; gap: 22px; min-width: 0; }
+.oj-at-secao { font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--oj-amber-texto); margin: 0 4px 9px; }
+html.tema-escuro .oj-at-secao { color: var(--oj-amber); }
+.oj-at-atalhos { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 10px; }
+
+.oj-at-atalho { position: relative; min-width: 0; }
+.oj-at-abrir { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 11px; row-gap: 9px; align-items: center; align-content: start; width: 100%; height: 100%; min-height: 104px; padding: 14px 14px 15px; border-radius: 16px; background: var(--sl-interno); box-shadow: 0 0 0 1px var(--sl-linha); text-align: left; cursor: pointer; transition: transform 0.16s ease, box-shadow 0.16s ease; }
+.oj-at-abrir:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--sl-linha), 0 14px 28px -20px rgba(23, 28, 35, 0.4); }
+.oj-at-abrir:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--oj-amber); }
+.oj-at-icone { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--oj-amber-soft); color: var(--oj-ink); }
+html.tema-escuro .oj-at-icone { background: rgba(245, 173, 40, 0.13); color: var(--oj-paper); }
+.oj-at-nome { display: flex; align-items: center; gap: 7px; min-width: 0; padding-right: 20px; font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--sl-tinta); }
+.oj-at-avisos { flex-shrink: 0; min-width: 19px; padding: 1px 6px; border-radius: 999px; background: var(--oj-ink); color: var(--oj-white); font-size: 10.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+html.tema-escuro .oj-at-avisos { background: var(--oj-amber); color: var(--oj-ink); }
+.oj-at-desc { grid-column: 1 / -1; align-self: start; font-size: 12.5px; line-height: 1.45; color: var(--sl-suave); }
+.oj-at-fixar { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--sl-suave); cursor: pointer; opacity: 0; transition: opacity 0.15s ease, background 0.15s ease; }
+.oj-at-atalho:hover .oj-at-fixar, .oj-at-fixar:focus-visible, .oj-at-fixar[data-fixado='true'] { opacity: 1; }
+.oj-at-fixar:hover { background: var(--k-campo); color: var(--sl-tinta); }
+.oj-at-fixar[data-fixado='true'] { color: var(--oj-amber-texto); }
+html.tema-escuro .oj-at-fixar[data-fixado='true'] { color: var(--oj-amber); }
+@media (hover: none) { .oj-at-fixar { opacity: 0.55; } }
+
+.oj-at-vazio { display: grid; justify-items: start; gap: 12px; padding: 26px 22px; border-radius: 16px; background: var(--sl-interno); font-size: 14px; color: var(--sl-suave); }
+
+.oj-at-lateral { display: grid; gap: 14px; min-width: 0; position: sticky; top: 14px; }
+.oj-at-painel { padding: 16px 16px 10px; border-radius: 18px; background: var(--sl-interno); box-shadow: 0 0 0 1px var(--sl-linha); }
+.oj-at-painel h2 { font-size: 13.5px; font-weight: 600; margin: 0 2px 8px; }
+.oj-at-agora, .oj-at-novidades { list-style: none; margin: 0; padding: 0; }
+.oj-at-agora button { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; padding: 8px 6px; border-radius: 10px; text-align: left; cursor: pointer; color: var(--sl-suave); }
+.oj-at-agora button:hover { background: var(--k-campo); color: var(--sl-tinta); }
+.oj-at-agora strong { font-size: 20px; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--sl-tinta); }
+.oj-at-agora strong[data-urgente='true'] { color: var(--oj-danger); }
+html.tema-escuro .oj-at-agora strong[data-urgente='true'] { color: #F2808A; }
+.oj-at-agora span { font-size: 13px; color: var(--sl-tinta); }
+.oj-at-agora li + li { border-top: 1px solid var(--sl-linha); }
+.oj-at-novidades li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px; padding: 9px 6px; }
+.oj-at-novidades li + li { border-top: 1px solid var(--sl-linha); }
+.oj-at-novidades time { font-family: var(--oj-mono); font-size: 11.5px; color: var(--sl-suave); padding-top: 2px; }
+.oj-at-novidades strong, .oj-at-novidades button { font-size: 13px; font-weight: 600; color: var(--sl-tinta); text-align: left; }
+.oj-at-novidades button { cursor: pointer; text-decoration: underline; text-decoration-color: var(--oj-amber); text-underline-offset: 3px; }
+.oj-at-novidades p { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--sl-suave); }
+.oj-at-dica { display: flex; align-items: center; gap: 9px; padding: 12px 14px; border-radius: 14px; background: transparent; box-shadow: 0 0 0 1px var(--sl-linha); font-size: 13px; color: var(--sl-suave); text-align: left; cursor: pointer; }
+.oj-at-dica:hover { background: var(--sl-interno); color: var(--sl-tinta); }
+.oj-at-dica span { flex: 1; min-width: 0; }
+.oj-at-dica kbd { font-family: var(--oj-mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--k-campo); }
+@media (max-width: 1100px) { .oj-at-grade { grid-template-columns: 1fr; } .oj-at-lateral { position: static; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } }
+@media (max-width: 640px) { .oj-at-atalhos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .oj-at-abrir { min-height: 0; } }
+
+/* ---------- cadastro do cliente: repasse (banco e PIX) e chave de segurança ---------- */
+.oj-copiar { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--sl-suave); cursor: pointer; flex-shrink: 0; }
+.oj-copiar:hover { background: var(--k-campo); color: var(--sl-tinta); }
+.oj-com-copiar { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.oj-repasse-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sl-linha); font-size: 12.5px; }
+.oj-chave-valor { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--oj-radius); background: var(--oj-amber-soft); color: var(--oj-ink); font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
+html.tema-escuro .oj-chave-valor { background: rgba(245, 173, 40, 0.14); color: var(--oj-paper); }
+.oj-pub-chave { border-color: var(--oj-amber); }
+.oj-pub-chave-valor { font-size: 22px; font-weight: 600; padding: 12px 14px; border-radius: var(--oj-radius-sm); background: var(--oj-amber-soft); color: var(--oj-ink); width: fit-content; }
+
+/* ---------- workflows ---------- */
+.oj-wf-exemplos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.oj-wf-exemplo { display: grid; gap: 5px; padding: 16px; border-radius: 16px; background: var(--sl-interno); box-shadow: 0 0 0 1px var(--sl-linha); text-align: left; cursor: pointer; transition: transform 0.16s ease; }
+.oj-wf-exemplo:hover:not(:disabled) { transform: translateY(-2px); }
+.oj-wf-exemplo:disabled { cursor: default; opacity: 0.7; }
+.oj-wf-exemplo b { font-size: 14px; font-weight: 600; }
+.oj-wf-exemplo span { font-size: 12.5px; color: var(--sl-suave); line-height: 1.45; }
+.oj-wf-exemplo small { font-size: 11.5px; color: var(--oj-amber-texto); font-weight: 600; }
+html.tema-escuro .oj-wf-exemplo small { color: var(--oj-amber); }
+.oj-wf-etapas { display: grid; gap: 8px; }
+.oj-wf-etapa { display: grid; grid-template-columns: minmax(0, 1fr) 108px 118px auto; gap: 8px; align-items: center; }
+.oj-wf-cab { font-size: 12px; color: var(--sl-suave); padding: 0 2px; }
+.oj-wf-dias { display: flex; align-items: center; gap: 6px; }
+.oj-wf-dias small { font-size: 12px; color: var(--sl-suave); }
+.oj-wf-acoes { display: flex; }
+.oj-wf-acoes button:disabled { opacity: 0.3; cursor: default; }
+.oj-wf-previa { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--oj-radius); background: var(--k-campo); max-height: 220px; overflow-y: auto; }
+.oj-wf-previa div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 5px 0; font-size: 13px; }
+.oj-wf-previa time { color: var(--sl-suave); font-size: 12.5px; }
+@media (max-width: 640px) { .oj-wf-etapa { grid-template-columns: minmax(0, 1fr) 84px; } .oj-wf-cab { display: none; } }
+
+/* ---------- ficha do cliente: gerar documento ---------- */
+.oj-gerar-doc { display: flex; flex-wrap: wrap; gap: 7px; }
+.oj-gerar-doc button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 10px; background: var(--k-campo); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; transition: background 0.15s ease; }
+.oj-gerar-doc button:hover:not(:disabled) { background: var(--oj-amber-soft); color: var(--oj-ink); }
+.oj-gerar-doc button:disabled { opacity: 0.6; cursor: progress; }

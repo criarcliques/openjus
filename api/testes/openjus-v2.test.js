@@ -327,3 +327,173 @@ test('Bom dia do escritório: texto, janela de envio e um envio por dia', async 
   assert.deepEqual(enviados.map((e) => e.conta), [contaA]);
   assert.match(enviados[0].texto, /^Bom dia, Marina\./);
 });
+
+// ---------- cadastro do cliente: dados de repasse (banco e PIX) e chave de segurança ----------
+test('Cliente: dados de repasse só advogado altera, PIX é conferido e a troca vai para a auditoria', async () => {
+  await escritorios();
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Helena Repasse' } })).dados.cliente;
+  let r = await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { banco: 'Banco do Brasil', agencia: '1234-5', conta_bancaria: '98765-0', conta_tipo: 'corrente', pix_tipo: 'telefone', pix_chave: '(81) 99999-0000' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.dados.cliente.pix_chave, '+5581999990000');
+  assert.equal(r.dados.cliente.repasse_atualizado_por > 0, true);
+  // chave PIX que não bate com o tipo
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { pix_tipo: 'cpf', pix_chave: '111.111.111-11' } })).status, 400);
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { pix_tipo: 'aleatoria', pix_chave: 'abc' } })).status, 400);
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { conta_tipo: 'investimento' } })).status, 400);
+  // apagar a chave PIX
+  r = await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { pix_chave: null } });
+  assert.equal(r.dados.cliente.pix_chave, null);
+  assert.equal(r.dados.cliente.pix_tipo, null);
+
+  // secretaria edita o cadastro, mas não troca a conta de repasse
+  const sec = await req('POST', '/api/equipe', { cookie: A, corpo: { nome: 'Sara Secretaria', email: 'sara.repasse@alfa.test', papel: 'secretaria' } });
+  assert.equal(sec.status, 201, JSON.stringify(sec.dados));
+  const S = (await req('POST', '/api/auth/entrar', { corpo: { email: 'sara.repasse@alfa.test', senha: sec.dados.senha_provisoria } })).cookie;
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: S, corpo: { telefone: '(81) 3333-0000' } })).status, 200);
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: S, corpo: { banco: 'Banco do Golpista', conta_bancaria: '1-1' } })).status, 403);
+  // mandar de volta o mesmo valor não é troca: a secretaria salva o formulário inteiro sem erro
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: S, corpo: { nome: 'Helena Repasse', banco: 'Banco do Brasil' } })).status, 200);
+  assert.equal((await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: S, corpo: {} })).status, 403);
+
+  // a auditoria registra quais campos mudaram, sem os números
+  const aud = await req('GET', '/api/auditoria?entidade=cliente&limite=100', { cookie: A });
+  assert.equal(aud.status, 200);
+  const linhaAud = JSON.stringify(aud.dados);
+  assert.match(linhaAud, /cliente\.repasse_alterar/);
+  assert.doesNotMatch(linhaAud, /98765-0/);
+
+  // outro escritório não enxerga nem altera
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: B, corpo: { banco: 'X' } })).status, 404);
+  assert.equal((await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: B, corpo: {} })).status, 404);
+});
+
+test('Cliente: chave de segurança é gerada, trocada, apagada e aparece no link do processo', async () => {
+  await escritorios();
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Otávio Chave' } })).dados.cliente;
+  assert.equal(cli.chave_seguranca, null);
+  const g1 = await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: A, corpo: {} });
+  assert.equal(g1.status, 200);
+  assert.match(g1.dados.cliente.chave_seguranca, /^[a-z]+-[a-z]+-[a-z]+-\d{2}$/);
+  const g2 = await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: A, corpo: {} });
+  assert.notEqual(g2.dados.cliente.chave_seguranca, g1.dados.cliente.chave_seguranca);
+
+  const proc = await req('POST', '/api/processos', { cookie: A, corpo: { numero_cnj: '0000404-34.2022.8.17.0001', cliente_ids: [cli.id] } });
+  assert.equal(proc.status, 201, JSON.stringify(proc.dados));
+  const pid = proc.dados.processo.id;
+  const comCliente = await req('POST', `/api/processos/${pid}/links`, { cookie: A, corpo: { cliente_id: cli.id } });
+  const semCliente = await req('POST', `/api/processos/${pid}/links`, { cookie: A, corpo: {} });
+  assert.equal((await req('GET', `/api/publico/processo/${comCliente.dados.token}`)).dados.chave_seguranca, g2.dados.cliente.chave_seguranca);
+  // link sem cliente definido não mostra a chave de ninguém
+  assert.equal((await req('GET', `/api/publico/processo/${semCliente.dados.token}`)).dados.chave_seguranca, null);
+
+  assert.equal((await req('DELETE', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: A, corpo: {} })).dados.cliente.chave_seguranca, null);
+  assert.equal((await req('GET', `/api/publico/processo/${comCliente.dados.token}`)).dados.chave_seguranca, null);
+});
+
+// ---------- workflows: modelo de tarefas da rotina, com prazos contados e honorários ----------
+test('Workflows: criar, editar, prévia das datas, aplicar ao cliente e isolamento', async () => {
+  await escritorios();
+  const corpo = {
+    nome: 'Contratação de cliente', descricao: 'Do contrato ao protocolo',
+    honorario_centavos: 300000, honorario_descricao: 'Honorários iniciais', honorario_parcelas: 3,
+    etapas: [
+      { titulo: 'Assinar contrato e procuração', dias: 0 },
+      { titulo: 'Pedir documentos', dias: 2, dias_uteis: true },
+      { titulo: 'Protocolar', dias: 10, dias_uteis: false },
+    ],
+  };
+  const criado = await req('POST', '/api/workflows', { cookie: A, corpo });
+  assert.equal(criado.status, 201, JSON.stringify(criado.dados));
+  const w = criado.dados.workflow;
+  assert.deepEqual(w.etapas.map((e) => [e.ordem, e.titulo, e.dias, e.dias_uteis]), [[1, 'Assinar contrato e procuração', 0, true], [2, 'Pedir documentos', 2, true], [3, 'Protocolar', 10, false]]);
+  assert.equal(w.honorario_centavos, 300000);
+  // validação
+  assert.equal((await req('POST', '/api/workflows', { cookie: A, corpo: { nome: 'Vazio', etapas: [] } })).status, 400);
+  assert.equal((await req('POST', '/api/workflows', { cookie: A, corpo: { etapas: [{ titulo: 'x' }] } })).status, 400);
+
+  // prévia: início na sexta 05/06/2026. 0 dias = o próprio dia; 2 dias úteis = terça 09/06; 10 corridos = 15/06
+  const previa = await req('POST', `/api/workflows/${w.id}/previa`, { cookie: A, corpo: { inicio: '2026-06-05' } });
+  assert.deepEqual(previa.dados.etapas.map((e) => e.vencimento), ['2026-06-05', '2026-06-09', '2026-06-15']);
+
+  // aplicar a um cliente: três tarefas com as datas e o contrato de honorários
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Wanda Workflow' } })).dados.cliente;
+  const ap = await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: A, corpo: { inicio: '2026-06-05', cliente_id: cli.id } });
+  assert.equal(ap.status, 201, JSON.stringify(ap.dados));
+  assert.deepEqual(ap.dados.tarefas.map((t) => String(t.vencimento).slice(0, 10)), ['2026-06-05', '2026-06-09', '2026-06-15']);
+  assert.ok(ap.dados.honorario_id > 0);
+  assert.equal(ap.dados.aviso, null);
+  const ficha = await req('GET', `/api/clientes/${cli.id}`, { cookie: A });
+  assert.equal(ficha.dados.tarefas.length, 3);
+  const hon = await req('GET', `/api/honorarios?cliente=${cli.id}`, { cookie: A });
+  assert.equal(hon.status, 200);
+  assert.ok(JSON.stringify(hon.dados).includes('Honorários iniciais'));
+  // sem cliente: tarefas saem, honorários não, e a resposta avisa
+  const solto = await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: A, corpo: { inicio: '2026-06-05' } });
+  assert.equal(solto.dados.honorario_id, null);
+  assert.match(solto.dados.aviso, /escolha um cliente/);
+  // cliente de outro escritório não serve
+  const cliB = (await req('POST', '/api/clientes', { cookie: B, corpo: { nome: 'Cliente do Beta' } })).dados.cliente;
+  assert.equal((await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: A, corpo: { cliente_id: cliB.id } })).status, 400);
+
+  // editar troca as tarefas; a lista conta tarefas e aplicações
+  const ed = await req('PUT', `/api/workflows/${w.id}`, { cookie: A, corpo: { nome: 'Contratação', etapas: [{ titulo: 'Só uma', dias: 1 }] } });
+  assert.equal(ed.dados.workflow.etapas.length, 1);
+  assert.equal(ed.dados.workflow.honorario_centavos, null);
+  const lista = await req('GET', '/api/workflows', { cookie: A });
+  assert.deepEqual([lista.dados.workflows[0].nome, lista.dados.workflows[0].tarefas, lista.dados.workflows[0].aplicacoes], ['Contratação', 1, 2]);
+
+  // outro escritório não vê, não edita e não aplica
+  assert.equal((await req('GET', '/api/workflows', { cookie: B })).dados.workflows.length, 0);
+  assert.equal((await req('GET', `/api/workflows/${w.id}`, { cookie: B })).status, 404);
+  assert.equal((await req('PUT', `/api/workflows/${w.id}`, { cookie: B, corpo })).status, 404);
+  assert.equal((await req('POST', `/api/workflows/${w.id}/aplicar`, { cookie: B, corpo: {} })).status, 404);
+  // apagar tira da lista e mantém as tarefas já criadas
+  assert.equal((await req('DELETE', `/api/workflows/${w.id}`, { cookie: A, corpo: {} })).status, 200);
+  assert.equal((await req('GET', '/api/workflows', { cookie: A })).dados.workflows.length, 0);
+  assert.equal((await req('GET', `/api/clientes/${cli.id}`, { cookie: A })).dados.tarefas.length, 3);
+});
+
+// ---------- documentos do cliente: modelos com variáveis e logotipo ----------
+test('Documentos: modelos do cliente saem preenchidos com o cadastro, e o logotipo vai para o Word', async () => {
+  await escritorios();
+  const modelos = (await req('GET', '/api/pecas/modelos', { cookie: A })).dados.modelos.map((m) => m.id);
+  for (const id of ['padrao:procuracao', 'padrao:contrato-honorarios', 'padrao:declaracao-hipossuficiencia', 'padrao:declaracao-residencia', 'padrao:recibo-repasse']) assert.ok(modelos.includes(id), `falta o modelo ${id}`);
+
+  const cli0 = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Dora Documento', cpf_cnpj: '935.411.347-80', endereco: 'Rua das Flores, 10, Recife/PE', telefone: '(81) 3333-1111',
+    banco: 'Caixa', agencia: '0001', conta_bancaria: '12345-6', pix_tipo: 'email', pix_chave: 'Dora@Exemplo.test' } }));
+  assert.equal(cli0.status, 201, JSON.stringify(cli0.dados));
+  const cli = cli0.dados.cliente;
+  const recibo = await req('POST', '/api/pecas', { cookie: A, corpo: { modelo: 'padrao:recibo-repasse', cliente_id: cli.id } });
+  assert.equal(recibo.status, 201, JSON.stringify(recibo.dados));
+  const texto = JSON.stringify(recibo.dados.peca.conteudo);
+  assert.ok(texto.includes('DORA DOCUMENTO') && texto.includes('935.411.347-80') && texto.includes('Rua das Flores'));
+  assert.ok(texto.includes('dora@exemplo.test') && texto.includes('Caixa') && texto.includes('12345-6'));
+  // o que o cadastro não sabe fica pendente para a pessoa preencher
+  assert.ok(recibo.dados.pendentes.includes('valor_repasse'));
+  assert.ok(!recibo.dados.pendentes.includes('cliente.pix'));
+  const contrato = await req('POST', '/api/pecas', { cookie: A, corpo: { modelo: 'padrao:contrato-honorarios', cliente_id: cli.id } });
+  assert.equal(contrato.dados.peca.tipo, 'contrato');
+  assert.ok(contrato.dados.pendentes.includes('honorarios.valor'));
+  // cliente sem dados bancários: os campos do repasse ficam pendentes, não somem
+  const semBanco = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Sem Banco' } })).dados.cliente;
+  const r2 = await req('POST', '/api/pecas', { cookie: A, corpo: { modelo: 'padrao:recibo-repasse', cliente_id: semBanco.id } });
+  assert.ok(r2.dados.pendentes.includes('cliente.pix') && r2.dados.pendentes.includes('cliente.banco'));
+
+  // logotipo: só PNG ou JPEG de verdade, até 300 KB; entra no cabeçalho do .docx
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  assert.equal((await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: 'data:image/png;base64,QUJD' } })).status, 400);
+  assert.equal((await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' } })).status, 400);
+  const salvo = await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: `data:image/png;base64,${png}`, logo_largura_cm: 5 } });
+  assert.equal(salvo.status, 200, JSON.stringify(salvo.dados));
+  assert.equal(salvo.dados.config.logo_largura_cm, 5);
+  const docx = await fetch(`${base}/api/pecas/${recibo.dados.peca.id}/docx`, { headers: { Cookie: A } });
+  assert.equal(docx.status, 200);
+  const { lerZip } = await import('../src/pecas-doc.js');
+  const arquivos = lerZip(Buffer.from(await docx.arrayBuffer()));
+  const nomes = Array.isArray(arquivos) ? arquivos.map((a) => a[0] ?? a.nome) : Object.keys(arquivos);
+  assert.ok(nomes.includes('word/media/logo.png') && nomes.includes('word/_rels/header1.xml.rels'));
+  // tirar o logotipo
+  assert.equal((await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: '' } })).dados.config.logo, '');
+  // o outro escritório não ganha o logotipo de ninguém
+  assert.equal((await req('GET', '/api/pecas/config', { cookie: B })).dados.config.logo, '');
+});

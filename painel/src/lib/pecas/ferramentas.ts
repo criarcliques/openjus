@@ -15,6 +15,14 @@ export const ROTULOS_CAMPOS: Record<string, string> = {
   'cliente.qualificacao': 'Qualificação do cliente',
   'cliente.email': 'E-mail do cliente',
   'cliente.telefone': 'Telefone do cliente',
+  'cliente.pix': 'Chave PIX do cliente',
+  'cliente.banco': 'Banco do cliente',
+  'cliente.agencia': 'Agência do cliente',
+  'cliente.conta': 'Conta do cliente',
+  'cliente.titular': 'Titular da conta',
+  'honorarios.valor': 'Valor dos honorários',
+  'honorarios.forma': 'Forma de pagamento',
+  'valor_repasse': 'Valor repassado',
   'processo.numero': 'Número do processo',
   'processo.vara': 'Vara / juízo',
   'processo.tribunal': 'Tribunal',
@@ -37,7 +45,7 @@ export function rotuloCampo(chave: string): string {
 }
 /** Campos para o menu "Inserir campo" (os que o Rito sabe preencher e os mais comuns de preencher à mão). */
 export const CAMPOS_COMUNS = [
-  'cliente.nome', 'cliente.documento', 'cliente.endereco', 'processo.numero', 'processo.vara', 'processo.comarca',
+  'cliente.nome', 'cliente.documento', 'cliente.endereco', 'cliente.telefone', 'cliente.email', 'cliente.pix', 'processo.numero', 'processo.vara', 'processo.comarca',
   'parte_contraria', 'valor_causa', 'escritorio.cidade', 'advogado.nome', 'advogado.oab',
 ];
 
