@@ -16,6 +16,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@tesseract.js-data/por": "^1.0.0",
     "lucide-react": "^0.511.0",
     "pdfjs-dist": "^6.5.438",

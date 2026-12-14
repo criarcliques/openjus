@@ -63,6 +63,17 @@ export const OjImportar = base('Importar', <><rect x="4" y="4" width="16" height
 export const OjRaioX = marca('RaioX', 'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 7v2m4-3v3m4-2v2M8 15v2m4-2v3m4-3v2', 'M2 12h20');
 export const OjCalculo = marca('Calculo', 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM8 6h8M8 11h.2m3.8 0h.2m3.8 0h.2M8 15h.2m3.8 0h.2M8 18h.2m3.8 0h.2', 'M16 15v3');
 
+// ---------- Ferramentas de PDF (desenhados no mesmo traço do guia) ----------
+export const OjPdf = marca('Pdf', 'M6.5 2.5H14l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5ZM14 2.5V8h5', 'M8.5 13h7M8.5 16.5h4');
+export const OjPdfCapa = marca('PdfCapa', 'M6 3h12a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 6 3ZM8.5 17h7M8.5 13.5h4', 'M8.5 6.5h4v3.5h-4Z');
+export const OjPdfComprimir = marca('PdfComprimir', 'M4 4l5.5 5.5M9.5 5v4.5H5M20 20l-5.5-5.5M14.5 19v-4.5H19', 'M4 20l5-5M20 4l-5 5');
+export const OjPdfDividir = marca('PdfDividir', 'M5 9V4.5A1.5 1.5 0 0 1 6.5 3H14l5 5v1M14 3v5h5M19 16v3.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V16', 'M2.5 12.5h3M8 12.5h3M13.5 12.5h3M19 12.5h2.5');
+export const OjPdfImagem = marca('PdfImagem', 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3.5 17l4.5-4.5 4 4 3-3 5.5 5.5', 'M10 8.75a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0');
+export const OjPdfJuntar = marca('PdfJuntar', 'M12 3l9 4.5-9 4.5-9-4.5ZM3 12l9 4.5 9-4.5', 'M3 16.5 12 21l9-4.5');
+export const OjPdfSenha = marca('PdfSenha', 'M7 10V7a5 5 0 0 1 9.6-2M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z', 'M12 14v3');
+export const OjPdfProteger = marca('PdfProteger', 'M7 10V7a5 5 0 1 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z', 'M9 15.5l2 2 4-4');
+export const OjPdfTipos = marca('PdfTipos', 'M5 12V4.5A1.5 1.5 0 0 1 6.5 3H14l5 5v3M14 3v5h5M5 16v3.5A1.5 1.5 0 0 0 6.5 21H11', 'M17.5 13q0 4-4 4 4 0 4 4 0-4 4-4-4 0-4-4Z', true);
+
 // ---------- do guia, sem tela própria no menu (usados dentro das telas) ----------
 export const OjPortal = marca('Portal', 'M4 20V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15M9 16V9l6-2v9', 'M3 21l12-5-6 5H3Z', true);
 export const OjInfinito = marca('Infinito', 'M12 12C9.5 8.5 8.4 7 6 7a5 5 0 1 0 0 10c4.6 0 7.4-10 12-10a5 5 0 1 1 0 10c-2.4 0-3.5-1.5-6-5', 'M10.4 14.1l3.2-4.2');
