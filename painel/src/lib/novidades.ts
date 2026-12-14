@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Painel de atividades',
+    resumo: 'Uma barra de filtros só, visões salvas, pauta da semana, aba de concluídas e os papéis de executor, revisor e interessado.',
+    tela: 'atividades',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Etiquetas e campos do escritório',
     resumo: 'Etiquete clientes e processos, filtre a lista por cor e crie os campos que o seu escritório controla.',
     tela: 'clientes',
