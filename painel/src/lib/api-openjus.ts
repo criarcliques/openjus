@@ -244,3 +244,21 @@ export const raioXApi = {
   apagarValores: (numero_cnj: string) => api<unknown>(`/api/raio-x/valores/${numero_cnj.replace(/\D/g, '')}`, { method: 'DELETE', body: {} }),
   resultado: (ids: number[]) => api<ResultadoRX>(`/api/raio-x/resultado${ids.length ? `?oabs=${ids.join(',')}` : ''}`),
 };
+
+// ---------- workflows ----------
+export interface EtapaWorkflow { id?: number; ordem?: number; titulo: string; descricao?: string | null; dias: number; dias_uteis: boolean }
+export interface Workflow {
+  id: number; nome: string; descricao: string | null; honorario_descricao: string | null; honorario_centavos: number | null; honorario_parcelas: number;
+  tarefas?: number; aplicacoes?: number; etapas?: EtapaWorkflow[];
+}
+export type CorpoWorkflow = Pick<Workflow, 'nome' | 'descricao' | 'honorario_descricao' | 'honorario_centavos' | 'honorario_parcelas'> & { etapas: EtapaWorkflow[] };
+export const workflowsApi = {
+  listar: () => api<{ workflows: Workflow[] }>('/api/workflows'),
+  abrir: (id: number) => api<{ workflow: Workflow }>(`/api/workflows/${id}`),
+  criar: (dados: CorpoWorkflow) => api<{ workflow: Workflow }>('/api/workflows', { method: 'POST', body: dados }),
+  salvar: (id: number, dados: CorpoWorkflow) => api<{ workflow: Workflow }>(`/api/workflows/${id}`, { method: 'PUT', body: dados }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/workflows/${id}`, { method: 'DELETE', body: {} }),
+  previa: (id: number, inicio: string) => api<{ inicio: string; etapas: Array<{ titulo: string; dias: number; dias_uteis: boolean; vencimento: string }> }>(`/api/workflows/${id}/previa`, { method: 'POST', body: { inicio } }),
+  aplicar: (id: number, dados: { inicio: string; cliente_id?: number | null; processo_id?: number | null; responsavel_id?: number | null; criar_honorario?: boolean }) =>
+    api<{ aplicacao_id: number; tarefas: Array<{ id: number; titulo: string; vencimento: string }>; honorario_id: number | null; aviso: string | null }>(`/api/workflows/${id}/aplicar`, { method: 'POST', body: dados }),
+};

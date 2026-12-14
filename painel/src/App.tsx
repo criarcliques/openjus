@@ -47,9 +47,10 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import {
-  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
+import { PaginaWorkflows } from './pages/Workflows';
 import { PaginaRaioX } from './pages/RaioX';
 import { PaginaCalculos } from './pages/Calculos';
 import { PaginaFunil } from './pages/Funil';
@@ -95,6 +96,7 @@ const MENU: ItemMenu[] = [
   { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: OjAssistente, visivel: () => true },
   { id: 'agenda', rotulo: 'Agenda', grupo: 'atendimento', icone: OjAgenda, visivel: () => true },
   { id: 'quadro', rotulo: 'Quadro', grupo: 'atendimento', icone: OjQuadro, visivel: () => true },
+  { id: 'workflows', rotulo: 'Workflows', grupo: 'atendimento', icone: OjWorkflow, visivel: (s) => s.permissoes.juridico },
   { id: 'funil', rotulo: 'Funil', grupo: 'atendimento', icone: OjFunil, visivel: () => true },
   { id: 'clientes', rotulo: 'Clientes', grupo: 'atendimento', icone: OjClientes, visivel: () => true },
   { id: 'importar', rotulo: 'Importar planilha', grupo: 'atendimento', icone: OjImportar, visivel: (s) => s.permissoes.juridico },
@@ -138,7 +140,7 @@ const MENU: ItemMenu[] = [
 // da busca ⌘K (a API recusa de qualquer jeito: api/src/cargos.js). Configurações fica sempre (tem "Minha conta").
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
-  quadro: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', caixa: 'financeiro',
+  quadro: 'agenda', workflows: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', caixa: 'financeiro',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
   processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
   financeiro: 'financeiro', honorarios: 'financeiro', horas: 'financeiro', despesas: 'financeiro', faturamento: 'financeiro',
@@ -164,7 +166,7 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
     { id: 'whatsapp', rotulo: 'WhatsApp' }, { id: 'assistente' },
   ],
   agenda: [
-    { id: 'agenda', rotulo: 'Calendário' }, { id: 'quadro' },
+    { id: 'agenda', rotulo: 'Calendário' }, { id: 'quadro' }, { id: 'workflows' },
   ],
   clientes: [
     { id: 'clientes', rotulo: 'Visão geral' },
@@ -1216,6 +1218,7 @@ export function App() {
               {secao === 'intimacoes' && <Pagina><PaginaIntimacoes sessao={sessao} buscaGlobal={busca} /></Pagina>}
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
               {secao === 'quadro' && <PaginaQuadro sessao={sessao} onAtualizarResumo={atualizarResumo} />}
+              {secao === 'workflows' && <PaginaWorkflows sessao={sessao} />}
               {secao === 'assinaturas' && <PaginaAssinaturas />}
               {secao === 'funil' && <PaginaFunil sessao={sessao} onAtualizarResumo={atualizarResumo} />}
               {secao === 'importar' && <PaginaImportar />}

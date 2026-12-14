@@ -33,6 +33,7 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
   radar: 'O que pede atenção hoje: prazos, audiências e publicações.',
   agenda: 'Compromissos, audiências e tarefas no calendário.',
   quadro: 'Tarefas em colunas, arrastando de uma etapa para a outra.',
+  workflows: 'Modelos de tarefas de cada rotina, com os prazos já contados.',
   prazos: 'Sua lista de prazos e tarefas, do mais urgente ao mais distante.',
   intimacoes: 'Publicações e intimações que chegaram, já com o prazo sugerido.',
   whatsapp: 'Conversas com clientes, com áudio transcrito e resposta sugerida.',
@@ -71,7 +72,7 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
 };
 
 const SECOES: Array<{ titulo: string; ids: SecaoDestino[] }> = [
-  { titulo: 'Meu dia', ids: ['radar', 'agenda', 'prazos', 'quadro', 'intimacoes', 'whatsapp'] },
+  { titulo: 'Meu dia', ids: ['radar', 'agenda', 'prazos', 'quadro', 'workflows', 'intimacoes', 'whatsapp'] },
   { titulo: 'Clientes e atendimento', ids: ['clientes', 'contatos', 'funil', 'assistente', 'campanhas', 'importar'] },
   { titulo: 'Processos e peças', ids: ['processos', 'pecas', 'peticoes', 'jurisprudencia', 'calculos', 'creditos', 'automacao'] },
   { titulo: 'Documentos e assinatura', ids: ['documentos', 'assinaturas', 'cofre'] },

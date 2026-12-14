@@ -23,6 +23,7 @@ const marca = (nome: string, linhas: string, sinal: string, cheio = false) =>
 const no = (cx: number, cy: number, r = 2) => <circle cx={cx} cy={cy} r={r} fill={A} stroke="none" />;
 
 export const OjInicio = base('Inicio', <><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" stroke={A} /></>);
+export const OjWorkflow = base('Workflow', <><rect x="3.5" y="3.5" width="7" height="5" rx="1.5" /><rect x="13.5" y="9.5" width="7" height="5" rx="1.5" /><rect x="3.5" y="15.5" width="7" height="5" rx="1.5" stroke={A} /><path d="M10.5 6h3a3.5 3.5 0 0 1 3.5 3.5M17 14.5A3.5 3.5 0 0 1 13.5 18h-3" /></>);
 export const OjRadar = marca('Radar', 'M20.5 8a9.4 9.4 0 1 1-5-5M17.3 11a5.4 5.4 0 1 1-4.5-4.4', 'M12 12l8-8');
 export const OjConversa = marca('Conversa', 'M21 11.5a9 9 0 0 1-13 8L3 21l1.5-5A9 9 0 1 1 21 11.5ZM8 10h8', 'M8 14h5');
 export const OjAssistente = base('Assistente', <><rect x="4.5" y="8" width="15" height="11" rx="3.5" /><path d="M12 8V5.2" /><path d="M9.2 13.2v1.2M14.8 13.2v1.2" /><path d="M2.5 12.5v2.5M21.5 12.5v2.5" />{no(12, 3.8, 1.9)}</>);

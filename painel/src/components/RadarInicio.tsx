@@ -28,6 +28,7 @@ export type SecaoDestino =
   | 'inicio'
   | 'radar'
   | 'quadro'
+  | 'workflows'
   | 'assinaturas'
   | 'cofre'
   | 'automacao'
