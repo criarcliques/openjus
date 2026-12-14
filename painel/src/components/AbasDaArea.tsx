@@ -26,6 +26,7 @@ export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   // pastas do menu: telas que eram itens soltos e passaram a morar dentro de uma área
   assistente: 'whatsapp',
   quadro: 'agenda',
+  atividades: 'agenda',
   workflows: 'agenda',
   funil: 'clientes',
   assinaturas: 'clientes',

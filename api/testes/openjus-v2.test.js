@@ -572,3 +572,56 @@ test('Campos personalizados: definir, preencher com validação, buscar o client
   assert.equal((await req('DELETE', `/api/campos/${nb.id}`, { cookie: A, corpo: {} })).status, 200);
   assert.equal((await req('GET', '/api/campos?entidade=cliente', { cookie: A })).dados.campos.length, 2);
 });
+
+// ---------- painel de atividades: papéis e visões salvas ----------
+test('Atividades: executor, revisor e interessado; quem não é do jurídico só vê as suas; visões salvas por pessoa', async () => {
+  await escritorios();
+  const sec = await req('POST', '/api/equipe', { cookie: A, corpo: { nome: 'Rita Recepção', email: 'rita.atividades@alfa.test', papel: 'secretaria' } });
+  assert.equal(sec.status, 201, JSON.stringify(sec.dados));
+  const ritaId = sec.dados.usuario?.id ?? sec.dados.membro?.id ?? sec.dados.id;
+  assert.ok(ritaId, JSON.stringify(sec.dados));
+  const R = (await req('POST', '/api/auth/entrar', { corpo: { email: 'rita.atividades@alfa.test', senha: sec.dados.senha_provisoria } })).cookie;
+
+  const t1 = (await req('POST', '/api/tarefas', { cookie: A, corpo: { titulo: 'Atividade da dona', vencimento: '2026-06-01' } })).dados.tarefa;
+  const t2 = (await req('POST', '/api/tarefas', { cookie: A, corpo: { titulo: 'Atividade com revisão', vencimento: '2026-06-02' } })).dados.tarefa;
+  const t3 = (await req('POST', '/api/tarefas', { cookie: A, corpo: { titulo: 'Atividade acompanhada' } })).dados.tarefa;
+  // revisor e interessados
+  const p2 = await req('PUT', `/api/tarefas/${t2.id}/papeis`, { cookie: A, corpo: { revisor_id: ritaId } });
+  assert.equal(p2.status, 200, JSON.stringify(p2.dados));
+  assert.equal(p2.dados.revisor_id, ritaId);
+  assert.deepEqual((await req('PUT', `/api/tarefas/${t3.id}/papeis`, { cookie: A, corpo: { interessados: [ritaId, ritaId] } })).dados.interessados, [ritaId]);
+  // pessoa de fora do escritório não entra
+  assert.equal((await req('PUT', `/api/tarefas/${t3.id}/papeis`, { cookie: A, corpo: { revisor_id: 999999 } })).status >= 400, true);
+
+  const todas = (await req('GET', '/api/atividades', { cookie: A })).dados;
+  assert.equal(todas.ve_todas, true);
+  const minha = (id) => todas.tarefas.find((t) => t.id === id);
+  assert.equal(minha(t2.id).revisor_nome, 'Rita Recepção');
+  assert.deepEqual(minha(t3.id).interessados, [ritaId]);
+  assert.ok(minha(t1.id));
+
+  // a secretária vê a que revisa e a que acompanha, não a que é só da dona
+  const dela = (await req('GET', '/api/atividades', { cookie: R })).dados;
+  assert.equal(dela.ve_todas, false);
+  const idsDela = dela.tarefas.map((t) => t.id);
+  assert.ok(idsDela.includes(t2.id) && idsDela.includes(t3.id) && !idsDela.includes(t1.id));
+  // e não mexe nos papéis de tarefa em que não tem papel de executor ou revisor
+  assert.equal((await req('PUT', `/api/tarefas/${t1.id}/papeis`, { cookie: R, corpo: { interessados: [ritaId] } })).status, 403);
+
+  // concluída continua na lista (aba Concluídas), com a data
+  await req('POST', `/api/tarefas/${t1.id}/concluir`, { cookie: A, corpo: {} });
+  const depois = (await req('GET', '/api/atividades', { cookie: A })).dados.tarefas.find((t) => t.id === t1.id);
+  assert.equal(depois.situacao, 'concluida');
+  assert.ok(depois.concluida_em);
+
+  // visões salvas: de cada pessoa
+  const v = await req('POST', '/api/atividades/visoes', { cookie: A, corpo: { nome: 'Minhas revisões', filtros: { papel: 'revisor', pessoa: 'eu' } } });
+  assert.equal(v.status, 201);
+  assert.deepEqual((await req('GET', '/api/atividades/visoes', { cookie: A })).dados.visoes.map((x) => [x.nome, x.filtros.papel]), [['Minhas revisões', 'revisor']]);
+  assert.equal((await req('GET', '/api/atividades/visoes', { cookie: R })).dados.visoes.length, 0);
+  assert.equal((await req('DELETE', `/api/atividades/visoes/${v.dados.visao.id}`, { cookie: R, corpo: {} })).status, 404);
+  assert.equal((await req('DELETE', `/api/atividades/visoes/${v.dados.visao.id}`, { cookie: A, corpo: {} })).status, 200);
+  // o outro escritório não vê nada disso
+  assert.equal((await req('GET', '/api/atividades', { cookie: B })).dados.tarefas.some((t) => [t1.id, t2.id, t3.id].includes(t.id) && t.titulo.startsWith('Atividade')), false);
+  assert.equal((await req('PUT', `/api/tarefas/${t2.id}/papeis`, { cookie: B, corpo: { revisor_id: null } })).status, 404);
+});

@@ -120,6 +120,7 @@ const REGRAS = [
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],
   [/^\/api\/workflows(\/|$)/, 'agenda'],
+  [/^\/api\/atividades(\/|$)/, 'agenda'],
   // etiquetas e campos personalizados seguem o módulo do item; a lista de etiquetas e de campos é livre
   [/^\/api\/(etiquetas\/de|campos\/valores)\/cliente(\/|$)/, 'clientes'],
   [/^\/api\/(etiquetas\/de|campos\/valores)\/processo(\/|$)/, 'processos'],

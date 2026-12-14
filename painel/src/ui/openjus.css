@@ -646,3 +646,42 @@ html.tema-escuro .oj-etiqueta-menu { background: #232A34; }
 .oj-etiqueta-cores button[data-cor='areia'] { background: #BFAE8A; }
 .oj-etiqueta-cores button[data-ativa='true'] { box-shadow: 0 0 0 2px var(--oj-white), 0 0 0 4px var(--sl-tinta); }
 .oj-etiqueta-erro { font-size: 12px; color: var(--oj-danger); }
+
+/* ---------- painel de atividades ---------- */
+.oj-atv-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.oj-atv-pessoa { display: inline-flex; align-items: center; gap: 6px; color: var(--sl-suave); }
+.oj-atv-visoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.oj-atv-visao { display: inline-flex; align-items: center; border-radius: 999px; background: var(--oj-amber-soft); color: #5C3F00; font-size: 12px; font-weight: 600; }
+html.tema-escuro .oj-atv-visao { background: rgba(245, 173, 40, 0.16); color: var(--oj-amber); }
+.oj-atv-visao button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 4px 4px 10px; cursor: pointer; }
+.oj-atv-visao button + button { padding: 4px 8px 4px 2px; opacity: 0.6; }
+.oj-atv-visao button + button:hover { opacity: 1; }
+.oj-atv-abas { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 16px; background: var(--sl-grupo); width: fit-content; max-width: 100%; }
+.oj-atv-abas button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 12px; font-size: 13px; font-weight: 500; color: var(--sl-suave); cursor: pointer; }
+.oj-atv-abas button span { font-size: 11.5px; font-variant-numeric: tabular-nums; padding: 0 6px; border-radius: 999px; background: var(--sl-linha); }
+.oj-atv-abas button[data-ativa='true'] { background: var(--sl-interno); color: var(--sl-tinta); box-shadow: 0 1px 2px rgba(23, 28, 35, 0.08); }
+.oj-atv-abas button[data-urgente='true'] span { background: var(--oj-danger); color: #fff; }
+.oj-atv-nova { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 46px; border-radius: 14px; background: var(--sl-interno); box-shadow: 0 0 0 1px var(--sl-linha); }
+.oj-atv-nova:focus-within { box-shadow: 0 0 0 2px var(--oj-amber); }
+.oj-atv-nova input { background: transparent; outline: none; font-size: 14px; color: var(--sl-tinta); }
+.oj-atv-nova input:first-of-type { flex: 1; min-width: 0; }
+.oj-atv-nova input[type='date'] { font-size: 12.5px; color: var(--sl-suave); }
+.oj-atv-dia h2 { display: flex; align-items: baseline; gap: 8px; margin: 4px 6px 8px; font-size: 14px; font-weight: 600; text-transform: capitalize; }
+.oj-atv-dia h2 span { font-size: 12px; font-weight: 400; color: var(--sl-suave); font-family: var(--oj-mono); }
+.oj-atv-dia h2 em { font-style: normal; font-size: 11.5px; padding: 0 7px; border-radius: 999px; background: var(--sl-linha); color: var(--sl-suave); }
+.oj-atv-item + .oj-atv-item { border-top: 1px solid var(--sl-linha); }
+.oj-atv-linha { display: flex; align-items: center; gap: 12px; padding: 11px 0; min-width: 0; }
+.oj-atv-check { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--k-grafite-claro, #c9c6bf); color: transparent; cursor: pointer; transition: all 0.15s ease; }
+.oj-atv-check:hover { color: var(--oj-success); box-shadow: inset 0 0 0 1.5px var(--oj-success); }
+.oj-atv-check[data-feita='true'] { background: var(--oj-success); box-shadow: none; color: #fff; }
+.oj-atv-corpo { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; cursor: pointer; }
+.oj-atv-corpo b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oj-atv-corpo small { font-size: 12.5px; color: var(--sl-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oj-atv-item[data-aberta='true'] .oj-atv-corpo b, .oj-atv-item[data-aberta='true'] .oj-atv-corpo small { white-space: normal; }
+.oj-atv-detalhe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 0 16px 36px; }
+.oj-atv-acompanha, .oj-atv-etq { grid-column: 1 / -1; }
+.oj-atv-acompanha > span { display: block; font-size: 12px; color: var(--sl-suave); margin-bottom: 6px; }
+.oj-atv-acompanha > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.oj-atv-acompanha button { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; background: var(--k-campo); cursor: pointer; }
+.oj-atv-acompanha button[data-ativo='true'] { background: var(--sl-tinta); color: var(--sl-interno); }
+@media (max-width: 760px) { .oj-atv-detalhe { grid-template-columns: 1fr; padding-left: 0; } }

@@ -51,6 +51,7 @@ import {
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
 import { PaginaWorkflows } from './pages/Workflows';
+import { PaginaAtividades } from './pages/Atividades';
 import { PaginaRaioX } from './pages/RaioX';
 import { PaginaCalculos } from './pages/Calculos';
 import { PaginaFunil } from './pages/Funil';
@@ -96,6 +97,7 @@ const MENU: ItemMenu[] = [
   { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: OjAssistente, visivel: () => true },
   { id: 'agenda', rotulo: 'Agenda', grupo: 'atendimento', icone: OjAgenda, visivel: () => true },
   { id: 'quadro', rotulo: 'Quadro', grupo: 'atendimento', icone: OjQuadro, visivel: () => true },
+  { id: 'atividades', rotulo: 'Atividades', grupo: 'atendimento', icone: OjPrazo, visivel: () => true },
   { id: 'workflows', rotulo: 'Workflows', grupo: 'atendimento', icone: OjWorkflow, visivel: (s) => s.permissoes.juridico },
   { id: 'funil', rotulo: 'Funil', grupo: 'atendimento', icone: OjFunil, visivel: () => true },
   { id: 'clientes', rotulo: 'Clientes', grupo: 'atendimento', icone: OjClientes, visivel: () => true },
@@ -140,7 +142,7 @@ const MENU: ItemMenu[] = [
 // da busca ⌘K (a API recusa de qualquer jeito: api/src/cargos.js). Configurações fica sempre (tem "Minha conta").
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
-  quadro: 'agenda', workflows: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', caixa: 'financeiro',
+  quadro: 'agenda', atividades: 'agenda', workflows: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', caixa: 'financeiro',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
   processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
   financeiro: 'financeiro', honorarios: 'financeiro', horas: 'financeiro', despesas: 'financeiro', faturamento: 'financeiro',
@@ -166,7 +168,7 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
     { id: 'whatsapp', rotulo: 'WhatsApp' }, { id: 'assistente' },
   ],
   agenda: [
-    { id: 'agenda', rotulo: 'Calendário' }, { id: 'quadro' }, { id: 'workflows' },
+    { id: 'agenda', rotulo: 'Calendário' }, { id: 'atividades' }, { id: 'quadro' }, { id: 'workflows' },
   ],
   clientes: [
     { id: 'clientes', rotulo: 'Visão geral' },
@@ -1218,6 +1220,7 @@ export function App() {
               {secao === 'intimacoes' && <Pagina><PaginaIntimacoes sessao={sessao} buscaGlobal={busca} /></Pagina>}
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
               {secao === 'quadro' && <PaginaQuadro sessao={sessao} onAtualizarResumo={atualizarResumo} />}
+              {secao === 'atividades' && <PaginaAtividades sessao={sessao} />}
               {secao === 'workflows' && <PaginaWorkflows sessao={sessao} />}
               {secao === 'assinaturas' && <PaginaAssinaturas />}
               {secao === 'funil' && <PaginaFunil sessao={sessao} onAtualizarResumo={atualizarResumo} />}

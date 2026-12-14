@@ -282,3 +282,25 @@ export const camposApi = {
   criar: (dados: { entidade: 'cliente' | 'processo'; nome: string; tipo: CampoPersonalizado['tipo']; opcoes?: string[] }) => api<{ campo: CampoPersonalizado }>('/api/campos', { method: 'POST', body: dados }),
   apagar: (id: number) => api<{ ok: true }>(`/api/campos/${id}`, { method: 'DELETE', body: {} }),
 };
+
+// ---------- painel de atividades ----------
+export interface Atividade {
+  id: number; titulo: string; descricao: string | null; vencimento: string | null; situacao: 'aberta' | 'concluida'; concluida_em: string | null; criado_em: string;
+  responsavel_id: number | null; responsavel_nome: string | null; revisor_id: number | null; revisor_nome: string | null;
+  cliente_id: number | null; cliente_nome: string | null; processo_id: number | null; numero_cnj: string | null;
+  interessados: number[]; etiquetas: number[];
+}
+export type PapelAtividade = 'qualquer' | 'executor' | 'revisor' | 'interessado';
+export interface FiltrosAtividades { busca?: string; pessoa?: string; papel?: PapelAtividade; etiqueta?: number | null; aba?: string }
+export interface VisaoAtividades { id: number; nome: string; filtros: FiltrosAtividades }
+export const atividadesApi = {
+  listar: () => api<{ tarefas: Atividade[]; dias_concluidas: number; ve_todas: boolean }>('/api/atividades'),
+  criar: (dados: { titulo: string; vencimento?: string | null; responsavel_id?: number | null }) => api<{ tarefa: { id: number } }>('/api/tarefas', { method: 'POST', body: dados }),
+  concluir: (id: number) => api<unknown>(`/api/tarefas/${id}/concluir`, { method: 'POST', body: {} }),
+  reabrir: (id: number) => api<unknown>(`/api/tarefas/${id}/reabrir`, { method: 'POST', body: {} }),
+  editar: (id: number, dados: { vencimento?: string | null; responsavel_id?: number | null; titulo?: string }) => api<unknown>(`/api/tarefas/${id}`, { method: 'PATCH', body: dados }),
+  papeis: (id: number, dados: { revisor_id?: number | null; interessados?: number[] }) => api<{ revisor_id: number | null; interessados: number[] }>(`/api/tarefas/${id}/papeis`, { method: 'PUT', body: dados }),
+  visoes: () => api<{ visoes: VisaoAtividades[] }>('/api/atividades/visoes'),
+  salvarVisao: (nome: string, filtros: FiltrosAtividades) => api<{ visao: VisaoAtividades }>('/api/atividades/visoes', { method: 'POST', body: { nome, filtros } }),
+  apagarVisao: (id: number) => api<{ ok: true }>(`/api/atividades/visoes/${id}`, { method: 'DELETE', body: {} }),
+};
