@@ -1157,9 +1157,26 @@ function Formato({ config, padrao, podeFormatar, onSalvar }: { config: ConfigPec
       <Campo rotulo="Cidade (para o fecho)"><input className={entrada} value={c.cidade} maxLength={80} onChange={(e) => setC({ ...c, cidade: e.target.value })} /></Campo>
       <Campo rotulo="Cabeçalho (timbrado)"><input className={entrada} value={c.cabecalho} maxLength={300} onChange={(e) => setC({ ...c, cabecalho: e.target.value })} /></Campo>
       <Campo rotulo="Rodapé"><input className={entrada} value={c.rodape} maxLength={300} onChange={(e) => setC({ ...c, rodape: e.target.value })} /></Campo>
+      <div className="grid gap-1.5 text-[11px] font-medium text-neutral-600">
+        Logotipo do escritório
+        <div className="flex flex-wrap items-center gap-2">
+          {c.logo ? <img src={c.logo} alt="Logotipo do escritório" className="h-10 max-w-[140px] rounded-md border border-black/10 bg-white object-contain p-1" /> : <span className="text-neutral-400 font-normal">Nenhum. Sai no cabeçalho do Word e no alto do PDF.</span>}
+          <label className={`${botaoSecundario} cursor-pointer`}>
+            {c.logo ? 'Trocar' : 'Escolher imagem'}
+            <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => {
+              const f = e.target.files?.[0]; e.target.value = '';
+              if (!f) return;
+              if (f.size > 300 * 1024) { window.alert('O logotipo passa de 300 KB. Reduza a imagem e tente de novo.'); return; }
+              const l = new FileReader(); l.onload = () => setC((a) => ({ ...a, logo: String(l.result) })); l.readAsDataURL(f);
+            }} />
+          </label>
+          {c.logo && <button type="button" className={botaoSecundario} onClick={() => setC({ ...c, logo: '' })}>Tirar</button>}
+          {c.logo && <label className="flex items-center gap-1 font-normal">Largura (cm)<input className={`${entrada} !w-16`} type="number" min={1.5} max={10} step={0.5} value={c.logo_largura_cm ?? 4} onChange={(e) => setC({ ...c, logo_largura_cm: num(e.target.value) })} /></label>}
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="submit" className={botaoPrimario}>Salvar formatação</button>
-        <button type="button" className={botaoSecundario} onClick={() => void onSalvar({ ...padrao, cidade: c.cidade, cabecalho: c.cabecalho, rodape: c.rodape })}>Voltar ao padrão ABNT</button>
+        <button type="button" className={botaoSecundario} onClick={() => void onSalvar({ ...padrao, cidade: c.cidade, cabecalho: c.cabecalho, rodape: c.rodape, logo: c.logo, logo_largura_cm: c.logo_largura_cm })}>Voltar ao padrão ABNT</button>
       </div>
     </form>
   );

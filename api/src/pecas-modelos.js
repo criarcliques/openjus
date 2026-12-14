@@ -3,6 +3,7 @@
 //
 // Campos: escritorio.nome · escritorio.cidade · data · data_extenso · advogado.nome · advogado.oab
 //         cliente.nome · cliente.documento · cliente.endereco · cliente.qualificacao
+//         cliente.cpf · cliente.telefone · cliente.email · cliente.pix · cliente.banco · cliente.agencia · cliente.conta · cliente.titular
 //         processo.numero · processo.vara · processo.classe · processo.tribunal · parte_contraria · valor_causa
 
 const t = (x, extra = {}) => ({ x, ...extra });
@@ -102,6 +103,78 @@ export const MODELOS_PADRAO = [
       p(t('OUTORGADO(A): ', { n: true }), '{{advogado.nome}}, advogado(a) inscrito(a) na OAB sob o nº {{advogado.oab}}, integrante do escritório {{escritorio.nome}}.'),
       p(t('PODERES: ', { n: true }), 'os da cláusula ad judicia et extra, para o foro em geral, em qualquer juízo, instância ou tribunal, podendo propor as ações competentes e defender o(a) outorgante nas contrárias, seguindo umas e outras até o final, e ainda os poderes especiais para receber citação, confessar, reconhecer a procedência do pedido, transigir, desistir, renunciar ao direito sobre o qual se funda a ação, receber, dar quitação, firmar compromisso e assinar declaração de hipossuficiência econômica (CPC, art. 105), podendo substabelecer, com ou sem reserva de poderes.'),
       p(t('FINALIDADE: ', { n: true }), '[descreva a finalidade, se específica].'),
+      vazio(),
+      pAlinhado('direita', '{{escritorio.cidade}}, {{data_extenso}}.'),
+      vazio(), vazio(),
+      pAlinhado('centro', '______________________________________\n{{cliente.nome}}'),
+    ] },
+  },
+
+  // ---------- documentos do cliente: saem preenchidos com o cadastro (Clientes › Gerar documento) ----------
+  {
+    id: 'padrao:contrato-honorarios', nome: 'Contrato de honorários advocatícios', tipo: 'contrato',
+    descricao: 'Objeto, honorários, despesas, destaque dos honorários (Lei 8.906/1994, art. 22, § 4º) e foro.',
+    conteudo: { versao: 1, blocos: [
+      pAlinhado('centro', t('CONTRATO DE PRESTAÇÃO DE SERVIÇOS ADVOCATÍCIOS', { n: true })),
+      vazio(),
+      p(t('CONTRATANTE: ', { n: true }), '{{cliente.qualificacao}}.'),
+      p(t('CONTRATADO(A): ', { n: true }), '{{advogado.nome}}, advogado(a) inscrito(a) na OAB sob o nº {{advogado.oab}}, integrante do escritório {{escritorio.nome}}.'),
+      p('As partes ajustam o que segue.'),
+      p(t('Cláusula 1ª (objeto). ', { n: true }), 'O(a) contratado(a) prestará serviços advocatícios ao(à) contratante para [descreva o serviço: a ação, o requerimento ou a consultoria], em todas as instâncias em que se fizer necessário, salvo ajuste em contrário.'),
+      p(t('Cláusula 2ª (honorários). ', { n: true }), 'Pelos serviços, o(a) contratante pagará honorários de R$ {{honorarios.valor}}, da seguinte forma: {{honorarios.forma}}. [Se houver honorários de êxito, indique o percentual e a base de cálculo.]'),
+      p(t('Cláusula 3ª (honorários de sucumbência). ', { n: true }), 'Os honorários de sucumbência pertencem ao(à) advogado(a) (Lei 8.906/1994, art. 23) e não se confundem com os contratados.'),
+      p(t('Cláusula 4ª (destaque). ', { n: true }), 'O(a) contratante autoriza que os honorários contratados sejam destacados e pagos diretamente ao(à) contratado(a), por dedução da quantia a ser recebida, mediante a juntada deste contrato aos autos (Lei 8.906/1994, art. 22, § 4º).'),
+      p(t('Cláusula 5ª (despesas). ', { n: true }), 'Custas, taxas, perícias, cópias, deslocamentos e demais despesas do caso correm por conta do(a) contratante, mediante prestação de contas.'),
+      p(t('Cláusula 6ª (deveres). ', { n: true }), 'O(a) contratante fornecerá os documentos e as informações necessárias e manterá o cadastro atualizado. O(a) contratado(a) informará o andamento do caso e não garante resultado: a obrigação é de meio.'),
+      p(t('Cláusula 7ª (segurança). ', { n: true }), 'O escritório não pede depósito, PIX ou código por telefone ou mensagem sem confirmar a chave de segurança combinada com o(a) contratante. Na dúvida, o(a) contratante deve falar com o escritório pelos canais deste contrato.'),
+      p(t('Cláusula 8ª (rescisão). ', { n: true }), 'O contrato pode ser rescindido por qualquer das partes, por escrito, sendo devidos os honorários proporcionais ao trabalho realizado.'),
+      p(t('Cláusula 9ª (foro). ', { n: true }), 'Fica eleito o foro de {{escritorio.cidade}} para as questões deste contrato.'),
+      vazio(),
+      pAlinhado('direita', '{{escritorio.cidade}}, {{data_extenso}}.'),
+      vazio(), vazio(),
+      pAlinhado('centro', '______________________________________\n{{cliente.nome}}'),
+      vazio(),
+      pAlinhado('centro', '______________________________________\n{{advogado.nome}}\nOAB {{advogado.oab}}'),
+    ] },
+  },
+  {
+    id: 'padrao:declaracao-hipossuficiencia', nome: 'Declaração de hipossuficiência', tipo: 'outro',
+    descricao: 'Para o pedido de gratuidade da justiça (CPC, arts. 98 e 99).',
+    conteudo: { versao: 1, blocos: [
+      pAlinhado('centro', t('DECLARAÇÃO DE HIPOSSUFICIÊNCIA ECONÔMICA', { n: true })),
+      vazio(),
+      p('{{cliente.qualificacao}}, declara, para os fins dos arts. 98 e 99 do Código de Processo Civil, que não tem condições de pagar as custas, as despesas processuais e os honorários advocatícios sem prejuízo do próprio sustento e do de sua família.'),
+      p('Declara ainda estar ciente de que a falsidade desta declaração sujeita o(a) declarante às sanções da lei.'),
+      vazio(),
+      pAlinhado('direita', '{{escritorio.cidade}}, {{data_extenso}}.'),
+      vazio(), vazio(),
+      pAlinhado('centro', '______________________________________\n{{cliente.nome}}'),
+    ] },
+  },
+  {
+    id: 'padrao:declaracao-residencia', nome: 'Declaração de residência', tipo: 'outro',
+    descricao: 'Quando o comprovante de endereço não está no nome do cliente (Lei 7.115/1983).',
+    conteudo: { versao: 1, blocos: [
+      pAlinhado('centro', t('DECLARAÇÃO DE RESIDÊNCIA', { n: true })),
+      vazio(),
+      p('{{cliente.qualificacao}}, declara, sob as penas da lei (Lei 7.115/1983, art. 2º), que reside no endereço acima indicado.'),
+      p('Por ser verdade, firma a presente declaração.'),
+      vazio(),
+      pAlinhado('direita', '{{escritorio.cidade}}, {{data_extenso}}.'),
+      vazio(), vazio(),
+      pAlinhado('centro', '______________________________________\n{{cliente.nome}}'),
+    ] },
+  },
+  {
+    id: 'padrao:recibo-repasse', nome: 'Recibo de repasse ao cliente', tipo: 'outro',
+    descricao: 'Repasse de alvará, RPV, precatório ou acordo, com os dados bancários do cadastro.',
+    conteudo: { versao: 1, blocos: [
+      pAlinhado('centro', t('RECIBO DE REPASSE E PRESTAÇÃO DE CONTAS', { n: true })),
+      vazio(),
+      p('{{cliente.qualificacao}}, declara ter recebido do escritório {{escritorio.nome}} a quantia de R$ {{valor_repasse}}, referente a [alvará / RPV / precatório / acordo] do processo nº {{processo.numero}}.'),
+      p(t('Prestação de contas: ', { n: true }), 'valor levantado de R$ [valor bruto]; honorários contratados de R$ [valor]; despesas de R$ [valor]; valor líquido repassado de R$ {{valor_repasse}}.'),
+      p(t('Pagamento feito por: ', { n: true }), 'PIX, chave {{cliente.pix}} / transferência para {{cliente.banco}}, agência {{cliente.agencia}}, conta {{cliente.conta}}, de titularidade de {{cliente.titular}}.'),
+      p('Com o recebimento, o(a) cliente dá plena quitação do valor repassado.'),
       vazio(),
       pAlinhado('direita', '{{escritorio.cidade}}, {{data_extenso}}.'),
       vazio(), vazio(),

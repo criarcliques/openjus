@@ -452,3 +452,48 @@ test('Workflows: criar, editar, prévia das datas, aplicar ao cliente e isolamen
   assert.equal((await req('GET', '/api/workflows', { cookie: A })).dados.workflows.length, 0);
   assert.equal((await req('GET', `/api/clientes/${cli.id}`, { cookie: A })).dados.tarefas.length, 3);
 });
+
+// ---------- documentos do cliente: modelos com variáveis e logotipo ----------
+test('Documentos: modelos do cliente saem preenchidos com o cadastro, e o logotipo vai para o Word', async () => {
+  await escritorios();
+  const modelos = (await req('GET', '/api/pecas/modelos', { cookie: A })).dados.modelos.map((m) => m.id);
+  for (const id of ['padrao:procuracao', 'padrao:contrato-honorarios', 'padrao:declaracao-hipossuficiencia', 'padrao:declaracao-residencia', 'padrao:recibo-repasse']) assert.ok(modelos.includes(id), `falta o modelo ${id}`);
+
+  const cli0 = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Dora Documento', cpf_cnpj: '935.411.347-80', endereco: 'Rua das Flores, 10, Recife/PE', telefone: '(81) 3333-1111',
+    banco: 'Caixa', agencia: '0001', conta_bancaria: '12345-6', pix_tipo: 'email', pix_chave: 'Dora@Exemplo.test' } }));
+  assert.equal(cli0.status, 201, JSON.stringify(cli0.dados));
+  const cli = cli0.dados.cliente;
+  const recibo = await req('POST', '/api/pecas', { cookie: A, corpo: { modelo: 'padrao:recibo-repasse', cliente_id: cli.id } });
+  assert.equal(recibo.status, 201, JSON.stringify(recibo.dados));
+  const texto = JSON.stringify(recibo.dados.peca.conteudo);
+  assert.ok(texto.includes('DORA DOCUMENTO') && texto.includes('935.411.347-80') && texto.includes('Rua das Flores'));
+  assert.ok(texto.includes('dora@exemplo.test') && texto.includes('Caixa') && texto.includes('12345-6'));
+  // o que o cadastro não sabe fica pendente para a pessoa preencher
+  assert.ok(recibo.dados.pendentes.includes('valor_repasse'));
+  assert.ok(!recibo.dados.pendentes.includes('cliente.pix'));
+  const contrato = await req('POST', '/api/pecas', { cookie: A, corpo: { modelo: 'padrao:contrato-honorarios', cliente_id: cli.id } });
+  assert.equal(contrato.dados.peca.tipo, 'contrato');
+  assert.ok(contrato.dados.pendentes.includes('honorarios.valor'));
+  // cliente sem dados bancários: os campos do repasse ficam pendentes, não somem
+  const semBanco = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Sem Banco' } })).dados.cliente;
+  const r2 = await req('POST', '/api/pecas', { cookie: A, corpo: { modelo: 'padrao:recibo-repasse', cliente_id: semBanco.id } });
+  assert.ok(r2.dados.pendentes.includes('cliente.pix') && r2.dados.pendentes.includes('cliente.banco'));
+
+  // logotipo: só PNG ou JPEG de verdade, até 300 KB; entra no cabeçalho do .docx
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  assert.equal((await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: 'data:image/png;base64,QUJD' } })).status, 400);
+  assert.equal((await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' } })).status, 400);
+  const salvo = await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: `data:image/png;base64,${png}`, logo_largura_cm: 5 } });
+  assert.equal(salvo.status, 200, JSON.stringify(salvo.dados));
+  assert.equal(salvo.dados.config.logo_largura_cm, 5);
+  const docx = await fetch(`${base}/api/pecas/${recibo.dados.peca.id}/docx`, { headers: { Cookie: A } });
+  assert.equal(docx.status, 200);
+  const { lerZip } = await import('../src/pecas-doc.js');
+  const arquivos = lerZip(Buffer.from(await docx.arrayBuffer()));
+  const nomes = Array.isArray(arquivos) ? arquivos.map((a) => a[0] ?? a.nome) : Object.keys(arquivos);
+  assert.ok(nomes.includes('word/media/logo.png') && nomes.includes('word/_rels/header1.xml.rels'));
+  // tirar o logotipo
+  assert.equal((await req('PUT', '/api/pecas/config', { cookie: A, corpo: { logo: '' } })).dados.config.logo, '');
+  // o outro escritório não ganha o logotipo de ninguém
+  assert.equal((await req('GET', '/api/pecas/config', { cookie: B })).dados.config.logo, '');
+});
