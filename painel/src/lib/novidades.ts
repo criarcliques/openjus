@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Documentos do cliente em um clique',
+    resumo: 'Contrato, procuração, declarações e recibo saem preenchidos com o cadastro. E o logotipo do escritório vai para as peças.',
+    tela: 'clientes',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Workflows',
     resumo: 'Monte as tarefas de cada rotina uma vez e aplique ao cliente ou ao processo, com os prazos contados.',
     tela: 'workflows',

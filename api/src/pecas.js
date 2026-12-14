@@ -23,9 +23,10 @@ export async function valoresDosCampos(u, { processoId, clienteId } = {}) {
   const conta = await linha('SELECT nome FROM contas WHERE id = conta_atual()');
   const eu = await linha('SELECT nome, oab FROM usuarios WHERE id = $1', [u.id]);
   const p = processoId ? await linha('SELECT numero_cnj, orgao_julgador, classe, tribunal FROM processos WHERE id = $1', [processoId]) : null;
-  let c = clienteId ? await linha('SELECT nome, tipo_pessoa, cpf_cnpj, endereco FROM clientes WHERE id = $1', [clienteId]) : null;
+  const COLS = 'c.nome, c.tipo_pessoa, c.cpf_cnpj, c.endereco, c.telefone, c.email, c.banco, c.agencia, c.conta_bancaria, c.pix_chave, c.titular_nome';
+  let c = clienteId ? await linha(`SELECT ${COLS} FROM clientes c WHERE c.id = $1`, [clienteId]) : null;
   if (!c && processoId) {
-    c = await linha(`SELECT c.nome, c.tipo_pessoa, c.cpf_cnpj, c.endereco FROM clientes c JOIN processo_clientes pc ON pc.cliente_id = c.id
+    c = await linha(`SELECT ${COLS} FROM clientes c JOIN processo_clientes pc ON pc.cliente_id = c.id
       WHERE pc.processo_id = $1 ORDER BY c.id LIMIT 1`, [processoId]);
   }
   let qualificacao = null;
@@ -40,6 +41,11 @@ export async function valoresDosCampos(u, { processoId, clienteId } = {}) {
     'advogado.nome': eu?.nome, 'advogado.oab': eu?.oab,
     'cliente.nome': c?.nome?.toUpperCase(), 'cliente.documento': c?.cpf_cnpj ? formatarDocumento(c.cpf_cnpj) : null,
     'cliente.endereco': c?.endereco, 'cliente.qualificacao': qualificacao,
+    'cliente.cpf': c?.cpf_cnpj && c.tipo_pessoa !== 'PJ' ? formatarDocumento(c.cpf_cnpj) : null,
+    'cliente.telefone': c?.telefone, 'cliente.email': c?.email,
+    // dados para repasse (cadastro do cliente): entram prontos no recibo e na autorização
+    'cliente.pix': c?.pix_chave, 'cliente.banco': c?.banco, 'cliente.agencia': c?.agencia, 'cliente.conta': c?.conta_bancaria,
+    'cliente.titular': c ? (c.titular_nome || c.nome) : null,
     'processo.numero': p?.numero_cnj, 'processo.vara': p?.orgao_julgador ? p.orgao_julgador.toUpperCase() : null,
     'processo.classe': p?.classe, 'processo.tribunal': p?.tribunal?.toUpperCase(),
   };

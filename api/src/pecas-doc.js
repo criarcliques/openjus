@@ -28,6 +28,8 @@ export const CONFIG_PADRAO = {
   cabecalho: '',                                 // timbrado (texto)
   rodape: '',
   cidade: '',                                    // para "Cidade, 6 de dezembro de 2026."
+  logo: '',                                      // logotipo do escritório no cabeçalho (data URL PNG ou JPEG, até 300 KB)
+  logo_largura_cm: 4,
 };
 
 const num = (v, min, max, campo) => {
@@ -59,8 +61,22 @@ export function validarConfig(corpo, atual) {
     if (v.length > (k === 'cidade' ? 80 : 300)) falha(400, `${k} muito longo.`);
     c[k] = v;
   }
+  if (corpo.logo !== undefined) {
+    if (!corpo.logo) c.logo = '';
+    else {
+      const m = typeof corpo.logo === 'string' ? DATA_URL.exec(corpo.logo) : null;
+      if (!m) falha(400, 'O logotipo precisa ser uma imagem PNG ou JPEG.');
+      const buf = Buffer.from(m[2], 'base64');
+      if (buf.length > LIMITE_LOGO) falha(413, 'Logotipo grande demais (máximo 300 KB). Reduza a imagem e tente de novo.');
+      const med = medidasImagem(buf);
+      if (!med || med.tipo !== m[1] || !med.w || !med.h || med.w > 6000 || med.h > 6000) falha(400, 'O arquivo do logotipo não é uma imagem PNG ou JPEG válida.');
+      c.logo = corpo.logo;
+    }
+  }
+  if (corpo.logo_largura_cm !== undefined) c.logo_largura_cm = num(corpo.logo_largura_cm, 1.5, 10, 'logo_largura_cm');
   return c;
 }
+export const LIMITE_LOGO = 300 * 1024;
 
 // ---------- validação do documento ----------
 const LIMITE_BLOCOS = 4000;
@@ -304,10 +320,29 @@ function estilosXml(cfg) {
     + '</w:styles>';
 }
 
-const cabecalhoXml = (cfg) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${W}>`
+// logotipo do escritório: vira word/media/logo.<ext>, ligado só ao cabeçalho (word/_rels/header1.xml.rels)
+function logoDe(cfg) {
+  const m = cfg.logo ? DATA_URL.exec(cfg.logo) : null;
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  const med = medidasImagem(buf);
+  if (!med) return null;
+  const cx = Math.round(Number(cfg.logo_largura_cm || 4) * EMU_CM);
+  return { buf, ext: med.tipo === 'png' ? 'png' : 'jpeg', cx, cy: Math.round(cx * (med.h / med.w)) };
+}
+const logoXml = (l) => '<w:p><w:pPr><w:pStyle w:val="Cabecalho"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing>'
+  + `<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${l.cx}" cy="${l.cy}"/><wp:docPr id="9001" name="Logotipo" descr="Logotipo do escritório"/>`
+  + '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+  + `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="9001" name="logo.${l.ext}"/><pic:cNvPicPr/></pic:nvPicPr>`
+  + '<pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+  + `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${l.cx}" cy="${l.cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline>`
+  + '</w:drawing></w:r></w:p>';
+
+const cabecalhoXml = (cfg, logo = null) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${W}>`
+  + (logo ? logoXml(logo) : '')
   + (cfg.numerar_paginas ? '<w:p><w:pPr><w:pStyle w:val="Cabecalho"/><w:jc w:val="right"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>' : '')
   + (cfg.cabecalho ? `<w:p><w:pPr><w:pStyle w:val="Cabecalho"/><w:jc w:val="center"/></w:pPr>${runs([{ x: cfg.cabecalho }])}</w:p>` : '')
-  + (!cfg.numerar_paginas && !cfg.cabecalho ? '<w:p/>' : '') + '</w:hdr>';
+  + (!cfg.numerar_paginas && !cfg.cabecalho && !logo ? '<w:p/>' : '') + '</w:hdr>';
 const rodapeXml = (cfg) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:ftr ${W}>`
   + (cfg.rodape ? `<w:p><w:pPr><w:pStyle w:val="Cabecalho"/><w:jc w:val="center"/></w:pPr>${runs([{ x: cfg.rodape }], '<w:sz w:val="18"/>')}</w:p>` : '<w:p/>') + '</w:ftr>';
 
@@ -315,7 +350,8 @@ export function gerarDocx(doc, cfgSalva, { titulo = 'Peça', autor = 'Rito' } = 
   const cfg = mesclarConfig(cfgSalva);
   const agora = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const imagens = imagensDoDoc(doc);
-  const tipos = [...new Set(imagens.map((i) => i.ext))].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('');
+  const logo = logoDe(cfg);
+  const tipos = [...new Set([...imagens.map((i) => i.ext), ...(logo ? [logo.ext] : [])])].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('');
   const arquivos = [
     ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' + tipos
@@ -338,10 +374,12 @@ export function gerarDocx(doc, cfgSalva, { titulo = 'Peça', autor = 'Rito' } = 
       + '</Relationships>'],
     ['word/document.xml', corpoXml(doc, cfg, imagens)],
     ['word/styles.xml', estilosXml(cfg)],
-    ['word/header1.xml', cabecalhoXml(cfg)],
+    ['word/header1.xml', cabecalhoXml(cfg, logo)],
+    ...(logo ? [['word/_rels/header1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + `<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.${logo.ext}"/></Relationships>`]] : []),
     ['word/footer1.xml', rodapeXml(cfg)],
   ];
-  return zip([...arquivos.map(([nome, texto]) => [nome, Buffer.from(texto, 'utf8')]), ...imagens.map((i) => [`word/media/imagem${i.n}.${i.ext}`, i.buf])]);
+  return zip([...arquivos.map(([nome, texto]) => [nome, Buffer.from(texto, 'utf8')]), ...imagens.map((i) => [`word/media/imagem${i.n}.${i.ext}`, i.buf]), ...(logo ? [[`word/media/logo.${logo.ext}`, logo.buf]] : [])]);
 }
 
 // ---------- ZIP mínimo (deflate, sem biblioteca) ----------

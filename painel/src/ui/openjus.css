@@ -604,3 +604,9 @@ html.tema-escuro .oj-wf-exemplo small { color: var(--oj-amber); }
 .oj-wf-previa div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 5px 0; font-size: 13px; }
 .oj-wf-previa time { color: var(--sl-suave); font-size: 12.5px; }
 @media (max-width: 640px) { .oj-wf-etapa { grid-template-columns: minmax(0, 1fr) 84px; } .oj-wf-cab { display: none; } }
+
+/* ---------- ficha do cliente: gerar documento ---------- */
+.oj-gerar-doc { display: flex; flex-wrap: wrap; gap: 7px; }
+.oj-gerar-doc button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 10px; background: var(--k-campo); font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer; transition: background 0.15s ease; }
+.oj-gerar-doc button:hover:not(:disabled) { background: var(--oj-amber-soft); color: var(--oj-ink); }
+.oj-gerar-doc button:disabled { opacity: 0.6; cursor: progress; }
