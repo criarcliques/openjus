@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Ferramentas de PDF',
+    resumo: 'Juntar, dividir, comprimir, proteger, gerar capa e separar por tipo de documento, sem o arquivo sair do seu computador.',
+    tela: 'pdf',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Painel de atividades',
     resumo: 'Uma barra de filtros só, visões salvas, pauta da semana, aba de concluídas e os papéis de executor, revisor e interessado.',
     tela: 'atividades',

@@ -73,6 +73,7 @@ import { rotasPrevisaoCaixa } from './src/previsao-caixa.js';
 import { rotasRaioX, retomarVarreduras } from './src/raiox.js';
 import { rotasCofre } from './src/cofre.js';
 import { rotasCalculos } from './src/calculos.js';
+import { rotasPdf } from './src/pdf-tipos.js';
 import { iniciarIndices } from './src/indices.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
@@ -94,7 +95,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasCalculos, rotasWorkflows, rotasEtiquetas, rotasAtividades, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasCalculos, rotasPdf, rotasWorkflows, rotasEtiquetas, rotasAtividades, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -240,6 +241,7 @@ export async function tratar(req, res) {
       || (caminho === '/api/assinaturas' && req.method === 'POST') // PDF para assinar (até 5 MB)
       || (/^\/api\/importar\/(analisar|executar)$/.test(caminho) && req.method === 'POST') // planilha (até 5 MB)
       || (caminho === '/api/calculos/cnis/ler' && req.method === 'POST') // extrato do CNIS em PDF (até 5 MB) ou o texto lido por OCR
+      || (caminho === '/api/pdf/classificar' && req.method === 'POST') // começo do texto de cada página (até 500 páginas), nunca o arquivo
       || (caminho === '/api/raio-x/documentos/analisar' && req.method === 'POST') // sentença ou cumprimento em PDF (até 5 MB)
       || (PETICAO_EDITAR.test(caminho) && req.method === 'PATCH')
       // o Rito Coletor manda a resposta do tribunal (XML) de cada processo: o corpo maior só é lido DEPOIS de validar o
