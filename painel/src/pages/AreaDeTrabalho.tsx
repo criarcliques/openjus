@@ -53,6 +53,7 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
   automacao: 'Regras que transformam publicação em prazo e tarefa.',
   documentos: 'Arquivos do escritório, organizados por cliente.',
   assinaturas: 'Envie contratos e procurações para assinatura eletrônica.',
+  habilidades: 'Ensine à IA como o seu escritório resume, escreve ao cliente e peticiona.',
   cofre: 'Certificados digitais e senhas, guardados com criptografia.',
   financeiro: 'Receitas, despesas e o que há para receber.',
   caixa: 'O que deve entrar e sair nos próximos meses.',
@@ -78,7 +79,7 @@ const SECOES: Array<{ titulo: string; ids: SecaoDestino[] }> = [
   { titulo: 'Processos e peças', ids: ['processos', 'pecas', 'peticoes', 'jurisprudencia', 'calculos', 'creditos', 'automacao'] },
   { titulo: 'Documentos e assinatura', ids: ['documentos', 'assinaturas', 'cofre'] },
   { titulo: 'Financeiro e resultados', ids: ['financeiro', 'caixa', 'honorarios', 'horas', 'despesas', 'faturamento', 'relatorios', 'raiox', 'jurimetria'] },
-  { titulo: 'Gestão do escritório', ids: ['equipes', 'equipe', 'cargos', 'chat', 'bomdia', 'auditoria', 'configuracoes'] },
+  { titulo: 'Gestão do escritório', ids: ['equipes', 'equipe', 'cargos', 'chat', 'bomdia', 'habilidades', 'auditoria', 'configuracoes'] },
 ];
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

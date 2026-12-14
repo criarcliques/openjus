@@ -35,6 +35,7 @@ export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   chat: 'equipes',
   bomdia: 'equipes',
   cofre: 'configuracoes',
+  habilidades: 'configuracoes',
   // ferramentas de PDF: cada ferramenta é uma tela da pasta
   'pdf-capa': 'pdf', 'pdf-comprimir': 'pdf', 'pdf-dividir': 'pdf', 'pdf-imagens': 'pdf', 'pdf-juntar': 'pdf', 'pdf-senha': 'pdf', 'pdf-proteger': 'pdf', 'pdf-tipos': 'pdf',
 };

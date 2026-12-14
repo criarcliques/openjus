@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Assistente do processo e Habilidades',
+    resumo: 'Na página do processo, a IA resume, lista os próximos passos, escreve ao cliente e rascunha a petição, do jeito que o escritório ensinou.',
+    tela: 'habilidades',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Notas com @',
     resumo: 'Anote no cliente, no processo ou na tarefa e chame um colega com @. O aviso chega no sino dele em segundos.',
   },

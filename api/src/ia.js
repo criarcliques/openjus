@@ -75,7 +75,7 @@ const CHAMADAS = {
   async ollama(cfg, { sistema, usuario }, fetchFn) {
     const r = await fetchFn(`${cfg.url}/api/chat`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(cfg.tempoMs),
-      body: JSON.stringify({ model: cfg.modelo, stream: false, think: false, options: { temperature: 0.2, num_predict: 500 },
+      body: JSON.stringify({ model: cfg.modelo, stream: false, think: false, options: { temperature: 0.2, num_predict: cfg.maxTokens || 500 },
         messages: [{ role: 'system', content: sistema }, { role: 'user', content: usuario }] }),
     });
     if (!r.ok) await falhaHttp(r, 'Ollama');

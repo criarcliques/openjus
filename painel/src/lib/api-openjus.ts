@@ -313,3 +313,18 @@ export const notasApi = {
   apagar: (id: number) => api<{ ok: true }>(`/api/notas/${id}`, { method: 'DELETE', body: {} }),
   novasMencoes: () => api<{ novas: number }>('/api/mencoes/novas'),
 };
+
+// ---------- habilidades do escritório e assistente do processo ----------
+export type PedidoAssistente = 'resumir' | 'proximos_passos' | 'mensagem_cliente' | 'peca' | 'livre';
+export interface Habilidade { id: number; nome: string; quando: 'sempre' | Exclude<PedidoAssistente, 'livre'>; instrucoes: string; ativa: boolean }
+export interface RespostaAssistente { pedido: PedidoAssistente; texto: string; provedor: string; na_nuvem: boolean; habilidades: string[]; aviso: string }
+export const habilidadesApi = {
+  listar: () => api<{ habilidades: Habilidade[] }>('/api/habilidades'),
+  criar: (d: Omit<Habilidade, 'id'>) => api<{ habilidade: Habilidade }>('/api/habilidades', { method: 'POST', body: d }),
+  salvar: (id: number, d: Omit<Habilidade, 'id'>) => api<{ habilidade: Habilidade }>(`/api/habilidades/${id}`, { method: 'PUT', body: d }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/habilidades/${id}`, { method: 'DELETE', body: {} }),
+};
+export const assistenteProcessoApi = {
+  pedir: (processoId: number, pedido: PedidoAssistente, pergunta?: string) => api<RespostaAssistente>(`/api/processos/${processoId}/assistente`, { method: 'POST', body: { pedido, pergunta } }),
+  criarTarefa: (processoId: number, titulo: string, descricao: string) => api<{ tarefa: { id: number } }>('/api/tarefas', { method: 'POST', body: { titulo, descricao, processo_id: processoId } }),
+};

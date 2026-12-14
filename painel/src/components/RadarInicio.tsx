@@ -32,6 +32,7 @@ export type SecaoDestino =
   | 'workflows'
   | 'assinaturas'
   | 'cofre'
+  | 'habilidades'
   | 'automacao'
   | 'funil'
   | 'importar'
