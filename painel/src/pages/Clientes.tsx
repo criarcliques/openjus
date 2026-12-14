@@ -17,6 +17,7 @@ import { PaginaDocumentos } from './Documentos';
 import { VerContrato } from '../components/VerContrato';
 import { ChaveDoCliente, RepasseDoCliente } from '../components/RepasseCliente';
 import { GerarDocumento } from '../components/GerarDocumento';
+import { Notas } from '../components/Notas';
 import { CamposDoItem, ChipEtiqueta, EtiquetasDoItem, FiltroEtiquetas, useFiltroEtiquetas } from '../components/Etiquetas';
 import {
  Avatar, Busca, Campo, Chips, dataBr, Grupo, Kpi, Modal, Pagina, Pilula, reais, Tabela, Topo, Vazio, type Coluna,
@@ -448,6 +449,8 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
           <Grupo icone={FolderOpen} titulo="Casos">
             <div className="k-lista py-3"><CasosDoCliente sessao={sessao} clienteId={c.id} onAbrirCaso={onAbrirCaso} /></div>
           </Grupo>
+
+          <Notas entidade="cliente" id={c.id} usuarioId={sessao.usuario.id} podeApagarTodas={sessao.permissoes.advogado} />
         </div>
 
         <div className="k-grade">

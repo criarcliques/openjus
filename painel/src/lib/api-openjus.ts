@@ -304,3 +304,12 @@ export const atividadesApi = {
   salvarVisao: (nome: string, filtros: FiltrosAtividades) => api<{ visao: VisaoAtividades }>('/api/atividades/visoes', { method: 'POST', body: { nome, filtros } }),
   apagarVisao: (id: number) => api<{ ok: true }>(`/api/atividades/visoes/${id}`, { method: 'DELETE', body: {} }),
 };
+
+// ---------- notas com menção ----------
+export interface Nota { id: number; autor_id: number | null; autor_nome: string; texto: string; criado_em: string; mencoes: Array<{ id: number; nome?: string }> }
+export const notasApi = {
+  listar: (entidade: 'cliente' | 'processo' | 'tarefa', id: number) => api<{ notas: Nota[] }>(`/api/notas/${entidade}/${id}`),
+  criar: (entidade: 'cliente' | 'processo' | 'tarefa', id: number, texto: string, mencoes: number[]) => api<{ nota: Nota; mencionados: number }>(`/api/notas/${entidade}/${id}`, { method: 'POST', body: { texto, mencoes } }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/notas/${id}`, { method: 'DELETE', body: {} }),
+  novasMencoes: () => api<{ novas: number }>('/api/mencoes/novas'),
+};

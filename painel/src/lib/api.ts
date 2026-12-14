@@ -141,7 +141,7 @@ export interface ItemRadar {
   processo?: { id: number | null; numero_cnj: string } | string | null;
   responsavel?: { id: number; nome: string } | string | null;
   /** lembretes do faturamento (#58): seção do painel que resolve o item */
-  destino?: 'faturamento' | 'horas' | 'despesas';
+  destino?: 'faturamento' | 'horas' | 'despesas' | 'atividades';
 }
 
 export interface RespostaRadar {

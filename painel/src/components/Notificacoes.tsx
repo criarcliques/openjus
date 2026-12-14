@@ -2,15 +2,16 @@ import type { ComponentType } from 'react';
 // Sino do topo: abre o painel de notificações (os itens do Radar da pessoa, recortados pelo cargo no servidor).
 // Clicar num item marca como lido e leva exatamente para ele (o processo, a conversa, o cliente…).
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, Briefcase, CalendarClock, CheckCheck, FileText, Hourglass, MessageCircle, Receipt, UserPlus, X } from 'lucide-react';
+import { AtSign, Bell, BellOff, Briefcase, CalendarClock, CheckCheck, FileText, Hourglass, MessageCircle, Receipt, UserPlus, X } from 'lucide-react';
 import { OjHistorico, OjIntimacao } from '../ui/icones';
 import { type Notificacao } from '../lib/api';
 import { carregarNotificacoes, marcarNotificacoes, useNotificacoes } from '../lib/notificacoes-estado';
+import { notasApi } from '../lib/api-openjus';
 
 const ICONE: Record<string, ComponentType<{ className?: string; strokeWidth?: number | string }>> = {
   prazo: Hourglass, intimacao: OjIntimacao, movimentacao: OjHistorico, tarefa: CalendarClock, compromisso: CalendarClock,
   whatsapp: MessageCircle, lead: UserPlus, documento: FileText, processo: Briefcase, novo_processo: Briefcase,
-  compartilhado: Briefcase, faturamento: Receipt,
+  compartilhado: Briefcase, faturamento: Receipt, mencao: AtSign,
 };
 
 function quandoTexto(q?: string | null): string {
@@ -33,7 +34,9 @@ export function Notificacoes({ onAbrir, versao }: { onAbrir: (item: Notificacao)
   useEffect(() => {
     void carregarNotificacoes();
     const t = window.setInterval(() => void carregarNotificacoes(), 60000);
-    return () => window.clearInterval(t);
+    // menção de colega chega em segundos: uma pergunta leve a cada 10 s e, havendo novidade, o sino recarrega
+    const m = window.setInterval(() => { if (!document.hidden) notasApi.novasMencoes().then((r) => { if (r.novas > 0) void carregarNotificacoes(); }).catch(() => null); }, 10000);
+    return () => { window.clearInterval(t); window.clearInterval(m); };
   }, [versao]);
 
   useEffect(() => {
