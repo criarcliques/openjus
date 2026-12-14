@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Aposentadoria: média e renda',
+    resumo: 'Os salários do CNIS entram na média, com correção, teto, descarte e fator previdenciário.',
+    tela: 'calculos',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Área de trabalho',
     resumo: 'A primeira tela agora reúne todos os atalhos do painel, com busca e o que pede atenção.',
   },

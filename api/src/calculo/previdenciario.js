@@ -3,8 +3,11 @@
 // Nesta versão: os vínculos vêm do extrato do CNIS (src/calculo/cnis.js) ou são digitados, e o motor conta o tempo, a carência e a
 // idade, verifica cada regra na data de referência e projeta quando cada uma será cumprida. Se a média dos salários
 // de contribuição (salário de benefício) for informada, estima a renda pelas regras de coeficiente.
-// Ficam para a etapa seguinte: cálculo da média com os salários do CNIS e os índices do INSS, fator previdenciário,
-// aposentadoria especial, da pessoa com deficiência, rural e híbrida.
+// Com os salários de contribuição (do CNIS ou digitados), calcula a média de verdade (src/calculo/prev-media.js):
+// correção mês a mês, teto de cada competência, descarte do art. 26, § 6º, divisor mínimo e, no pedágio de 50%, o fator
+// previdenciário (com a expectativa de sobrevida informada).
+// Ficam para a etapa seguinte: renda do direito adquirido (80% maiores com fator), aposentadoria especial, da pessoa
+// com deficiência, rural e híbrida.
 //
 // Convenções:
 //   - tempo contado dia a dia, cada dia uma vez só (vínculos concomitantes não somam);
@@ -14,7 +17,8 @@
 //   - carência: cada mês com pelo menos um dia de vínculo que conta para carência;
 //   - projeção: se marcado, considera contribuição contínua da data de referência em diante.
 import { ErroCalculo, mesDe, proximoMes } from './numeros.js';
-import { RGPS } from './tabelas.js';
+import { RGPS, salarioMinimoEm, tetoRgpsEm } from './tabelas.js';
+import { corrigirSalarios, media, divisorMinimoDe, fatorPrevidenciario, aplicarFracao } from './prev-media.js';
 import { VERSAO_QUADRO, brData, proporcao, c, exigirData, exigirCentavos, exigirOpcao, diaN, isoDeDia, somarMeses } from './quadro.js';
 
 const REFORMA = '2019-11-13';
@@ -41,8 +45,17 @@ function normalizar(e) {
     return { inicio: ini, fim, tipo: exigirOpcao(v.tipo, Object.keys(FATORES), `Tipo do vínculo ${i + 1}`, 'comum'),
       carencia: v.carencia !== false, descricao: v.descricao ? String(v.descricao).slice(0, 80) : null };
   }).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
+  const salBrutos = (Array.isArray(e.salarios) ? e.salarios : []).filter((x) => x && (x.competencia || x.valor_centavos));
+  if (salBrutos.length > 720) throw new ErroCalculo('No máximo 720 salários de contribuição por cálculo.');
+  const salarios = salBrutos.map((x, i) => {
+    const comp = String(x.competencia || '').slice(0, 7);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(comp)) throw new ErroCalculo(`Salário ${i + 1}: informe a competência (mês e ano).`);
+    return { competencia: comp, valor_centavos: exigirCentavos(x.valor_centavos, `o valor do salário ${i + 1}`, { zero: true }) };
+  }).filter((x) => x.valor_centavos > 0).sort((a, b) => (a.competencia < b.competencia ? -1 : 1));
+  const es = e.expectativa_sobrevida === undefined || e.expectativa_sobrevida === null || String(e.expectativa_sobrevida).trim() === '' ? null : String(e.expectativa_sobrevida).trim().replace(',', '.');
+  if (es !== null && (!/^\d{1,2}(\.\d{1,4})?$/.test(es) || Number(es) <= 0)) throw new ErroCalculo('Expectativa de sobrevida inválida. Informe como na tábua do IBGE (por exemplo, 22,5).');
   return {
-    sexo, data_nascimento: nasc, der, professor: e.professor === true, projetar: e.projetar !== false, vinculos,
+    sexo, data_nascimento: nasc, der, professor: e.professor === true, projetar: e.projetar !== false, vinculos, salarios, expectativa_sobrevida: es,
     salario_beneficio_centavos: e.salario_beneficio_centavos ? exigirCentavos(e.salario_beneficio_centavos, 'a média dos salários') : null,
   };
 }
@@ -72,7 +85,7 @@ function linhaDoTempo(e) {
   return { trechos, meses, derN };
 }
 
-export function calcularPrevidenciario(entradaBruta) {
+export function calcularPrevidenciario(entradaBruta, indices = {}) {
   const e = normalizar(entradaBruta);
   const { trechos, meses, derN } = linhaDoTempo(e);
   const nascN = diaN(e.data_nascimento);
@@ -87,11 +100,14 @@ export function calcularPrevidenciario(entradaBruta) {
     if (e.projetar && T > derN) s += (T - derN) * 100;
     return s;
   };
-  const diasAte = (T) => Math.floor(centesimosAte(T) / 100);
+  // descarte de contribuições (art. 26, § 6º): cada competência descartada tira 30 dias do tempo e um mês da carência
+  let descarteMeses = 0;
+  const diasAte = (T) => Math.floor(centesimosAte(T) / 100) - descarteMeses * 30;
   const semConversaoAte = (T) => { let s = 0; const lim = Math.min(T, derN) + 1; for (const t of trechos) { const b = Math.min(t.b, lim); if (b > t.a) s += b - t.a; } return s + (e.projetar && T > derN ? T - derN : 0); };
   const carenciaNaDer = meses.size;
   const mesesAte = (iso) => { let n = 0; for (const m of meses) if (m <= mesDe(iso)) n += 1; return n; };
-  const carenciaAte = (T) => {
+  const carenciaAte = (T) => carenciaBrutaAte(T) - descarteMeses;
+  const carenciaBrutaAte = (T) => {
     const iso = isoDeDia(T);
     if (T <= derN) return mesesAte(iso);
     if (!e.projetar) return carenciaNaDer;
@@ -142,7 +158,18 @@ export function calcularPrevidenciario(entradaBruta) {
     (T) => [faltaTc(T, (H ? 20 : 15) * ANO), faltaCar(T), faltaIdade(T, (H ? 65 : 62) * 12)], coefPadrao);
 
   const HORIZONTE = derN + 60 * 366;
-  const sb = e.salario_beneficio_centavos ? Math.min(e.salario_beneficio_centavos, RGPS.teto_centavos) : null;
+  const piso = salarioMinimoEm(e.der) ?? RGPS.piso_centavos;
+  const teto = tetoRgpsEm(e.der) ?? RGPS.teto_centavos;
+  const limitar = (v) => Math.max(piso, Math.min(teto, v));
+  // com salários de contribuição, a média é calculada; sem eles, vale a média informada (se houver)
+  let pbc = null;
+  if (e.salarios.length) {
+    if (e.der < '2010-01-01') throw new ErroCalculo('A média com os salários de contribuição é calculada para datas de referência a partir de 2010. Para datas anteriores, informe a média à mão.');
+    const corr = corrigirSalarios(e.salarios, e.der, indices);
+    if (!corr.linhas.length) throw new ErroCalculo('Nenhum salário de contribuição entre 07/1994 e o mês anterior à data de referência. Confira as competências.');
+    pbc = { ...corr, divisorMinimo: divisorMinimoDe(e.vinculos[0].inicio, e.der) };
+  }
+  const sb = pbc ? null : e.salario_beneficio_centavos ? Math.min(e.salario_beneficio_centavos, teto) : null;
   const avaliadas = regras.map((r) => {
     const faltas = r.testar(derN).filter(Boolean);
     let quando = faltas.length ? null : derN;
@@ -152,9 +179,36 @@ export function calcularPrevidenciario(entradaBruta) {
       while (T <= HORIZONTE && r.testar(T).some(Boolean)) T += 30;
       if (T <= HORIZONTE) { let ini = Math.max(derN + 1, T - 30); while (r.testar(ini).some(Boolean)) ini += 1; quando = ini; }
     }
-    const coef = quando !== null && r.coef ? r.coef(quando) : null;
-    const rmi = sb && coef ? Math.max(RGPS.piso_centavos, Math.min(RGPS.teto_centavos, proporcao(sb, coef, 100))) : null;
-    return { ...r, faltas, quando, coef, rmi };
+    let coef = quando !== null && r.coef ? r.coef(quando) : null;
+    let rmi = sb && coef ? limitar(proporcao(sb, coef, 100)) : null;
+    let calc = null;
+    if (pbc && quando !== null) {
+      if (r.coef) {
+        // procura o descarte que dá a maior renda sem deixar de cumprir a regra na mesma data
+        let melhor = null;
+        for (let k = 0; k < pbc.linhas.length; k += 1) {
+          descarteMeses = k;
+          if (r.testar(quando).some(Boolean)) break;
+          const m = media(pbc.linhas, { descartar: k, divisorMinimo: pbc.divisorMinimo });
+          const cf = r.coef(quando);
+          const renda = limitar(proporcao(Math.min(m.media_centavos, teto), cf, 100));
+          if (!melhor || renda > melhor.rmi) melhor = { rmi: renda, coef: cf, descartados: k, ...m };
+          if (pbc.divisorMinimo && pbc.linhas.length - k <= pbc.divisorMinimo) break; // abaixo do divisor mínimo descartar só reduz
+        }
+        descarteMeses = 0;
+        if (melhor) { calc = melhor; coef = melhor.coef; rmi = melhor.rmi; }
+      } else if (r.id === 'pedagio_50') {
+        const m = media(pbc.linhas, { divisorMinimo: pbc.divisorMinimo });
+        calc = { ...m, descartados: 0 };
+        if (e.expectativa_sobrevida && quando === derN) {
+          const f = fatorPrevidenciario({ tcDias: diasAte(derN), idadeDias: derN - nascN, es: e.expectativa_sobrevida, sexo: e.sexo });
+          calc.fator = f;
+          rmi = limitar(aplicarFracao(Math.min(m.media_centavos, teto), f.fator));
+          calc.rmi = rmi;
+        }
+      }
+    }
+    return { ...r, faltas, quando, coef, rmi, calc };
   });
 
   // direito adquirido em 13/11/2019 (regras anteriores à reforma)
@@ -172,13 +226,31 @@ export function calcularPrevidenciario(entradaBruta) {
   const maior = (lista) => lista.filter((r) => r.rmi).sort((a, b) => b.rmi - a.rmi)[0];
   const melhorRmi = maior(cumpridas) || maior(futuras);
 
-  if (adquirido.length) avisos.push(`Há direito adquirido pelas regras anteriores à reforma: ${adquirido.join('; ')}. A renda dessas regras usa a média dos 80% maiores salários e o fator previdenciário, que esta versão ainda não calcula.`);
-  if (avaliadas.some((r) => r.id === 'pedagio_50')) avisos.push('O pedágio de 50% usa o fator previdenciário na renda, que esta versão ainda não calcula.');
+  if (adquirido.length) avisos.push(`Há direito adquirido pelas regras anteriores à reforma: ${adquirido.join('; ')}. A renda dessas regras usa a média dos 80% maiores salários até 11/2019 e o fator previdenciário, que esta versão ainda não calcula.`);
+  const ped50 = avaliadas.find((r) => r.id === 'pedagio_50');
+  if (ped50 && !ped50.calc?.fator) {
+    avisos.push(!pbc ? 'O pedágio de 50% usa a média multiplicada pelo fator previdenciário. Informe os salários de contribuição e a expectativa de sobrevida para ver a renda dessa regra.'
+      : ped50.quando !== derN ? 'A renda do pedágio de 50% (média × fator previdenciário) só é calculada quando a regra já está cumprida na data de referência, porque o fator depende da idade, do tempo e da tábua do IBGE daquela data.'
+        : 'Para a renda do pedágio de 50%, informe a expectativa de sobrevida: é a da tábua do IBGE em vigor na data de referência, para a idade do segurado.');
+  }
+  if (pbc) {
+    const n = pbc.linhas.length;
+    avisos.push(`A média usa ${n} ${n === 1 ? 'salário' : 'salários'} de ${brMesTxt(pbc.linhas[0].competencia)} a ${brMesTxt(pbc.linhas[n - 1].competencia)}, corrigidos até ${brData(e.der)}. Confira com a carta de concessão ou com a simulação do Meu INSS antes de usar: este cálculo ainda não foi validado com casos reais.`);
+    if (pbc.linhas.some((l) => l.competencia <= '2004-01')) avisos.push('Há salários anteriores a 02/2004. A correção desse período usa IPC-r, INPC e IGP-DI, na sequência da legislação; compare os fatores com a portaria mensal do Ministério da Previdência.');
+    if (pbc.semIndice.length) avisos.push(`O INPC de ${pbc.semIndice.map(brMesTxt).join(', ')} ainda não foi divulgado: ${pbc.semIndice.length === 1 ? 'esse mês ficou' : 'esses meses ficaram'} sem correção.`);
+    if (pbc.linhas.some((l) => l.limitado)) avisos.push(`${pbc.linhas.filter((l) => l.limitado).length} competência(s) passavam do teto da época e foram limitadas a ele.`);
+    if (pbc.linhas.some((l) => l.concomitante)) avisos.push('Salários do mesmo mês em vínculos diferentes foram somados, até o teto (Lei 8.213/1991, art. 32; STJ, Tema 1.070).');
+    if (pbc.antesDoReal) avisos.push(`${pbc.antesDoReal} salário(s) anteriores a 07/1994 ficaram de fora: o período de cálculo começa em 07/1994.`);
+    if (pbc.depois) avisos.push(`${pbc.depois} salário(s) do mês da data de referência em diante ficaram de fora.`);
+    if (pbc.divisorMinimo) avisos.push('Primeira filiação até 07/1994: a soma dos salários é dividida por no mínimo 108 (Lei 8.213/1991, art. 135-A).');
+    if (avaliadas.some((r) => r.calc?.descartados)) avisos.push('Descarte de contribuições (EC 103/2019, art. 26, § 6º): cada competência descartada foi tratada como 30 dias a menos de tempo e um mês a menos de carência, e o tempo descartado não conta para mais nada. Confira se o descarte compensa no caso concreto.');
+    if (futuras.some((r) => r.rmi)) avisos.push('Para as regras ainda não cumpridas, a renda usa a média de hoje e o coeficiente da data em que a regra fecha. Salários futuros mudam a média.');
+  }
   if (e.vinculos.some((v) => v.tipo !== 'comum')) avisos.push('O tempo especial foi convertido em comum até 13/11/2019. A aposentadoria especial em si (15, 20 ou 25 anos) não é avaliada nesta versão.');
   if (e.vinculos.some((v) => !v.fim)) avisos.push('Vínculo sem data de fim foi contado até a data de referência.');
   if (!e.projetar) avisos.push('Projeção desligada: as datas futuras consideram só o passar da idade, sem novas contribuições.');
-  if (sb) avisos.push(`A renda estimada aplica o coeficiente à média que você informou, com piso e teto de ${RGPS.ano}. Não substitui o cálculo da média com os salários do CNIS.`);
-  else avisos.push('Informe a média dos salários de contribuição para ver a renda estimada de cada regra.');
+  if (sb) avisos.push('A renda estimada aplica o coeficiente à média que você informou, com o piso e o teto da data de referência. Não substitui o cálculo da média com os salários do CNIS.');
+  else if (!pbc) avisos.push('Informe os salários de contribuição (ou a média, se já tiver) para ver a renda de cada regra.');
   avisos.push('Confira os vínculos com o CNIS e a carteira. Recolhimento abaixo do mínimo, contribuição de MEI ou a 11% e períodos com pendência podem não contar.');
 
   const situacao = (r) => (r.quando === derN ? 'Cumpre hoje' : r.quando ? `Em ${brData(isoDeDia(r.quando))}` : 'Não alcança no horizonte de 60 anos');
@@ -199,7 +271,18 @@ export function calcularPrevidenciario(entradaBruta) {
     ],
     tabelas: [
       { titulo: 'Regras de aposentadoria', colunas: ['Regra', 'Situação', 'Coeficiente', 'Renda estimada', 'O que falta hoje'],
-        linhas: avaliadas.map((r) => [`${r.nome} (${r.artigo})`, situacao(r), r.coef ? `${r.coef}%` : r.id === 'pedagio_50' ? 'Fator previdenciário' : '—', r.rmi ? c(r.rmi) : '—', r.faltas.join('; ') || 'Nada']) },
+        linhas: avaliadas.map((r) => [`${r.nome} (${r.artigo})`, situacao(r), r.coef ? `${r.coef}%` : r.calc?.fator ? `Fator ${r.calc.fator.texto.replace('.', ',')}` : r.id === 'pedagio_50' ? 'Fator previdenciário' : '—', r.rmi ? c(r.rmi) : '—', r.faltas.join('; ') || 'Nada']) },
+      ...(pbc ? [
+        { titulo: 'Média por regra', colunas: ['Regra', 'Salários usados', 'Descartados', 'Divisor', 'Média (salário de benefício)', 'Renda'],
+          linhas: avaliadas.filter((r) => r.calc).map((r) => [r.nome, String(r.calc.quantidade), String(r.calc.descartados || 0), String(r.calc.divisor), c(Math.min(r.calc.media_centavos, teto)), r.rmi ? c(r.rmi) : '—']) },
+        ...(ped50?.calc?.fator ? [{ titulo: 'Fator previdenciário (pedágio de 50%)', colunas: ['', 'Valor'], linhas: [
+          ['Tempo de contribuição (Tc), em anos' + (ped50.calc.fator.bonus_anos ? `, com o acréscimo de ${ped50.calc.fator.bonus_anos} anos` : ''), ped50.calc.fator.tc_anos.replace('.', ',')],
+          ['Idade (Id), em anos', ped50.calc.fator.idade_anos.replace('.', ',')],
+          ['Expectativa de sobrevida (Es), informada', ped50.calc.fator.es.replace('.', ',')],
+          ['Alíquota (a)', '0,31'],
+          ['Fator = (Tc × a / Es) × [1 + (Id + Tc × a) / 100]', ped50.calc.fator.texto.replace('.', ',')],
+        ] }] : []),
+      ] : []),
       { titulo: 'Vínculos considerados', colunas: ['Período', 'Tipo', 'Dias no calendário', 'Conta para carência'],
         linhas: e.vinculos.map((v) => {
           const fim = v.fim && v.fim < e.der ? v.fim : e.der;
@@ -211,11 +294,18 @@ export function calcularPrevidenciario(entradaBruta) {
         ['Tempo de contribuição total', `${tcDer} dias = ${fmtDias(tcDer)}`],
         ['O que faltava em 13/11/2019 para o tempo mínimo', faltava2019 ? fmtDias(faltava2019) : 'Nada'],
       ] },
+      ...(pbc ? [{ titulo: 'Salários de contribuição corrigidos', colunas: ['Competência', 'Salário', 'Considerado (até o teto)', 'Índices', 'Fator', 'Corrigido'],
+        linhas: pbc.linhas.map((l) => [brMesTxt(l.competencia), c(l.bruto_centavos), c(l.considerado_centavos), l.indice, l.fator.replace('.', ','), c(l.corrigido_centavos)]) }] : []),
     ],
     avisos,
     fundamentos: [
       { rotulo: 'Regras de transição', texto: 'EC 103/2019, arts. 15 (pontos), 16 (idade progressiva), 17 (pedágio de 50%), 18 (idade) e 20 (pedágio de 100%). Pontos e idades sobem a cada ano até o limite de cada regra.' },
       { rotulo: 'Renda', texto: 'EC 103/2019, art. 26: 60% da média de todos os salários desde 07/1994, mais 2% por ano de contribuição acima de 20 (homem) ou 15 (mulher). No pedágio de 100%, a renda é 100% da média (art. 26, § 3º).' },
+      ...(pbc ? [
+        { rotulo: 'Média', texto: 'EC 103/2019, art. 26: média de todos os salários de contribuição desde 07/1994, corrigidos mês a mês até o mês anterior ao início do benefício (Lei 8.213/1991, art. 29-B), cada um limitado ao teto da competência. Descarte do § 6º. Divisor mínimo de 108 meses para filiados até 07/1994 (Lei 8.213/1991, art. 135-A).' },
+        { rotulo: 'Índices de correção', texto: 'IPC-r de 07/1994 a 06/1995, INPC de 07/1995 a 04/1996, IGP-DI de 05/1996 a 01/2004 e INPC de 02/2004 em diante (Lei 10.887/2004).' },
+        { rotulo: 'Pedágio de 50%', texto: 'EC 103/2019, art. 17, parágrafo único: média multiplicada pelo fator previdenciário (Lei 8.213/1991, art. 29, §§ 7º a 9º).' },
+      ] : []),
       { rotulo: 'Tempo especial', texto: 'Conversão em tempo comum só para o período até 13/11/2019 (EC 103/2019, art. 25, § 2º), pelos fatores do art. 70 do Decreto 3.048/1999 na redação anterior.' },
     ],
   };
@@ -229,4 +319,5 @@ export function fmtDias(d) {
   const dd = d - a * ANO - m * 30;
   return `${a} ano${a === 1 ? '' : 's'}, ${m} ${m === 1 ? 'mês' : 'meses'} e ${dd} dia${dd === 1 ? '' : 's'}`;
 }
+const brMesTxt = (mes) => `${mes.slice(5, 7)}/${mes.slice(0, 4)}`;
 const fmtIdade = (meses) => `${Math.floor(meses / 12)} anos${meses % 12 ? ` e ${meses % 12} meses` : ''}`;

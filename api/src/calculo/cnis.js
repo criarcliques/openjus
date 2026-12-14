@@ -193,7 +193,16 @@ export function periodosDoCnis(cnis) {
   }
   periodos.sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
   const competencias = cnis.vinculos.reduce((s, v) => s + v.remuneracoes.length, 0);
+  // salários de contribuição por competência, para a média: soma os vínculos do mesmo mês (o motor aplica o teto).
+  // Recolhimento abaixo do mínimo e facultativo concomitante ficam de fora, como na contagem de tempo.
+  const porMes = new Map();
+  for (const v of cnis.vinculos) for (const r of v.remuneracoes) {
+    if (r.indicadores.some((i) => i === 'PREC-MENOR-MIN' || i === 'PREC-FACULTCONC') || !(r.valor_centavos > 0)) continue;
+    porMes.set(r.competencia, (porMes.get(r.competencia) || 0) + r.valor_centavos);
+  }
+  const salarios = [...porMes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([competencia, valor_centavos]) => ({ competencia, valor_centavos }));
   return {
+    salarios,
     periodos, alertas: [...cnis.avisos.map((texto) => ({ seq: null, nivel: 'atencao', texto })), ...alertas],
     resumo: { vinculos: cnis.vinculos.length, beneficios: cnis.beneficios.length, periodos: periodos.length, competencias },
   };

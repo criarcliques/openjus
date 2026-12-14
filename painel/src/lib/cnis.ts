@@ -9,6 +9,8 @@ export interface LeituraCnis {
   segurado: { nome: string | null; cpf: string | null; nit: string | null; data_nascimento: string | null; nome_mae: string | null };
   periodos: Array<{ inicio: string; fim: string | null; tipo: string; descricao: string; seq: number }>;
   alertas: AlertaCnis[];
+  /** salários de contribuição por competência (AAAA-MM), já somados os vínculos do mesmo mês */
+  salarios?: Array<{ competencia: string; valor_centavos: number }>;
   resumo: { vinculos: number; beneficios: number; periodos: number; competencias: number };
   aviso: string;
 }

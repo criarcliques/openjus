@@ -17,6 +17,7 @@ export const SERIES = {
   ipca_e: { nome: 'IPCA-E', sgs: 10764 },
   ipca_15: { nome: 'IPCA-15', sgs: 7478 },
   igpm: { nome: 'IGP-M', sgs: 189 },
+  igpdi: { nome: 'IGP-DI', sgs: 190 },
   tr: { nome: 'TR', sgs: 7811 },
   taxa_legal: { nome: 'Taxa legal (art. 406 do CC)', sgs: 29543 },
   juros_poupanca: { nome: 'Juros da poupança (art. 1º-F da Lei 9.494/1997)', derivada: 'selic_meta' },
