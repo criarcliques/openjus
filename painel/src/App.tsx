@@ -47,11 +47,12 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import {
-  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
 import { PaginaWorkflows } from './pages/Workflows';
 import { PaginaAtividades } from './pages/Atividades';
+import { PaginaHabilidades } from './pages/Habilidades';
 import { PaginaRaioX } from './pages/RaioX';
 import { PaginaCalculos } from './pages/Calculos';
 import { PaginaFerramentasPdf } from './pages/FerramentasPdf';
@@ -145,6 +146,7 @@ const MENU: ItemMenu[] = [
   { id: 'auditoria', rotulo: 'Auditoria', grupo: 'escritorio', icone: OjAuditoria, visivel: (s) => s.permissoes.admin },
   { id: 'bomdia', rotulo: 'Bom dia', grupo: 'escritorio', icone: OjBomDia, visivel: () => true },
   { id: 'cofre', rotulo: 'Cofre', grupo: 'escritorio', icone: OjCofre, visivel: () => true },
+  { id: 'habilidades', rotulo: 'Habilidades da IA', grupo: 'escritorio', icone: OjHabilidade, visivel: (s) => s.permissoes.juridico },
   { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: OjChat, visivel: () => true },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: OjAjustes, visivel: () => true },
 ];
@@ -199,7 +201,7 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
     { id: 'equipe', rotulo: 'Pessoas e acessos', separar: true }, { id: 'cargos' }, { id: 'auditoria' },
   ],
   configuracoes: [
-    { id: 'configuracoes', rotulo: 'Ajustes' }, { id: 'cofre' },
+    { id: 'configuracoes', rotulo: 'Ajustes' }, { id: 'cofre' }, { id: 'habilidades' },
   ],
   pdf: [
     { id: 'pdf', rotulo: 'Todas as ferramentas' },
@@ -1239,6 +1241,7 @@ export function App() {
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
               {secao === 'quadro' && <PaginaQuadro sessao={sessao} onAtualizarResumo={atualizarResumo} />}
               {secao === 'atividades' && <PaginaAtividades sessao={sessao} />}
+              {secao === 'habilidades' && <PaginaHabilidades sessao={sessao} />}
               {secao === 'workflows' && <PaginaWorkflows sessao={sessao} />}
               {secao === 'assinaturas' && <PaginaAssinaturas />}
               {secao === 'funil' && <PaginaFunil sessao={sessao} onAtualizarResumo={atualizarResumo} />}

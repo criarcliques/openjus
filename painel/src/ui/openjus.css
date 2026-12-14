@@ -702,3 +702,16 @@ html.tema-escuro .oj-notas-sugestoes { background: #232A34; }
 .oj-notas-lista p { margin-top: 4px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .oj-nota-mencao { background: var(--oj-amber-soft); color: #5C3F00; padding: 0 3px; border-radius: 4px; font-weight: 600; }
 html.tema-escuro .oj-nota-mencao { background: rgba(245, 173, 40, 0.2); color: var(--oj-amber); }
+
+/* ---------- assistente do processo ---------- */
+.oj-assist { display: grid; gap: 12px; }
+.oj-assist-atalhos { display: flex; flex-wrap: wrap; gap: 7px; }
+.oj-assist-atalhos button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--k-campo); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.15s ease; }
+.oj-assist-atalhos button:hover:not(:disabled) { background: var(--oj-amber-soft); color: var(--oj-ink); }
+.oj-assist-atalhos button:disabled { opacity: 0.6; cursor: progress; }
+.oj-assist-pergunta { display: flex; gap: 8px; }
+.oj-assist-pergunta .k-input { flex: 1; min-width: 0; }
+.oj-assist-resposta { display: grid; gap: 10px; padding: 14px; border-radius: var(--oj-radius); background: var(--k-campo); }
+.oj-assist-resposta > p:first-child { font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.oj-assist-rodape { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; line-height: 1.45; padding-top: 10px; border-top: 1px solid var(--sl-linha); }
+.oj-assist-rodape > span:first-child { flex: 1 1 260px; }

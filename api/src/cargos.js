@@ -122,6 +122,7 @@ const REGRAS = [
   [/^\/api\/workflows(\/|$)/, 'agenda'],
   [/^\/api\/atividades(\/|$)/, 'agenda'],
   [/^\/api\/mencoes\/novas$/, null],
+  [/^\/api\/habilidades(\/|$)/, null], // ler é livre; criar e alterar é de advogado (a rota confere)
   [/^\/api\/notas\/cliente(\/|$)/, 'clientes'],
   [/^\/api\/notas\/processo(\/|$)/, 'processos'],
   [/^\/api\/notas\/(tarefa\/|\d+$)/, 'agenda'],
@@ -161,7 +162,7 @@ const REGRAS = [
   [/^\/api\/(ajustes|conexoes|integracoes|webhooks|tokens|meta)(\/|$)/, 'configuracoes'],
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
-const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/whatsapp\/midias\/\d+\/(transcrever|analisar)$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
+const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/whatsapp\/midias\/\d+\/(transcrever|analisar)$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar|assistente)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
   /^\/api\/calculos\/[a-z]+\/simular$/, /^\/api\/calculos\/cnis\/ler$/, /^\/api\/pdf\/classificar$/]; // simular um cálculo e ler um extrato não gravam nada
 const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar|varrer)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];

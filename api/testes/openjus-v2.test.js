@@ -673,3 +673,65 @@ test('Notas: escrever em cliente e tarefa, mencionar colega, aviso no sino e iso
   assert.equal((await req('DELETE', `/api/notas/${nota.dados.nota.id}`, { cookie: A, corpo: {} })).status, 200);
   assert.equal((await req('GET', `/api/notas/cliente/${cli.id}`, { cookie: A })).dados.notas.length, 0);
 });
+
+// ---------- habilidades do escritório e assistente do processo ----------
+test('Habilidades e assistente do processo: instruções entram no pedido, fatos do processo e limites', async () => {
+  await escritorios();
+  const h1 = await req('POST', '/api/habilidades', { cookie: A, corpo: { nome: 'Tom com o cliente', quando: 'mensagem_cliente', instrucoes: 'Trate o cliente por senhor ou senhora e assine como Equipe Alfa.' } });
+  assert.equal(h1.status, 201, JSON.stringify(h1.dados));
+  await req('POST', '/api/habilidades', { cookie: A, corpo: { nome: 'Sempre', instrucoes: 'Escreva frases curtas.' } });
+  const desligada = (await req('POST', '/api/habilidades', { cookie: A, corpo: { nome: 'Desligada', instrucoes: 'Não usar.', ativa: false } })).dados.habilidade;
+  assert.equal(desligada.ativa, false);
+  assert.equal((await req('POST', '/api/habilidades', { cookie: A, corpo: { nome: 'Ruim', quando: 'qualquer', instrucoes: 'x' } })).status, 400);
+  assert.equal((await req('GET', '/api/habilidades', { cookie: A })).dados.habilidades.length, 3);
+  assert.equal((await req('GET', '/api/habilidades', { cookie: B })).dados.habilidades.length, 0);
+  assert.equal((await req('PUT', `/api/habilidades/${h1.dados.habilidade.id}`, { cookie: B, corpo: { nome: 'x', instrucoes: 'y' } })).status, 404);
+
+  const { montarPedido, fatosParaAssistente, PEDIDOS } = await import('../src/assistente-processo.js');
+  const habs = [{ nome: 'Tom com o cliente', quando: 'mensagem_cliente', instrucoes: 'Trate por senhor.' }, { nome: 'Sempre', quando: 'sempre', instrucoes: 'Frases curtas.' }];
+  // a habilidade de "mensagem ao cliente" não entra no resumo; a de "sempre" entra em tudo
+  const resumo = montarPedido({ fatos: 'Processo X.', pedido: 'resumir', habilidades: habs, hoje: '14/12/2026' });
+  assert.deepEqual(resumo.usadas, ['Sempre']);
+  assert.ok(!resumo.sistema.includes('Trate por senhor') && resumo.sistema.includes('Frases curtas'));
+  const msg = montarPedido({ fatos: 'Processo X.', pedido: 'mensagem_cliente', habilidades: habs, hoje: '14/12/2026' });
+  assert.deepEqual(msg.usadas, ['Tom com o cliente', 'Sempre']);
+  assert.ok(msg.usuario.includes('FATOS DO PROCESSO\nProcesso X.') && msg.usuario.includes(PEDIDOS.mensagem_cliente.instrucao));
+  assert.ok(msg.sistema.includes('Não invente'));
+
+  // fatos do processo: clientes, prazos e notas entram no texto
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Ária Assistida' } })).dados.cliente;
+  const proc = await req('POST', '/api/processos', { cookie: A, corpo: { numero_cnj: '0000833-20.2018.4.01.3202', cliente_ids: [cli.id] } });
+  assert.equal(proc.status, 201, JSON.stringify(proc.dados));
+  const pid = proc.dados.processo.id;
+  await req('POST', `/api/notas/processo/${pid}`, { cookie: A, corpo: { texto: 'Cliente pediu urgência na perícia.' } });
+  const fatos = await db.comConta(contaA, () => fatosParaAssistente(pid));
+  assert.ok(fatos.texto.includes('0000833-20.2018.4.01.3202') && fatos.texto.includes('Ária Assistida') && fatos.texto.includes('Cliente pediu urgência'));
+  assert.deepEqual(fatos.nomes, ['Ária Assistida']);
+
+  // sem IA configurada: a rota explica onde ligar, em vez de devolver texto inventado
+  const semIa = await req('POST', `/api/processos/${pid}/assistente`, { cookie: A, corpo: { pedido: 'resumir' } });
+  assert.equal(semIa.status, 409);
+  assert.match(semIa.dados.erro, /Configurações/);
+  assert.equal((await req('POST', `/api/processos/${pid}/assistente`, { cookie: A, corpo: { pedido: 'livre' } })).status, 400);
+  assert.equal((await req('POST', `/api/processos/${pid}/assistente`, { cookie: B, corpo: { pedido: 'resumir' } })).status, 404);
+  assert.equal((await req('DELETE', `/api/habilidades/${desligada.id}`, { cookie: A, corpo: {} })).status, 200);
+
+  // de ponta a ponta com uma IA de mentira (Ollama): o pedido leva os fatos e as habilidades, e a resposta volta como rascunho
+  const { rotasAssistenteProcesso } = await import('../src/assistente-processo.js');
+  const antes = process.env.IA_PROVEDOR;
+  process.env.IA_PROVEDOR = 'ollama';
+  let enviado = null;
+  const fetchFn = async (_url, opcoes) => { enviado = JSON.parse(opcoes.body); return new Response(JSON.stringify({ message: { content: 'Senhora Ária, o processo segue em andamento.' } }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+  try {
+    const dona = { id: donoA, conta_id: contaA, papel: 'dono', nome: 'Marina Alfa' };
+    const resp = await db.comConta(contaA, () => rotasAssistenteProcesso({ method: 'POST', headers: {} }, `/api/processos/${pid}/assistente`, { pedido: 'mensagem_cliente' }, dona, null, { fetchFn }));
+    assert.equal(resp[0], 200);
+    assert.equal(resp[1].texto, 'Senhora Ária, o processo segue em andamento.');
+    assert.equal(resp[1].na_nuvem, false);
+    assert.deepEqual(resp[1].habilidades, ['Tom com o cliente', 'Sempre']);
+    assert.match(resp[1].aviso, /Rascunho/);
+    const [sis, usu] = enviado.messages.map((x) => x.content);
+    assert.ok(sis.includes('Trate o cliente por senhor ou senhora') && sis.includes('Escreva frases curtas'));
+    assert.ok(usu.includes('Ária Assistida') && usu.includes('Cliente pediu urgência') && usu.includes('Não prometa resultado'));
+  } finally { if (antes === undefined) delete process.env.IA_PROVEDOR; else process.env.IA_PROVEDOR = antes; }
+});
