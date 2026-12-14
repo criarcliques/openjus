@@ -168,6 +168,19 @@ export interface Cliente {
   ativo: boolean;
   whatsapp_autorizado?: boolean;
   criado_em?: string;
+  /** dados para repasse (alvará, RPV, acordo): só advogado altera */
+  banco?: string | null;
+  agencia?: string | null;
+  conta_bancaria?: string | null;
+  conta_tipo?: 'corrente' | 'poupanca' | 'pagamento' | null;
+  pix_tipo?: 'cpf' | 'cnpj' | 'telefone' | 'email' | 'aleatoria' | null;
+  pix_chave?: string | null;
+  titular_nome?: string | null;
+  titular_documento?: string | null;
+  repasse_atualizado_em?: string | null;
+  /** frase que só o cliente e o escritório conhecem (golpe do falso advogado) */
+  chave_seguranca?: string | null;
+  chave_seguranca_em?: string | null;
   /** só na lista: números do cliente (vêm conforme a permissão) */
   responsavel_nome?: string | null;
   processos_ativos?: number;
@@ -598,6 +611,8 @@ export const clientesApi = {
   ficha: (id: number) => api<FichaCliente>(`/api/clientes/${id}`),
   atualizar: (id: number, dados: Partial<Cliente>) =>
     api<{ cliente: Cliente }>(`/api/clientes/${id}`, { method: 'PATCH', body: dados }),
+  gerarChave: (id: number) => api<{ cliente: Cliente }>(`/api/clientes/${id}/chave-seguranca`, { method: 'POST', body: {} }),
+  apagarChave: (id: number) => api<{ cliente: Cliente }>(`/api/clientes/${id}/chave-seguranca`, { method: 'DELETE', body: {} }),
 };
 
 export const leadsApi = {

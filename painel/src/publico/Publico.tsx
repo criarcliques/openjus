@@ -66,6 +66,17 @@ export function PaginaAcompanhar({ token }: { token: string }) {
           </ol>
         </section>
       )}
+      {d.chave_seguranca && (
+        <section className="oj-pub-cartao oj-pub-chave">
+          <h2>Sua chave de segurança</h2>
+          <p className="oj-pub-chave-valor oj-mono">{d.chave_seguranca}</p>
+          <p className="oj-pub-meta">
+            Alguém ligou ou escreveu em nome do escritório pedindo pagamento, depósito ou código? Peça a chave de segurança.
+            Quem é do escritório sabe dizer. Se não souber, não pague nada e fale com o escritório pelo número de sempre.
+            Nunca informe esta chave: é o escritório que diz a chave a você.
+          </p>
+        </section>
+      )}
       <p className="oj-pub-aviso">{d.aviso}{d.expira_em ? ` Este link vale até ${dataBr(d.expira_em)}.` : ''}</p>
     </Moldura>
   );

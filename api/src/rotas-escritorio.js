@@ -8,6 +8,8 @@ import { calendarioDoTribunal, anosDoPrazo, avisosDoCalendario } from './calenda
 import { lerAjustes } from './ajustes.js';
 import { equipeDoPedido } from './rotas-equipes.js';
 import { exigirFaturar } from './rotas-cobranca.js';
+import { registrarAuditoria } from './auditoria.js';
+import { lerRepasse, novaChaveSeguranca } from './cliente-repasse.js';
 
 // ---------- CPF / CNPJ ----------
 function cpfValido(c) {
@@ -122,6 +124,11 @@ export async function rotasEscritorio(req, caminho, corpo, u, params) {
   }
   if (caminho === '/api/clientes' && m === 'POST') {
     const c = await corpoCliente(corpo, u);
+    const repasse = lerRepasse(corpo, {});
+    if (Object.values(repasse).some((v) => v != null)) {
+      exigirAdvogado(u);
+      Object.assign(c, repasse, { repasse_atualizado_em: new Date().toISOString(), repasse_atualizado_por: u.id });
+    }
     const chaves = Object.keys(c);
     try {
       const novo = await linha(`INSERT INTO clientes (${chaves.join(', ')}) VALUES (${chaves.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING *`, chaves.map((k) => c[k]));
@@ -150,11 +157,33 @@ export async function rotasEscritorio(req, caminho, corpo, u, params) {
         c.whatsapp_autorizado = false;
         c.whatsapp_autorizado_em = null;
       }
+      // dados de repasse (banco, PIX): só advogado altera, e a troca fica na auditoria com quem fez e quando.
+      // É por aqui que um alvará iria parar na conta errada.
+      const repasse = lerRepasse(corpo, atual);
+      const mudouRepasse = Object.keys(repasse).filter((k) => (repasse[k] ?? null) !== (atual[k] ?? null));
+      if (mudouRepasse.length) {
+        exigirAdvogado(u);
+        Object.assign(c, repasse, { repasse_atualizado_em: new Date().toISOString(), repasse_atualizado_por: u.id });
+      }
       try {
         const [sql, vals] = montarUpdate('clientes', id, c, 'atualizado_em = now()');
-        return [200, { cliente: await linha(sql, vals) }];
+        const salvo = await linha(sql, vals);
+        // a auditoria guarda QUAIS campos mudaram, nunca os números da conta
+        if (mudouRepasse.length) await registrarAuditoria({ usuario: u, acao: 'cliente.repasse_alterar', entidade: 'cliente', entidadeId: id, depois: { campos: mudouRepasse }, req, obrigatoria: true });
+        return [200, { cliente: salvo }];
       } catch (e) { return conflitoCpf(e); }
     }
+  }
+
+  // chave de segurança do cliente (golpe do falso advogado): gerar, trocar ou apagar. Só advogado.
+  if ((r = caminho.match(/^\/api\/clientes\/(\d+)\/chave-seguranca$/)) && (m === 'POST' || m === 'DELETE')) {
+    exigirAdvogado(u);
+    const id = Number(r[1]);
+    if (!(await linha('SELECT 1 FROM clientes WHERE id = $1', [id]))) falha(404, 'Cliente não encontrado.');
+    const chave = m === 'POST' ? novaChaveSeguranca() : null;
+    const salvo = await linha('UPDATE clientes SET chave_seguranca = $2, chave_seguranca_em = CASE WHEN $2::text IS NULL THEN NULL ELSE now() END, atualizado_em = now() WHERE id = $1 RETURNING *', [id, chave]);
+    await registrarAuditoria({ usuario: u, acao: m === 'POST' ? 'cliente.chave_gerar' : 'cliente.chave_apagar', entidade: 'cliente', entidadeId: id, req });
+    return [200, { cliente: salvo }];
   }
 
   // ======================= PRAZOS =======================

@@ -34,6 +34,8 @@ export const linkProcessoApi = {
   revogar: (processoId: number, id: number) => api<{ ok: true }>(`/api/processos/${processoId}/links/${id}`, { method: 'DELETE' }),
 };
 export interface RelatorioPublico {
+  /** só quando o link foi criado para um cliente que tem chave */
+  chave_seguranca?: string | null;
   escritorio: string;
   processo: { numero_cnj: string; tribunal: string | null; classe: string | null; encerrado: boolean };
   relatorio: string | null; relatorio_fonte: string | null; atualizado_em: string | null;

@@ -573,3 +573,13 @@ html.tema-escuro .oj-at-agora strong[data-urgente='true'] { color: #F2808A; }
 .oj-at-dica kbd { font-family: var(--oj-mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--k-campo); }
 @media (max-width: 1100px) { .oj-at-grade { grid-template-columns: 1fr; } .oj-at-lateral { position: static; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } }
 @media (max-width: 640px) { .oj-at-atalhos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .oj-at-abrir { min-height: 0; } }
+
+/* ---------- cadastro do cliente: repasse (banco e PIX) e chave de segurança ---------- */
+.oj-copiar { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--sl-suave); cursor: pointer; flex-shrink: 0; }
+.oj-copiar:hover { background: var(--k-campo); color: var(--sl-tinta); }
+.oj-com-copiar { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.oj-repasse-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--sl-linha); font-size: 12.5px; }
+.oj-chave-valor { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--oj-radius); background: var(--oj-amber-soft); color: var(--oj-ink); font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
+html.tema-escuro .oj-chave-valor { background: rgba(245, 173, 40, 0.14); color: var(--oj-paper); }
+.oj-pub-chave { border-color: var(--oj-amber); }
+.oj-pub-chave-valor { font-size: 22px; font-weight: 600; padding: 12px 14px; border-radius: var(--oj-radius-sm); background: var(--oj-amber-soft); color: var(--oj-ink); width: fit-content; }

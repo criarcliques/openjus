@@ -327,3 +327,65 @@ test('Bom dia do escritório: texto, janela de envio e um envio por dia', async 
   assert.deepEqual(enviados.map((e) => e.conta), [contaA]);
   assert.match(enviados[0].texto, /^Bom dia, Marina\./);
 });
+
+// ---------- cadastro do cliente: dados de repasse (banco e PIX) e chave de segurança ----------
+test('Cliente: dados de repasse só advogado altera, PIX é conferido e a troca vai para a auditoria', async () => {
+  await escritorios();
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Helena Repasse' } })).dados.cliente;
+  let r = await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { banco: 'Banco do Brasil', agencia: '1234-5', conta_bancaria: '98765-0', conta_tipo: 'corrente', pix_tipo: 'telefone', pix_chave: '(81) 99999-0000' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.dados.cliente.pix_chave, '+5581999990000');
+  assert.equal(r.dados.cliente.repasse_atualizado_por > 0, true);
+  // chave PIX que não bate com o tipo
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { pix_tipo: 'cpf', pix_chave: '111.111.111-11' } })).status, 400);
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { pix_tipo: 'aleatoria', pix_chave: 'abc' } })).status, 400);
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { conta_tipo: 'investimento' } })).status, 400);
+  // apagar a chave PIX
+  r = await req('PATCH', `/api/clientes/${cli.id}`, { cookie: A, corpo: { pix_chave: null } });
+  assert.equal(r.dados.cliente.pix_chave, null);
+  assert.equal(r.dados.cliente.pix_tipo, null);
+
+  // secretaria edita o cadastro, mas não troca a conta de repasse
+  const sec = await req('POST', '/api/equipe', { cookie: A, corpo: { nome: 'Sara Secretaria', email: 'sara.repasse@alfa.test', papel: 'secretaria' } });
+  assert.equal(sec.status, 201, JSON.stringify(sec.dados));
+  const S = (await req('POST', '/api/auth/entrar', { corpo: { email: 'sara.repasse@alfa.test', senha: sec.dados.senha_provisoria } })).cookie;
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: S, corpo: { telefone: '(81) 3333-0000' } })).status, 200);
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: S, corpo: { banco: 'Banco do Golpista', conta_bancaria: '1-1' } })).status, 403);
+  // mandar de volta o mesmo valor não é troca: a secretaria salva o formulário inteiro sem erro
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: S, corpo: { nome: 'Helena Repasse', banco: 'Banco do Brasil' } })).status, 200);
+  assert.equal((await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: S, corpo: {} })).status, 403);
+
+  // a auditoria registra quais campos mudaram, sem os números
+  const aud = await req('GET', '/api/auditoria?entidade=cliente&limite=100', { cookie: A });
+  assert.equal(aud.status, 200);
+  const linhaAud = JSON.stringify(aud.dados);
+  assert.match(linhaAud, /cliente\.repasse_alterar/);
+  assert.doesNotMatch(linhaAud, /98765-0/);
+
+  // outro escritório não enxerga nem altera
+  assert.equal((await req('PATCH', `/api/clientes/${cli.id}`, { cookie: B, corpo: { banco: 'X' } })).status, 404);
+  assert.equal((await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: B, corpo: {} })).status, 404);
+});
+
+test('Cliente: chave de segurança é gerada, trocada, apagada e aparece no link do processo', async () => {
+  await escritorios();
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Otávio Chave' } })).dados.cliente;
+  assert.equal(cli.chave_seguranca, null);
+  const g1 = await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: A, corpo: {} });
+  assert.equal(g1.status, 200);
+  assert.match(g1.dados.cliente.chave_seguranca, /^[a-z]+-[a-z]+-[a-z]+-\d{2}$/);
+  const g2 = await req('POST', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: A, corpo: {} });
+  assert.notEqual(g2.dados.cliente.chave_seguranca, g1.dados.cliente.chave_seguranca);
+
+  const proc = await req('POST', '/api/processos', { cookie: A, corpo: { numero_cnj: '0000404-34.2022.8.17.0001', cliente_ids: [cli.id] } });
+  assert.equal(proc.status, 201, JSON.stringify(proc.dados));
+  const pid = proc.dados.processo.id;
+  const comCliente = await req('POST', `/api/processos/${pid}/links`, { cookie: A, corpo: { cliente_id: cli.id } });
+  const semCliente = await req('POST', `/api/processos/${pid}/links`, { cookie: A, corpo: {} });
+  assert.equal((await req('GET', `/api/publico/processo/${comCliente.dados.token}`)).dados.chave_seguranca, g2.dados.cliente.chave_seguranca);
+  // link sem cliente definido não mostra a chave de ninguém
+  assert.equal((await req('GET', `/api/publico/processo/${semCliente.dados.token}`)).dados.chave_seguranca, null);
+
+  assert.equal((await req('DELETE', `/api/clientes/${cli.id}/chave-seguranca`, { cookie: A, corpo: {} })).dados.cliente.chave_seguranca, null);
+  assert.equal((await req('GET', `/api/publico/processo/${comCliente.dados.token}`)).dados.chave_seguranca, null);
+});
