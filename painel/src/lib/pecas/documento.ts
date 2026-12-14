@@ -23,8 +23,8 @@ export type ConfigPecas = {
   logo?: string; logo_largura_cm?: number;
 };
 
-const CAMPO = /(\{\{\s*[a-z_]+(?:\.[a-z_]+)?\s*\}\})/g;
-const EH_CAMPO = /^\{\{\s*[a-z_]+(?:\.[a-z_]+)?\s*\}\}$/;
+const CAMPO = /(\{\{\s*[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?\s*\}\})/g;
+const EH_CAMPO = /^\{\{\s*[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?\s*\}\}$/;
 
 function trechosParaNos(c: Trecho[]): Node[] {
   const out: Node[] = [];
@@ -133,7 +133,7 @@ function lerTrechos(raiz: Node): Trecho[] {
     if (no.tagName === "B" || no.tagName === "STRONG" || Number(st.fontWeight) >= 600 || st.fontWeight === "bold") marca.n = true;
     if (no.tagName === "I" || no.tagName === "EM" || st.fontStyle === "italic") marca.i = true;
     if (no.tagName === "U" || /underline/.test(st.textDecoration)) marca.s = true;
-    if (no.tagName === "SPAN" && no.classList.contains("preenchido") && /^[a-z_]+(?:\.[a-z_]+)?$/.test(no.dataset.campo ?? "")) marca.f = no.dataset.campo;
+    if (no.tagName === "SPAN" && no.classList.contains("preenchido") && /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?$/.test(no.dataset.campo ?? "")) marca.f = no.dataset.campo;
     no.childNodes.forEach((f) => andar(f, marca));
   };
   raiz.childNodes.forEach((f) => andar(f, {}));

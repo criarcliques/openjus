@@ -124,7 +124,8 @@ function validarImagem(b, onde, totalImg) {
   return out;
 }
 
-const CHAVE_CAMPO = /^[a-z_]{1,40}(?:\.[a-z_]{1,40})?$/;
+// chave nova (cliente_nome, com dígitos) ou antiga com ponto (cliente.nome): as duas valem (src/doc/chaves.js)
+const CHAVE_CAMPO = /^[a-z][a-z0-9_]{0,59}(?:\.[a-z][a-z0-9_]{0,59})?$/;
 function validarTrechos(c, onde, total) {
   if (!Array.isArray(c)) falha(400, `${onde}: "c" precisa ser uma lista de trechos.`);
   return c.map((t) => {
@@ -173,7 +174,7 @@ export function validarDoc(doc) {
 }
 
 // ---------- campos {{...}} ----------
-const CAMPO = /\{\{\s*([a-z_]+(?:\.[a-z_]+)?)\s*\}\}/g;
+const CAMPO = /\{\{\s*([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\s*\}\}/g;
 export function camposPendentes(doc) {
   const achados = new Set();
   const ver = (c) => c.forEach((t) => { for (const m of t.x.matchAll(CAMPO)) achados.add(m[1]); });
