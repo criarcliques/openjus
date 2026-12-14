@@ -112,8 +112,11 @@ export async function rotaLinkPublico(req, caminho, { fetchFn } = {}) {
     }
     await query('UPDATE links_processo SET acessos = acessos + 1, ultimo_acesso_em = now() WHERE id = $1', [l.id]);
     const pr = fatos.processo;
+    // chave de segurança: só quando o link foi criado para um cliente e ele tem chave (golpe do falso advogado)
+    const chave = l.cliente_id ? (await linha('SELECT chave_seguranca FROM clientes WHERE id = $1', [l.cliente_id]))?.chave_seguranca || null : null;
     return {
       escritorio: conta.nome,
+      chave_seguranca: chave,
       processo: { numero_cnj: pr.numero_cnj, tribunal: String(pr.tribunal || '').toUpperCase() || null, classe: fatos.sigilo ? null : pr.classe, encerrado: !!pr.arquivado_em },
       relatorio: texto,
       relatorio_fonte: fonte,

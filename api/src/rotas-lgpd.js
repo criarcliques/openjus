@@ -1,6 +1,7 @@
 // LGPD (Issue #30): exportar dados completos de um cliente e anonimizar/excluir a pedido, com auditoria.
 // Em escritórios de advocacia há dever legal de guarda de autos e registros fiscais, então a exclusão
 // anonimiza os dados pessoais de identificação/contato e desativa o cadastro, preservando a integridade processual.
+import { CAMPOS_REPASSE } from './cliente-repasse.js';
 import { linha, linhas, query, transacao } from './db.js';
 import { booleano, falha } from './http.js';
 import { exigirDono } from './auth.js';
@@ -91,7 +92,8 @@ export async function rotasLgpd(req, caminho, corpo, u) {
         `UPDATE clientes
          SET nome = $2, cpf_cnpj = NULL, telefone = NULL, email = NULL, endereco = NULL,
              observacoes = 'Dados pessoais anonimizados a pedido do titular (LGPD art. 18). Registros processuais mantidos por dever legal de guarda.',
-             whatsapp_autorizado = false, whatsapp_autorizado_em = NULL, ativo = false, atualizado_em = now()
+             whatsapp_autorizado = false, whatsapp_autorizado_em = NULL, ativo = false, atualizado_em = now(),
+             ${CAMPOS_REPASSE.map((k) => `${k} = NULL`).join(', ')}, chave_seguranca = NULL, chave_seguranca_em = NULL
          WHERE id = $1
          RETURNING id, nome, tipo_pessoa, ativo`,
         [id, novoNome],
