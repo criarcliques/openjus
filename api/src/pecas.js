@@ -1,11 +1,18 @@
 // Rotas do editor de peças: peças, versões, modelos, preferências de formatação e .docx.
 // Só a equipe jurídica (advogados e estagiários). Peça de processo que a pessoa não vê também some (RLS, migração 020).
+import { carregarContexto } from './doc/contexto.js';
+import { gerarPdf, ErroPdf } from './doc/pdf.js';
+import { guardarArquivo } from './arquivos.js';
+import { registrarAuditoria } from './auditoria.js';
+import { valoresPorChave } from './doc/variaveis.js';
 import { linha, linhas, query } from './db.js';
 import { falha, texto, inteiro, opcao } from './http.js';
 import { exigirJuridico, exigirDono } from './auth.js';
-import { validarDoc, camposPendentes, preencherCampos, dataExtenso, formatarDocumento, gerarDocx, mesclarConfig, validarConfig, CONFIG_PADRAO, FONTES } from './pecas-doc.js';
+import { validarDoc, camposPendentes, preencherCampos, gerarDocx, mesclarConfig, validarConfig, CONFIG_PADRAO, FONTES } from './pecas-doc.js';
 import { MODELOS_PADRAO } from './pecas-modelos.js';
 import { importarArquivo } from './pecas-importar.js';
+
+const nomeDeArquivo = (titulo) => titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 80) || 'peca';
 
 // resposta em arquivo (o servidor envia os bytes em vez de JSON)
 export const ARQUIVO = Symbol.for('rito.arquivo');
@@ -17,39 +24,11 @@ const INTERVALO_VERSAO_MIN = 5; // guarda uma versão a cada 5 min de edição (
 
 export const lerConfigPecas = async () => mesclarConfig((await linha('SELECT dados FROM pecas_config'))?.dados || {});
 
-// valores dos campos {{...}} a partir do escritório, de quem está escrevendo, do cliente e do processo
+// valores dos campos {{...}} a partir do escritório, de quem está escrevendo, do cliente e do processo. O catálogo e as
+// regras (qualificação, concordância de gênero, formatos) estão em src/doc/variaveis.js; daqui saem as chaves novas
+// (cliente_nome) e as antigas com ponto (cliente.nome), para os modelos já gravados continuarem valendo.
 export async function valoresDosCampos(u, { processoId, clienteId } = {}) {
-  const cfg = await lerConfigPecas();
-  const conta = await linha('SELECT nome FROM contas WHERE id = conta_atual()');
-  const eu = await linha('SELECT nome, oab FROM usuarios WHERE id = $1', [u.id]);
-  const p = processoId ? await linha('SELECT numero_cnj, orgao_julgador, classe, tribunal FROM processos WHERE id = $1', [processoId]) : null;
-  const COLS = 'c.nome, c.tipo_pessoa, c.cpf_cnpj, c.endereco, c.telefone, c.email, c.banco, c.agencia, c.conta_bancaria, c.pix_chave, c.titular_nome';
-  let c = clienteId ? await linha(`SELECT ${COLS} FROM clientes c WHERE c.id = $1`, [clienteId]) : null;
-  if (!c && processoId) {
-    c = await linha(`SELECT ${COLS} FROM clientes c JOIN processo_clientes pc ON pc.cliente_id = c.id
-      WHERE pc.processo_id = $1 ORDER BY c.id LIMIT 1`, [processoId]);
-  }
-  let qualificacao = null;
-  if (c) {
-    const doc = c.cpf_cnpj ? (c.tipo_pessoa === 'PJ' ? `, pessoa jurídica inscrita no CNPJ sob o nº ${formatarDocumento(c.cpf_cnpj)}` : `, inscrito(a) no CPF sob o nº ${formatarDocumento(c.cpf_cnpj)}`) : '';
-    const end = c.endereco ? (c.tipo_pessoa === 'PJ' ? `, com sede em ${c.endereco}` : `, residente e domiciliado(a) em ${c.endereco}`) : '';
-    qualificacao = `${c.nome.toUpperCase()}${doc}${end}`;
-  }
-  const v = {
-    'escritorio.nome': conta?.nome, 'escritorio.cidade': cfg.cidade || null,
-    data: new Date().toLocaleDateString('pt-BR', { timeZone: process.env.APP_TIMEZONE || 'America/Sao_Paulo' }), data_extenso: dataExtenso(),
-    'advogado.nome': eu?.nome, 'advogado.oab': eu?.oab,
-    'cliente.nome': c?.nome?.toUpperCase(), 'cliente.documento': c?.cpf_cnpj ? formatarDocumento(c.cpf_cnpj) : null,
-    'cliente.endereco': c?.endereco, 'cliente.qualificacao': qualificacao,
-    'cliente.cpf': c?.cpf_cnpj && c.tipo_pessoa !== 'PJ' ? formatarDocumento(c.cpf_cnpj) : null,
-    'cliente.telefone': c?.telefone, 'cliente.email': c?.email,
-    // dados para repasse (cadastro do cliente): entram prontos no recibo e na autorização
-    'cliente.pix': c?.pix_chave, 'cliente.banco': c?.banco, 'cliente.agencia': c?.agencia, 'cliente.conta': c?.conta_bancaria,
-    'cliente.titular': c ? (c.titular_nome || c.nome) : null,
-    'processo.numero': p?.numero_cnj, 'processo.vara': p?.orgao_julgador ? p.orgao_julgador.toUpperCase() : null,
-    'processo.classe': p?.classe, 'processo.tribunal': p?.tribunal?.toUpperCase(),
-  };
-  return Object.fromEntries(Object.entries(v).filter(([, x]) => x));
+  return valoresPorChave(await carregarContexto(u, { processoId, clienteId }));
 }
 
 async function exigirVinculos(processoId, clienteId) {
@@ -186,7 +165,7 @@ export async function rotasPecas(req, caminho, corpo, u, params) {
     return [201, { peca: nova, pendentes: camposPendentes(nova.conteudo) }];
   }
 
-  if ((r = caminho.match(/^\/api\/pecas\/(\d+)(?:\/(docx|versoes|restaurar|preencher))?(?:\/(\d+))?$/))) {
+  if ((r = caminho.match(/^\/api\/pecas\/(\d+)(?:\/(docx|pdf|pdf-para-documentos|versoes|restaurar|preencher))?(?:\/(\d+))?$/))) {
     const id = Number(r[1]);
     const peca = await linha(`${SELECT_PECA} WHERE pc.id = $1`, [id]);
     if (!peca) falha(404, 'Peça não encontrada.');
@@ -214,8 +193,27 @@ export async function rotasPecas(req, caminho, corpo, u, params) {
 
     if (sub === 'docx' && m === 'GET') {
       const buf = gerarDocx(peca.conteudo, await lerConfigPecas(), { titulo: peca.titulo, autor: peca.atualizado_por_nome || 'Rito' });
-      const nome = `${peca.titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 80) || 'peca'}.docx`;
+      const nome = `${nomeDeArquivo(peca.titulo)}.docx`;
       return [200, arquivo(nome, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buf)];
+    }
+
+    // PDF gerado no servidor, do mesmo conteúdo do .docx (src/doc/pdf.js). Campo {{...}} sem valor segura o PDF: sairia
+    // impresso como se fosse dado. A pessoa pode mandar gerar assim mesmo (?forcar=1), e isso fica na auditoria.
+    if ((sub === 'pdf' && m === 'GET') || (sub === 'pdf-para-documentos' && m === 'POST')) {
+      const pendentes = camposPendentes(peca.conteudo);
+      const forcar = params?.get('forcar') === '1' || corpo?.forcar === true;
+      if (pendentes.length && !forcar) falha(409, `Faltam ${pendentes.length === 1 ? 'um campo' : `${pendentes.length} campos`} para preencher antes do PDF.`, { pendentes });
+      let pdf;
+      try {
+        pdf = await gerarPdf(peca.conteudo, { config: await lerConfigPecas(), titulo: peca.titulo, autor: (await linha('SELECT nome FROM contas WHERE id = conta_atual()'))?.nome || 'OpenJus' });
+      } catch (e) { if (e instanceof ErroPdf) falha(e.status, e.message); throw e; }
+      if (pendentes.length) await registrarAuditoria({ usuario: u, acao: 'documento.pdf_com_pendencias', entidade: 'peca', entidadeId: id, depois: { campos: pendentes.length }, req });
+      const nome = `${nomeDeArquivo(peca.titulo)}.pdf`;
+      if (sub === 'pdf') return [200, arquivo(nome, 'application/pdf', Buffer.from(pdf.bytes))];
+      // guarda o PDF nos documentos do cliente (é dele que sai o envelope de assinatura)
+      const guardado = await guardarArquivo({ buf: Buffer.from(pdf.bytes), titulo: peca.titulo, nomeArquivo: nome, mime: 'application/pdf', clienteId: peca.cliente_id, processoId: peca.processo_id, criadoPor: u.id });
+      await registrarAuditoria({ usuario: u, acao: 'documento.pdf_guardar', entidade: 'peca', entidadeId: id, depois: { documento_id: guardado.id, paginas: pdf.paginas }, req });
+      return [201, { documento_id: guardado.id, paginas: pdf.paginas, avisos: pdf.avisos }];
     }
 
     if (sub === 'versoes' && m === 'GET') {

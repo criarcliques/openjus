@@ -4,7 +4,7 @@
  */
 
 // ---------------------------------------------------------------- campos {{...}}
-const CAMPO_GLOBAL = /\{\{\s*([a-z_]+(?:\.[a-z_]+)?)\s*\}\}/g;
+const CAMPO_GLOBAL = /\{\{\s*([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\s*\}\}/g;
 
 /** Nome amigável do campo (o que aparece para o advogado no lugar de "processo.vara"). */
 export const ROTULOS_CAMPOS: Record<string, string> = {
@@ -37,6 +37,26 @@ export const ROTULOS_CAMPOS: Record<string, string> = {
   'valor_causa': 'Valor da causa',
   'data': 'Data',
   'data_extenso': 'Data por extenso',
+  // variáveis do cadastro estruturado (api/src/doc/variaveis.js): qualificação por partes e concordância de gênero
+  'cliente_qualificacao_curta': 'Qualificação curta do cliente',
+  'cliente_estado_civil': 'Estado civil do cliente',
+  'cliente_profissao': 'Profissão do cliente',
+  'cliente_nacionalidade': 'Nacionalidade do cliente',
+  'cliente_rg_completo': 'RG do cliente (com órgão)',
+  'cliente_data_nascimento': 'Nascimento do cliente',
+  'cliente_nome_mae': 'Nome da mãe do cliente',
+  'cliente_cidade_uf': 'Cidade/UF do cliente',
+  'cliente_autor': 'autor / autora',
+  'cliente_o_a': 'o / a (artigo do cliente)',
+  'cliente_nascido': 'nascido / nascida',
+  'cliente_inscrito': 'inscrito / inscrita',
+  'cliente_domiciliado': 'domiciliado / domiciliada',
+  'outorgados_qualificacao': 'Qualificação dos advogados',
+  'outorgados_nomes': 'Nomes dos advogados',
+  'advogado_qualificacao': 'Qualificação de quem assina',
+  'escritorio_endereco': 'Endereço do escritório',
+  'escritorio_email': 'E-mail do escritório',
+  'data_local_extenso': 'Cidade e data por extenso',
 };
 export function rotuloCampo(chave: string): string {
   if (ROTULOS_CAMPOS[chave]) return ROTULOS_CAMPOS[chave];
@@ -47,6 +67,7 @@ export function rotuloCampo(chave: string): string {
 export const CAMPOS_COMUNS = [
   'cliente.nome', 'cliente.documento', 'cliente.endereco', 'cliente.telefone', 'cliente.email', 'cliente.pix', 'processo.numero', 'processo.vara', 'processo.comarca',
   'parte_contraria', 'valor_causa', 'escritorio.cidade', 'advogado.nome', 'advogado.oab',
+  'cliente.qualificacao', 'cliente_estado_civil', 'cliente_profissao', 'cliente_rg_completo', 'cliente_autor', 'outorgados_qualificacao', 'data_local_extenso',
 ];
 
 const textos = (raiz: Node): Text[] => {
@@ -179,7 +200,7 @@ export function marcaDoCampo(folha: HTMLElement, chave: string): HTMLElement | n
   const re = new RegExp(`^\\{\\{\\s*${chave.replace(/\./g, '\\.')}\\s*\\}\\}$`);
   return Array.from(folha.querySelectorAll<HTMLElement>('mark.preencher')).find((m) => re.test(m.textContent ?? '')) ?? null;
 }
-export const chaveDaMarca = (m: Element): string | null => /^\{\{\s*([a-z_]+(?:\.[a-z_]+)?)\s*\}\}$/.exec(m.textContent ?? '')?.[1] ?? null;
+export const chaveDaMarca = (m: Element): string | null => /^\{\{\s*([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\s*\}\}$/.exec(m.textContent ?? '')?.[1] ?? null;
 
 /** Texto "{{chave}}" pronto para inserir na folha (o editor destaca depois de salvar/recarregar; aqui já vai marcado). */
 export function marcaNova(chave: string): HTMLElement {

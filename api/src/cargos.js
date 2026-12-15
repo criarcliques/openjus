@@ -143,6 +143,7 @@ const REGRAS = [
   [/^\/api\/cofre(\/|$)/, null], // o cofre confere a própria permissão (dono ou pessoa liberada no item)
   [/^\/api\/assinaturas(\/|$)/, 'documentos'],
   [/^\/api\/pdf(\/|$)/, 'documentos'], // ferramentas de PDF: separar por tipo (o arquivo fica no navegador)
+  [/^\/api\/doc(\/|$)/, 'pecas'], // variáveis dos documentos, perfil do escritório e outorgados (a escrita confere o papel na rota)
   [/^\/api\/automacao(\/|$)/, 'intimacoes'],
   [/^\/api\/whatsapp\/numeros(\/|$)/, 'whatsapp'],
   [/^\/api\/whatsapp\/setores(\/|$)/, 'equipe'],

@@ -18,6 +18,7 @@ import { VerContrato } from '../components/VerContrato';
 import { ChaveDoCliente, RepasseDoCliente } from '../components/RepasseCliente';
 import { GerarDocumento } from '../components/GerarDocumento';
 import { Notas } from '../components/Notas';
+import { DadosPessoaisCliente } from '../components/DadosPessoaisCliente';
 import { CamposDoItem, ChipEtiqueta, EtiquetasDoItem, FiltroEtiquetas, useFiltroEtiquetas } from '../components/Etiquetas';
 import {
  Avatar, Busca, Campo, Chips, dataBr, Grupo, Kpi, Modal, Pagina, Pilula, reais, Tabela, Topo, Vazio, type Coluna,
@@ -468,6 +469,7 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
 
           {juridico && <GerarDocumento clienteId={c.id} />}
           <CamposDoItem entidade="cliente" id={c.id} podeEditar podeGerir={sessao.usuario.papel === 'dono'} />
+          <DadosPessoaisCliente clienteId={c.id} pessoaJuridica={c.tipo_pessoa === 'PJ'} podeEditar />
           <RepasseDoCliente cliente={c} podeEditar={sessao.permissoes.advogado} onSalvo={carregar} />
           <ChaveDoCliente cliente={c} podeEditar={sessao.permissoes.advogado} onSalvo={carregar} />
 

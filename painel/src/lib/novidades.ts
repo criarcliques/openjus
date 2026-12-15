@@ -13,6 +13,18 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'PDF com a formatação do escritório',
+    resumo: 'O botão PDF da peça agora gera o arquivo pronto, com logotipo, cabeçalho, margens e numeração, sem passar pela impressão do navegador.',
+    tela: 'pecas',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Qualificação completa nos documentos',
+    resumo: 'Estado civil, profissão, RG e endereço do cliente entram sozinhos na procuração e nas petições, já com nascido ou nascida.',
+    tela: 'clientes',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Agenda no Google Agenda, no iPhone e no Mac',
     resumo: 'Gere um link e assine a agenda do OpenJus no seu calendário: compromissos, prazos e tarefas com data.',
     tela: 'agenda',
