@@ -1,0 +1,27 @@
+/* Kit de documentos do cliente (components/KitDocumentos.tsx). */
+.kitdoc { display: grid; gap: 14px; }
+.kitdoc-itens { display: grid; gap: 6px; }
+.kitdoc-item { display: flex; align-items: flex-start; gap: 11px; padding: 11px 13px; border-radius: 12px; cursor: pointer; box-shadow: 0 0 0 1px var(--sl-linha); background: var(--k-campo); transition: box-shadow 0.12s; }
+.kitdoc-item[data-marcado='true'] { box-shadow: 0 0 0 1.5px var(--oj-amber); background: var(--sl-interno); }
+.kitdoc-item input { margin-top: 3px; accent-color: var(--oj-amber); width: 16px; height: 16px; flex: none; }
+.kitdoc-item b { display: block; font-size: 14.5px; font-weight: 600; }
+.kitdoc-item small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--sl-suave); }
+.kitdoc-falta { display: grid; gap: 10px; padding: 13px 15px; border-radius: 12px; background: var(--oj-amber-soft); }
+html.tema-escuro .kitdoc-falta { background: rgba(245, 173, 40, 0.1); }
+.kitdoc-falta > b { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--oj-amber-texto); }
+html.tema-escuro .kitdoc-falta > b { color: var(--oj-amber); }
+.kitdoc-falta p { font-size: 13.5px; }
+.kitdoc-link { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.kitdoc-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13.5px; color: var(--sl-suave); }
+.kitdoc-bloco { display: grid; gap: 12px; padding: 14px 15px; border-radius: 12px; box-shadow: 0 0 0 1px var(--sl-linha); border: 0; min-width: 0; }
+.kitdoc-bloco legend { float: left; width: 100%; padding: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sl-suave); }
+.kitdoc-bloco > * { clear: both; }
+.kitdoc-lembrar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sl-suave); }
+.kitdoc-nota { font-size: 12.5px; line-height: 1.45; color: var(--sl-suave); }
+.kitdoc-aviso { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 10px; background: var(--oj-amber-soft); color: var(--oj-amber-texto); }
+html.tema-escuro .kitdoc-aviso { background: rgba(245, 173, 40, 0.1); color: var(--oj-amber); }
+.kitdoc-prontos { display: grid; gap: 6px; }
+.kitdoc-prontos li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 13px; border-radius: 12px; box-shadow: 0 0 0 1px var(--sl-linha); }
+.kitdoc-prontos li b { flex: 1; min-width: 160px; font-size: 14.5px; font-weight: 600; }
+.kitdoc-falha { flex-basis: 100%; font-size: 12.5px; color: var(--sl-acento); }
+.kitdoc .k-modal-rodape { flex-wrap: wrap; }
