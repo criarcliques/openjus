@@ -70,6 +70,7 @@ import { PaginaAutomacao } from './pages/Automacao';
 import { MarcaRito } from './components/MarcaRito';
 import { marcarNotificacoes, notificacaoDaArea, useNotificacoes } from './lib/notificacoes-estado';
 import { cargoPode, chatApi, type ModuloCargo } from './lib/api';
+import { mostrarAbertura, mostrarAberturaUmaVez } from './ui/abertura';
 
 type GrupoMenu = 'inicio' | 'atendimento' | 'juridico' | 'gestao' | 'escritorio';
 
@@ -510,6 +511,7 @@ export function App() {
     authApi
       .eu()
       .then((s) => {
+        mostrarAberturaUmaVez(); // sessão já aberta: a abertura cobre a montagem do painel
         setSessao(s);
         atualizarResumo();
       })
@@ -546,6 +548,7 @@ export function App() {
     return (
       <TelaAuth
         onAutenticado={(s) => {
+          mostrarAbertura(); // entrou: a abertura do escritório roda enquanto o painel monta por baixo
           setSessao(s);
           atualizarResumo();
           authApi.eu().then(setSessao).catch(() => null); // traz a foto e o telefone (o login não manda)

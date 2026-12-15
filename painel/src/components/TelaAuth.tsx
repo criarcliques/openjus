@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { ArrowLeft, ArrowRight, Building2, Check, KeyRound, UserRound } from 'lucide-react';
 import { authApi, ErroApi, type SessaoRito } from '../lib/api';
 import { EntrarOpenJus } from './EntrarOpenJus';
+import { prepararAbertura } from '../ui/abertura';
 
 interface Props {
   onAutenticado: (sessao: SessaoRito) => void;
@@ -14,6 +15,7 @@ export function TelaAuth({ onAutenticado }: Props) {
   const [estado, setEstado] = useState<{ primeira_conta: boolean; recuperar_por_email?: boolean } | null>(null);
   useEffect(() => {
     authApi.estado().then(setEstado).catch(() => setEstado({ primeira_conta: false }));
+    prepararAbertura(); // as imagens da abertura chegam enquanto a pessoa digita a senha
   }, []);
 
   useEffect(() => {
