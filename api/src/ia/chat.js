@@ -157,7 +157,7 @@ async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora,
   const estado = r.erro ? 'erro' : 'ok';
   const resumo = r.erro || r.resumo || 'consulta feita';
   mascara.conhecer(r.nomes);
-  emitir('ferramenta_fim', { id: ch.id, nome: f.nome, estado, resumo, cartao: r.cartao || null });
+  emitir('ferramenta_fim', { id: ch.id, nome: f.nome, estado, resumo, cartao: r.cartao?.itens?.length ? r.cartao : null }); // lista vazia não vira cartão
   if (r.habilidade) emitir('habilidade', r.habilidade);
   return {
     partes: [{ tipo: 'ferramenta', nome: f.nome, chip: f.chip(args), resumo, estado }, ...(r.habilidade ? [{ tipo: 'habilidade', ...r.habilidade }] : [])],
