@@ -776,3 +776,52 @@ test('Arquivos: anexo de tarefa aparece na pasta do cliente; nova versão guarda
   assert.equal((await enviar({ versao_de_id: v2.dados.documento.id, conteudo_base64: txt('x') }, B)).status, 404);
   assert.equal((await fetch(`${base}/api/documentos/${v2.dados.documento.id}/download`, { headers: { Cookie: B } })).status, 404);
 });
+
+// ---------- agenda em outros calendários (iCalendar) ----------
+test('Agenda por link: gera o .ics com compromisso, prazo e tarefa; trocar o link invalida o antigo; sem nomes não vaza cliente', async () => {
+  await escritorios();
+  const { montarIcs, dobrar } = await import('../src/agenda-ics.js');
+  // formato: linha longa dobrada em 75 octetos, vírgula e quebra de linha escapadas, dia inteiro termina no dia seguinte
+  const ics0 = montarIcs([{ uid: 'x-1', dia: '2026-12-31', titulo: 'Prazo: contestação, réplica; e mais', descricao: 'linha 1\nlinha 2' }], { agora: new Date('2026-12-14T12:00:00Z') });
+  assert.ok(ics0.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n') && ics0.endsWith('END:VCALENDAR\r\n'));
+  assert.ok(ics0.includes('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101'));
+  assert.ok(ics0.includes('SUMMARY:Prazo: contestação\\, réplica\\; e mais') && ics0.includes('DESCRIPTION:linha 1\\nlinha 2'));
+  assert.ok(dobrar('SUMMARY:' + 'ção'.repeat(60)).split('\r\n').every((l) => Buffer.byteLength(l) <= 75));
+
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Íris Calendário', telefone: '81999990000' } })).dados.cliente;
+  const amanha = new Date(Date.now() + 86400000);
+  const diaAmanha = amanha.toISOString().slice(0, 10);
+  const comp = await req('POST', '/api/compromissos', { cookie: A, corpo: { tipo: 'audiencia', cliente_id: cli.id, inicio: amanha.toISOString(), modalidade: 'presencial', local: 'Fórum, sala 3' } });
+  assert.equal(comp.status, 201, JSON.stringify(comp.dados));
+  await req('POST', '/api/tarefas', { cookie: A, corpo: { titulo: 'Protocolar petição da Íris', cliente_id: cli.id, vencimento: diaAmanha } });
+  await req('POST', '/api/prazos', { cookie: A, corpo: { descricao: 'Contestação da Íris', vencimento: diaAmanha, cliente_id: cli.id } });
+
+  assert.equal((await req('GET', '/api/agenda/assinatura', { cookie: A })).dados.assinatura.ativo, false);
+  const g1 = await req('POST', '/api/agenda/assinatura', { cookie: A, corpo: { escopo: 'escritorio' } });
+  assert.equal(g1.status, 201, JSON.stringify(g1.dados));
+  const url1 = new URL(g1.dados.assinatura.url, base);
+  assert.match(url1.pathname, /^\/api\/publico\/agenda\/\d+\.[A-Za-z0-9_-]{32}\.ics$/);
+  const r1 = await fetch(`${base}${url1.pathname}`);
+  assert.equal(r1.status, 200);
+  assert.match(r1.headers.get('content-type'), /^text\/calendar/);
+  const ics = await r1.text();
+  assert.ok(ics.includes('SUMMARY:Audiência: Íris Calendário') && ics.includes('LOCATION:Fórum\\, sala 3'), ics);
+  assert.ok(ics.includes('SUMMARY:Tarefa: Protocolar petição da Íris'));
+  assert.ok(ics.includes('SUMMARY:Prazo: Contestação da Íris') && ics.includes(`DTSTART;VALUE=DATE:${diaAmanha.replace(/-/g, '')}`));
+  // o GET com login não devolve o endereço (o banco só tem o hash) e conta o acesso
+  const lido = (await req('GET', '/api/agenda/assinatura', { cookie: A })).dados.assinatura;
+  assert.deepEqual([lido.ativo, lido.url, lido.acessos, lido.escopo], [true, null, 1, 'escritorio']);
+
+  // gerar de novo, sem nomes: o link antigo morre e o novo não traz cliente nem local
+  const g2 = await req('POST', '/api/agenda/assinatura', { cookie: A, corpo: { escopo: 'minha', com_nomes: false } });
+  assert.equal((await fetch(`${base}${url1.pathname}`)).status, 404);
+  const ics2 = await (await fetch(`${base}${new URL(g2.dados.assinatura.url, base).pathname}`)).text();
+  assert.ok(!ics2.includes('Íris') && !ics2.includes('Fórum') && ics2.includes('SUMMARY:Audiência') && ics2.includes('SUMMARY:Prazo processual'), ics2);
+
+  // outro escritório não lê nada disto pelo próprio link; link inventado e link revogado dão 404
+  const gB = await req('POST', '/api/agenda/assinatura', { cookie: B, corpo: { escopo: 'escritorio' } });
+  assert.ok(!(await (await fetch(`${base}${new URL(gB.dados.assinatura.url, base).pathname}`)).text()).includes('Íris'));
+  assert.equal((await fetch(`${base}/api/publico/agenda/${contaA}.${'a'.repeat(32)}.ics`)).status, 404);
+  assert.equal((await req('DELETE', '/api/agenda/assinatura', { cookie: A, corpo: {} })).status, 200);
+  assert.equal((await fetch(`${base}${new URL(g2.dados.assinatura.url, base).pathname}`)).status, 404);
+});

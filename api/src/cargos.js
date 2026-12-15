@@ -121,6 +121,7 @@ const REGRAS = [
   [/^\/api\/kanban$/, 'agenda'],
   [/^\/api\/workflows(\/|$)/, 'agenda'],
   [/^\/api\/atividades(\/|$)/, 'agenda'],
+  [/^\/api\/agenda\/assinatura$/, 'agenda'],
   [/^\/api\/mencoes\/novas$/, null],
   [/^\/api\/habilidades(\/|$)/, null], // ler é livre; criar e alterar é de advogado (a rota confere)
   [/^\/api\/notas\/cliente(\/|$)/, 'clientes'],

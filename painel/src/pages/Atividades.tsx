@@ -9,6 +9,7 @@ import { diffDiasIso, hojeIso, somarDiasIso } from '../lib/format';
 import { ChipEtiqueta, EtiquetasDoItem } from '../components/Etiquetas';
 import { Notas } from '../components/Notas';
 import { AnexosDaTarefa } from '../components/Anexos';
+import { SincronizarAgenda } from '../components/SincronizarAgenda';
 import { Busca, Campo, dataBr, Migalha, Pagina, Pilula, Topo, Vazio } from '../ui/kit';
 import { OjPrazo } from '../ui/icones';
 
@@ -160,7 +161,7 @@ export function PaginaAtividades({ sessao }: { sessao: SessaoRito }) {
   return (
     <Pagina>
       <Topo linha={<Migalha para="agenda" rotulo="Agenda" />} titulo="Atividades"
-        sub={veTodas ? 'As tarefas de todo o escritório, pelo papel de cada pessoa.' : 'As tarefas em que você executa, revisa ou acompanha.'} />
+        sub={veTodas ? 'As tarefas de todo o escritório, pelo papel de cada pessoa.' : 'As tarefas em que você executa, revisa ou acompanha.'} acoes={<SincronizarAgenda />} />
       {erro && <div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div>}
 
       {/* uma barra de filtros só */}

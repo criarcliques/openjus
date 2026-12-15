@@ -328,3 +328,15 @@ export const assistenteProcessoApi = {
   pedir: (processoId: number, pedido: PedidoAssistente, pergunta?: string) => api<RespostaAssistente>(`/api/processos/${processoId}/assistente`, { method: 'POST', body: { pedido, pergunta } }),
   criarTarefa: (processoId: number, titulo: string, descricao: string) => api<{ tarefa: { id: number } }>('/api/tarefas', { method: 'POST', body: { titulo, descricao, processo_id: processoId } }),
 };
+
+// ---------- agenda em outros calendários (link iCalendar) ----------
+export interface AssinaturaAgenda {
+  ativo: boolean; escopo?: 'minha' | 'escritorio'; com_nomes?: boolean; criado_em?: string; acessos?: number; ultimo_acesso_em?: string | null;
+  /** só vem na resposta de quem acabou de gerar */
+  url?: string | null;
+}
+export const agendaAssinaturaApi = {
+  ler: () => api<{ assinatura: AssinaturaAgenda; pode_escritorio: boolean }>('/api/agenda/assinatura'),
+  gerar: (dados: { escopo: 'minha' | 'escritorio'; com_nomes: boolean }) => api<{ assinatura: AssinaturaAgenda }>('/api/agenda/assinatura', { method: 'POST', body: dados }),
+  desligar: () => api<{ assinatura: AssinaturaAgenda }>('/api/agenda/assinatura', { method: 'DELETE', body: {} }),
+};

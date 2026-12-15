@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Agenda no Google Agenda, no iPhone e no Mac',
+    resumo: 'Gere um link e assine a agenda do OpenJus no seu calendário: compromissos, prazos e tarefas com data.',
+    tela: 'agenda',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Anexos nas tarefas e versões dos arquivos',
     resumo: 'Anexe arquivos na tarefa (eles também vão para a pasta do cliente) e envie novas versões sem perder as anteriores.',
     tela: 'documentos',
