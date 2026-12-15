@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { linha, linhas } from './db.js';
+import { linha, linhas, query } from './db.js';
 import { booleano, falha, inteiro, texto } from './http.js';
 import { ehJuridico } from './auth.js';
 import { registrarAuditoria } from './auditoria.js';
@@ -48,17 +48,25 @@ export async function rotasDocumentos(req, caminho, corpo, u, params) {
     if (cli) { vals.push(cli); where.push(`d.cliente_id = $${vals.length}`); }
     const proc = inteiro(params.get('processo'), { campo: 'processo' });
     if (proc) { vals.push(proc); where.push(`d.processo_id = $${vals.length}`); }
+    const tar = inteiro(params.get('tarefa'), { campo: 'tarefa' });
+    if (tar) { vals.push(tar); where.push(`d.tarefa_id = $${vals.length}`); }
+    // histórico de versões de um arquivo (todas); nas outras listas, só a versão atual de cada um
+    const hist = inteiro(params.get('historico'), { campo: 'documento' });
+    if (hist) { vals.push(hist); where.push(`COALESCE(d.raiz_id, d.id) = (SELECT COALESCE(x.raiz_id, x.id) FROM documentos_arquivos x WHERE x.id = $${vals.length})`); }
+    else where.push('d.atual');
     if (!ehJuridico(u)) where.push('d.processo_id IS NULL');
     const lista = await linhas(
       `SELECT d.id, d.cliente_id, c.nome AS cliente_nome, d.processo_id, p.numero_cnj,
               d.documento_pai_id, d.titulo, d.nome_arquivo, d.mime, d.tamanho_bytes,
-              d.sha256, d.assinado, d.observacoes, d.criado_em, us.nome AS criado_por_nome
+              d.sha256, d.assinado, d.observacoes, d.criado_em, us.nome AS criado_por_nome,
+              d.tarefa_id, t.titulo AS tarefa_titulo, d.versao, d.atual, COALESCE(d.raiz_id, d.id) AS raiz_id
        FROM documentos_arquivos d
+       LEFT JOIN tarefas t ON t.id = d.tarefa_id
        LEFT JOIN clientes c ON c.id = d.cliente_id
        LEFT JOIN processos p ON p.id = d.processo_id
        LEFT JOIN usuarios us ON us.id = d.criado_por
        ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY COALESCE(d.documento_pai_id, d.id) DESC, d.documento_pai_id IS NOT NULL ASC, d.criado_em ASC
+       ORDER BY ${hist ? 'd.versao DESC' : 'COALESCE(d.documento_pai_id, d.id) DESC, d.documento_pai_id IS NOT NULL ASC, d.criado_em ASC'}
        LIMIT 300`,
       vals,
     );
@@ -87,12 +95,32 @@ export async function rotasDocumentos(req, caminho, corpo, u, params) {
       clienteId = clienteId ?? pai.cliente_id;
       processoId = processoId ?? pai.processo_id;
     }
-    if (!clienteId && !processoId) falha(400, 'Vincule o documento a um cliente ou processo.');
+    // anexo de tarefa: herda o cliente e o processo da tarefa, para aparecer também na pasta deles
+    const tarefaId = inteiro(corpo.tarefa_id, { campo: 'tarefa' });
+    if (tarefaId) {
+      const t = await linha('SELECT id, cliente_id, processo_id FROM tarefas WHERE id = $1', [tarefaId]);
+      if (!t) falha(404, 'Tarefa não encontrada.');
+      clienteId = clienteId ?? t.cliente_id;
+      processoId = processoId ?? (ehJuridico(u) ? t.processo_id : null);
+    }
+    // nova versão: substitui a versão atual de um arquivo não assinado, e a anterior fica no histórico
+    const versaoDeId = inteiro(corpo.versao_de_id, { campo: 'documento' });
+    let anterior = null;
+    if (versaoDeId) {
+      if (paiId) falha(400, 'Adendo não tem versão: envie um novo adendo.');
+      anterior = await linha('SELECT id, cliente_id, processo_id, tarefa_id, raiz_id, versao, atual, assinado, documento_pai_id FROM documentos_arquivos WHERE id = $1', [versaoDeId]);
+      if (!anterior) falha(404, 'Documento não encontrado.');
+      if (anterior.assinado || anterior.documento_pai_id) falha(400, 'Documento assinado não ganha nova versão. Para corrigir, anexe um adendo.');
+      if (!anterior.atual) falha(409, 'Já existe uma versão mais nova deste arquivo. Atualize a lista e envie a partir dela.');
+      clienteId = anterior.cliente_id; processoId = anterior.processo_id;
+    }
+    const tarefaFinal = anterior ? anterior.tarefa_id : tarefaId;
+    if (!clienteId && !processoId && !tarefaFinal) falha(400, 'Vincule o documento a um cliente, a um processo ou a uma tarefa.');
     if (processoId && !ehJuridico(u)) falha(403, 'Seu acesso não permite anexar documentos a processos.');
     if (clienteId && !(await linha('SELECT 1 FROM clientes WHERE id = $1', [clienteId]))) falha(400, 'Cliente não encontrado.');
     if (processoId && !(await linha('SELECT 1 FROM processos WHERE id = $1', [processoId]))) falha(400, 'Processo não encontrado.');
 
-    const assinado = paiId ? true : booleano(corpo.assinado, false);
+    const assinado = paiId ? true : anterior ? false : booleano(corpo.assinado, false);
     const observacoes = texto(corpo.observacoes, { campo: 'observações', max: 1000 });
     const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
 
@@ -103,14 +131,16 @@ export async function rotasDocumentos(req, caminho, corpo, u, params) {
     await fs.writeFile(path.join(pastaDocs(), caminhoRel), buf, { mode: 0o600 });
 
     const salvo = await linha(
-      `INSERT INTO documentos_arquivos (cliente_id, processo_id, documento_pai_id, titulo, nome_arquivo, mime, tamanho_bytes, sha256, caminho_disco, assinado, observacoes, criado_por)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-       RETURNING id, cliente_id, processo_id, documento_pai_id, titulo, nome_arquivo, mime, tamanho_bytes, sha256, assinado, observacoes, criado_em`,
-      [clienteId, processoId, paiId, titulo, nomeArquivo, mimeReal, buf.length, sha256, caminhoRel, assinado, observacoes, u.id],
+      `INSERT INTO documentos_arquivos (cliente_id, processo_id, documento_pai_id, titulo, nome_arquivo, mime, tamanho_bytes, sha256, caminho_disco, assinado, observacoes, criado_por, tarefa_id, raiz_id, versao)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+       RETURNING id, cliente_id, processo_id, documento_pai_id, titulo, nome_arquivo, mime, tamanho_bytes, sha256, assinado, observacoes, criado_em, tarefa_id, versao, atual, COALESCE(raiz_id, id) AS raiz_id`,
+      [clienteId, processoId, paiId, titulo, nomeArquivo, mimeReal, buf.length, sha256, caminhoRel, assinado, observacoes, u.id,
+        tarefaFinal, anterior ? (anterior.raiz_id || anterior.id) : null, anterior ? anterior.versao + 1 : 1],
     );
+    if (anterior) await query('UPDATE documentos_arquivos SET atual = false WHERE id = $1', [anterior.id]);
     await registrarAuditoria({
       usuario: u,
-      acao: paiId ? 'documento.adendo' : 'documento.upload',
+      acao: paiId ? 'documento.adendo' : anterior ? 'documento.versao' : 'documento.upload',
       entidade: 'documento',
       entidadeId: salvo.id,
       depois: { documento_id: salvo.id, cliente_id: clienteId, processo_id: processoId, documento_pai_id: paiId, assinado, sha256 },

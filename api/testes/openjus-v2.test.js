@@ -735,3 +735,44 @@ test('Habilidades e assistente do processo: instruções entram no pedido, fatos
     assert.ok(usu.includes('Ária Assistida') && usu.includes('Cliente pediu urgência') && usu.includes('Não prometa resultado'));
   } finally { if (antes === undefined) delete process.env.IA_PROVEDOR; else process.env.IA_PROVEDOR = antes; }
 });
+
+// ---------- arquivos: anexo em tarefa e histórico de versões ----------
+test('Arquivos: anexo de tarefa aparece na pasta do cliente; nova versão guarda o histórico; assinado não tem versão', async () => {
+  await escritorios();
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Vera Versões' } })).dados.cliente;
+  const t = (await req('POST', '/api/tarefas', { cookie: A, corpo: { titulo: 'Juntar comprovante', cliente_id: cli.id } })).dados.tarefa;
+  const txt = (s) => Buffer.from(s, 'utf8').toString('base64');
+  const enviar = (corpo, cookie = A) => req('POST', '/api/documentos', { cookie, corpo: { titulo: 'Comprovante', nome_arquivo: 'comprovante.txt', ...corpo } });
+
+  // anexo na tarefa: herda o cliente da tarefa
+  const v1 = await enviar({ tarefa_id: t.id, conteudo_base64: txt('versão um') });
+  assert.equal(v1.status, 201, JSON.stringify(v1.dados));
+  assert.deepEqual([v1.dados.documento.tarefa_id, v1.dados.documento.cliente_id, v1.dados.documento.versao], [t.id, cli.id, 1]);
+  assert.equal((await req('GET', `/api/documentos?tarefa=${t.id}`, { cookie: A })).dados.documentos.length, 1);
+  assert.equal((await req('GET', `/api/documentos?cliente=${cli.id}`, { cookie: A })).dados.documentos[0].tarefa_titulo, 'Juntar comprovante');
+  // sem vínculo nenhum
+  assert.equal((await enviar({ conteudo_base64: txt('solto') })).status, 400);
+  assert.equal((await enviar({ tarefa_id: 999999, conteudo_base64: txt('x') })).status, 404);
+
+  // nova versão: a lista mostra só a atual, o histórico mostra as duas, da mais nova para a mais antiga
+  const v2 = await enviar({ versao_de_id: v1.dados.documento.id, conteudo_base64: txt('versão dois') });
+  assert.equal(v2.status, 201, JSON.stringify(v2.dados));
+  assert.deepEqual([v2.dados.documento.versao, v2.dados.documento.raiz_id, v2.dados.documento.tarefa_id], [2, v1.dados.documento.id, t.id]);
+  const atuais = (await req('GET', `/api/documentos?cliente=${cli.id}`, { cookie: A })).dados.documentos;
+  assert.deepEqual(atuais.map((d) => [d.id, d.versao]), [[v2.dados.documento.id, 2]]);
+  const hist = (await req('GET', `/api/documentos?historico=${v2.dados.documento.id}`, { cookie: A })).dados.documentos;
+  assert.deepEqual(hist.map((d) => [d.versao, d.atual]), [[2, true], [1, false]]);
+  // a versão antiga continua baixando, com o conteúdo dela
+  const antigo = await fetch(`${base}/api/documentos/${v1.dados.documento.id}/download`, { headers: { Cookie: A } });
+  assert.equal(await antigo.text(), 'versão um');
+  // não dá para versionar a partir de uma versão antiga
+  assert.equal((await enviar({ versao_de_id: v1.dados.documento.id, conteudo_base64: txt('atrasada') })).status, 409);
+
+  // assinado não ganha versão: corrige-se por adendo
+  const assinado = await enviar({ cliente_id: cli.id, assinado: true, conteudo_base64: txt('contrato assinado') });
+  assert.equal((await enviar({ versao_de_id: assinado.dados.documento.id, conteudo_base64: txt('troca') })).status, 400);
+  // outro escritório não lista, não baixa e não versiona
+  assert.equal((await req('GET', `/api/documentos?historico=${v2.dados.documento.id}`, { cookie: B })).dados.documentos.length, 0);
+  assert.equal((await enviar({ versao_de_id: v2.dados.documento.id, conteudo_base64: txt('x') }, B)).status, 404);
+  assert.equal((await fetch(`${base}/api/documentos/${v2.dados.documento.id}/download`, { headers: { Cookie: B } })).status, 404);
+});
