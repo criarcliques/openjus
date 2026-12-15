@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowUp, Check, Copy, Loader2, Lock, Plus, Square, Thumb
 import { ErroApi, type SessaoRito } from '../lib/api';
 import { iaApi, type ConversaIa, type EstadoIa, type ParteIa } from '../lib/api-ia';
 import { transmitir, type CartaoIa, type PropostaIa } from '../lib/ia/stream';
+import { consumirPergunta, EVENTO_PERGUNTA } from '../lib/voz/ponte';
 import { Botao, Pagina, Topo, Vazio } from '../ui/kit';
 import { OjIa } from '../ui/icones';
 import '../ui/ia.css';
@@ -196,6 +197,15 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
       campo.current?.focus();
     }
   };
+  // pergunta que veio da bolinha de voz: envia ao abrir a tela, ou na hora se a tela já está aberta
+  const enviarRef = useRef(enviar);
+  enviarRef.current = enviar;
+  useEffect(() => {
+    const receber = () => { const t = consumirPergunta(); if (t) void enviarRef.current(t); };
+    receber();
+    window.addEventListener(EVENTO_PERGUNTA, receber);
+    return () => window.removeEventListener(EVENTO_PERGUNTA, receber);
+  }, []);
   const aoTeclar = (e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(texto); } };
   const avaliar = async (f: Fala, nota: -1 | 1) => {
     if (!f.id) return;

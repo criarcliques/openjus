@@ -55,6 +55,7 @@ import { PaginaWorkflows } from './pages/Workflows';
 import { PaginaAtividades } from './pages/Atividades';
 import { PaginaHabilidades } from './pages/Habilidades';
 import { PaginaOpenJusIA } from './pages/OpenJusIA';
+import { BolinhaVoz } from './components/voz/BolinhaVoz';
 import { PaginaRaioX } from './pages/RaioX';
 import { PaginaCalculos } from './pages/Calculos';
 import { PaginaFerramentasPdf } from './pages/FerramentasPdf';
@@ -1308,6 +1309,9 @@ export function App() {
           )}
         </main>
       </div>
+      {/* voz: só abre tela que a pessoa vê no menu (mesmo recorte da busca ⌘K) */}
+      <BolinhaVoz telas={MENU.filter((i) => i.visivel(sessao)).map((i) => ({ id: i.id, rotulo: i.rotulo }))} onAbrir={(id) => irPara(id as SecaoDestino)}
+        acima={['ia', 'whatsapp', 'atendimento-whatsapp', 'chat', 'assistente'].includes(secao)} />
       {paleta && (
         <BuscaGlobal
           telas={MENU.filter((i) => i.visivel(sessao)).map((i) => ({

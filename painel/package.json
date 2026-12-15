@@ -11,6 +11,7 @@
     "predev": "node scripts/copiar-ocr.mjs",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "test:voz": "node --test scripts/testar-voz.mjs",
     "prebuild": "node scripts/copiar-ocr.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
