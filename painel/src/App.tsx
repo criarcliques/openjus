@@ -47,9 +47,10 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import {
-  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPrevidenciario, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
+import { PaginaPrevidenciario } from './pages/Previdenciario';
 import { PaginaWorkflows } from './pages/Workflows';
 import { PaginaAtividades } from './pages/Atividades';
 import { PaginaHabilidades } from './pages/Habilidades';
@@ -118,6 +119,7 @@ const MENU: ItemMenu[] = [
   { id: 'automacao', rotulo: 'Automação de publicações', grupo: 'juridico', icone: OjAutomacao, visivel: (s) => s.permissoes.juridico },
   { id: 'creditos', rotulo: 'Precatórios e RPV', grupo: 'juridico', icone: OjSelo, visivel: (s) => s.permissoes.juridico },
   { id: 'calculos', rotulo: 'Cálculos', grupo: 'juridico', icone: OjCalculo, visivel: (s) => s.permissoes.juridico },
+  { id: 'previdenciario', rotulo: 'Previdenciário', grupo: 'juridico', icone: OjPrevidenciario, visivel: (s) => s.permissoes.juridico },
   // ferramentas de PDF (rodam no navegador): a pasta e uma tela por ferramenta, para o ⌘K achar cada uma pelo nome
   { id: 'pdf', rotulo: 'Ferramentas de PDF', grupo: 'juridico', icone: OjPdf, visivel: () => true },
   { id: 'pdf-capa', rotulo: 'Gerar capa de PDF', grupo: 'juridico', icone: OjPdfCapa, visivel: () => true },
@@ -155,7 +157,7 @@ const MENU: ItemMenu[] = [
 // da busca ⌘K (a API recusa de qualquer jeito: api/src/cargos.js). Configurações fica sempre (tem "Minha conta").
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
-  quadro: 'agenda', atividades: 'agenda', workflows: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', caixa: 'financeiro',
+  quadro: 'agenda', atividades: 'agenda', workflows: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', previdenciario: 'processos', caixa: 'financeiro',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
   pdf: 'documentos', 'pdf-capa': 'documentos', 'pdf-comprimir': 'documentos', 'pdf-dividir': 'documentos', 'pdf-imagens': 'documentos', 'pdf-juntar': 'documentos', 'pdf-senha': 'documentos', 'pdf-proteger': 'documentos', 'pdf-tipos': 'documentos',
   processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
@@ -175,7 +177,8 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
   processos: [
     { id: 'processos', rotulo: 'Todos os processos' },
     { id: 'prazos' }, { id: 'intimacoes' }, { id: 'pecas', rotulo: 'Peças e petições' },
-    { id: 'creditos', rotulo: 'Precatórios e RPV', separar: true },
+    { id: 'previdenciario', separar: true },
+    { id: 'creditos', rotulo: 'Precatórios e RPV' },
     { id: 'automacao', rotulo: 'Automação' },
   ],
   whatsapp: [
@@ -1243,6 +1246,7 @@ export function App() {
               {secao === 'atividades' && <PaginaAtividades sessao={sessao} />}
               {secao === 'habilidades' && <PaginaHabilidades sessao={sessao} />}
               {secao === 'workflows' && <PaginaWorkflows sessao={sessao} />}
+              {secao === 'previdenciario' && <PaginaPrevidenciario sessao={sessao} />}
               {secao === 'assinaturas' && <PaginaAssinaturas />}
               {secao === 'funil' && <PaginaFunil sessao={sessao} onAtualizarResumo={atualizarResumo} />}
               {secao === 'importar' && <PaginaImportar />}

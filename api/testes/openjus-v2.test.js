@@ -825,3 +825,81 @@ test('Agenda por link: gera o .ics com compromisso, prazo e tarefa; trocar o lin
   assert.equal((await req('DELETE', '/api/agenda/assinatura', { cookie: A, corpo: {} })).status, 200);
   assert.equal((await fetch(`${base}${new URL(g2.dados.assinatura.url, base).pathname}`)).status, 404);
 });
+
+// ---------- previdenciário: análise com períodos tipados (P1) ----------
+test('Previdenciário: análise a partir do CNIS, edição de períodos com histórico, conferência e isolamento', async () => {
+  await escritorios();
+  const cli = (await req('POST', '/api/clientes', { cookie: A, corpo: { nome: 'Sebastião Segurado' } })).dados.cliente;
+  const cnis = {
+    periodos: [
+      { inicio: '1990-03-01', fim: '2005-12-31', tipo: 'comum', descricao: 'METALURGICA ALFA', seq: 1 },
+      { inicio: '2007-01-01', fim: '2020-12-31', tipo: 'comum', descricao: 'Contribuinte individual (recolhimentos)', seq: 3 },
+    ],
+    vinculos: [
+      { seq: 1, tipo: 'empregado', origem: 'METALURGICA ALFA', cnpj: '11.222.333/0001-81', indicadores: ['IEAN'] },
+      { seq: 3, tipo: 'contribuinte_individual', origem: null, indicadores: [] },
+    ],
+    beneficios: [{ seq: 2, especie: '31', nb: '1234567890', inicio: '2006-01-01', fim: '2006-12-31' }, { seq: 4, especie: '42', inicio: '2021-01-01', fim: null }],
+    salarios: [{ competencia: '2019-01', valor_centavos: 300000 }, { competencia: '2019-02', valor_centavos: 310000 }, { competencia: 'lixo', valor_centavos: 1 }],
+    alertas: [{ seq: 1, nivel: 'atencao', texto: 'Seq. 1 (METALURGICA ALFA): vínculo sem data de fim. Usei a última remuneração.' }, { seq: 1, nivel: 'info', texto: 'Seq. 1 (METALURGICA ALFA): IEAN, exposição a agente nocivo.' }, { seq: 2, nivel: 'info', texto: 'Benefício 31 de 01/01/2006 a 31/12/2006: não entrou na contagem.' }],
+  };
+  // validações de entrada
+  assert.equal((await req('POST', '/api/previdenciario/analises', { cookie: A, corpo: { cliente_id: cli.id, data_nascimento: '1970-05-20', der: '2025-06-30' } })).status, 400);
+  assert.equal((await req('POST', '/api/previdenciario/analises', { cookie: A, corpo: { cliente_id: 999999, sexo: 'M', data_nascimento: '1970-05-20' } })).status, 404);
+
+  const criada = await req('POST', '/api/previdenciario/analises', { cookie: A, corpo: { cliente_id: cli.id, sexo: 'M', data_nascimento: '1970-05-20', der: '2025-06-30', cnis } });
+  assert.equal(criada.status, 201, JSON.stringify(criada.dados));
+  const { analise, periodos, salarios } = criada.dados;
+  assert.equal(analise.titulo, 'Análise de Sebastião Segurado');
+  // CNIS vira períodos tipados: empregado, auxílio-doença (espécie 31) e contribuinte individual; a espécie 42 não entra
+  assert.deepEqual(periodos.map((p) => [p.categoria, p.origem, p.cnis_seq]), [['empregado', 'cnis', 1], ['beneficio_incapacidade', 'cnis', 2], ['contribuinte_individual', 'cnis', 3]]);
+  assert.deepEqual([periodos[0].empregador, periodos[0].cnpj, periodos[0].indicadores], ['METALURGICA ALFA', '11.222.333/0001-81', ['IEAN']]);
+  assert.deepEqual(salarios, { quantidade: 2, de: '2019-01', ate: '2019-02' });
+  // 01/03/1990 a 31/12/2020 sem buraco (o benefício está intercalado): 11.264 dias
+  const dias = Math.round((Date.UTC(2020, 11, 31) - Date.UTC(1990, 2, 1)) / 86400000) + 1;
+  assert.equal(analise.resultado.contagem.totais.dias_simples, dias);
+  assert.equal(analise.resultado.contagem.totais.carencia_meses, 370);
+  assert.ok(analise.resultado.regras.tabelas.find((x) => x.titulo === 'Regras de aposentadoria').linhas.length >= 3);
+  assert.equal(analise.premissas.cnis_alertas.length, 1);
+
+  // marcar o primeiro período como especial (25 anos) e incluir um período de carteira: exige justificativa
+  const lista = periodos.map((p) => ({ ...p }));
+  lista[0].especial = 'especial_25';
+  const semJust = await req('PUT', `/api/previdenciario/analises/${analise.id}/periodos`, { cookie: A, corpo: { periodos: [...lista, { inicio: '1988-01-01', fim: '1989-12-31', categoria: 'empregado', origem: 'ctps' }] } });
+  assert.equal(semJust.status, 400);
+  assert.match(semJust.dados.erro, /justificativa/);
+  const salvo = await req('PUT', `/api/previdenciario/analises/${analise.id}/periodos`, { cookie: A, corpo: { periodos: [...lista, { inicio: '1988-01-01', fim: '1989-12-31', categoria: 'empregado', origem: 'ctps', justificativa: 'CTPS nº 12345, fls. 12' }] } });
+  assert.equal(salvo.status, 200, JSON.stringify(salvo.dados));
+  assert.equal(salvo.dados.periodos.length, 4);
+  const t = salvo.dados.analise.resultado.contagem.totais;
+  assert.equal(t.dias_simples, dias + 731);
+  assert.equal(t.acrescimo_conversao, Math.floor((5785 * 140) / 100) - 5785); // 01/03/1990 a 31/12/2005 = 5.785 dias × 1,4
+  // histórico: 3 criações na importação + 1 alteração + 1 criação, com quem e o antes/depois
+  const h = (await req('GET', `/api/previdenciario/analises/${analise.id}/historico`, { cookie: A })).dados.historico;
+  assert.deepEqual(h.map((x) => x.acao).sort(), ['alterar', 'criar', 'criar', 'criar', 'criar']);
+  const alt = h.find((x) => x.acao === 'alterar');
+  assert.deepEqual([alt.antes.especial, alt.depois.especial, !!alt.usuario_nome], ['comum', 'especial_25', true]);
+  // gravar a mesma lista de novo não cria histórico
+  await req('PUT', `/api/previdenciario/analises/${analise.id}/periodos`, { cookie: A, corpo: { periodos: salvo.dados.periodos } });
+  assert.equal((await req('GET', `/api/previdenciario/analises/${analise.id}/historico`, { cookie: A })).dados.historico.length, 5);
+
+  // conferir, e mexer de novo volta para "a conferir"
+  assert.equal((await req('POST', `/api/previdenciario/analises/${analise.id}/conferir`, { cookie: A, corpo: {} })).dados.analise.estado, 'conferido');
+  const mudouDer = await req('PATCH', `/api/previdenciario/analises/${analise.id}`, { cookie: A, corpo: { der: '2015-12-31', premissas: { professor: true } } });
+  assert.deepEqual([mudouDer.dados.analise.estado, mudouDer.dados.analise.der, mudouDer.dados.analise.premissas.professor], ['a_conferir', '2015-12-31', true]);
+  assert.ok(mudouDer.dados.analise.resultado.contagem.totais.dias_simples < t.dias_simples);
+
+  // nova leitura do CNIS troca só os períodos de origem CNIS: o da carteira fica
+  const reimp = await req('POST', `/api/previdenciario/analises/${analise.id}/cnis`, { cookie: A, corpo: { cnis: { ...cnis, periodos: [cnis.periodos[0]], beneficios: [] } } });
+  assert.deepEqual(reimp.dados.periodos.map((p) => p.origem).sort(), ['cnis', 'ctps']);
+
+  // duplicar, listar por cliente, isolamento entre escritórios e exclusão
+  const copia = await req('POST', `/api/previdenciario/analises/${analise.id}/duplicar`, { cookie: A, corpo: {} });
+  assert.deepEqual([copia.status, copia.dados.analise.origem_id, copia.dados.periodos.length, copia.dados.salarios.quantidade], [201, analise.id, 2, 2]);
+  assert.equal((await req('GET', `/api/previdenciario/analises?cliente_id=${cli.id}`, { cookie: A })).dados.analises.length, 2);
+  assert.equal((await req('GET', '/api/previdenciario/analises', { cookie: B })).dados.analises.length, 0);
+  assert.equal((await req('GET', `/api/previdenciario/analises/${analise.id}`, { cookie: B })).status, 404);
+  assert.equal((await req('PUT', `/api/previdenciario/analises/${analise.id}/periodos`, { cookie: B, corpo: { periodos: [] } })).status, 404);
+  assert.equal((await req('DELETE', `/api/previdenciario/analises/${copia.dados.analise.id}`, { cookie: A, corpo: {} })).status, 200);
+  assert.equal((await req('GET', `/api/previdenciario/analises?cliente_id=${cli.id}`, { cookie: A })).dados.analises.length, 1);
+});

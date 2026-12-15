@@ -28,6 +28,7 @@ export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   quadro: 'agenda',
   atividades: 'agenda',
   workflows: 'agenda',
+  previdenciario: 'processos',
   funil: 'clientes',
   assinaturas: 'clientes',
   caixa: 'financeiro',
