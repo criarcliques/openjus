@@ -1,3 +1,4 @@
+import { SincronizarAgenda } from '../components/SincronizarAgenda';
 import { Pagina, Topo } from '../ui/kit';
 import { SeletorCliente } from '../components/SeletorCliente';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -216,11 +217,13 @@ export function PaginaAgenda({ sessao, buscaGlobal }: Props) {
     <Pagina>
       <Topo
         titulo={aba === 'agenda' ? 'Agenda' : 'Tarefas'}
-        acoes={
+        acoes={<>
+          <SincronizarAgenda />
           <nav className="k-abas" aria-label="Agenda ou tarefas">
             <button type="button" data-ativo={aba === 'agenda'} onClick={() => setAba('agenda')}><CalendarIcon className="w-3.5 h-3.5" /> Agenda</button>
             <button type="button" data-ativo={aba === 'tarefas'} onClick={() => setAba('tarefas')}><ClipboardList className="w-3.5 h-3.5" /> Tarefas</button>
           </nav>
+        </>
         }
       />
 

@@ -725,3 +725,13 @@ html.tema-escuro .oj-nota-mencao { background: rgba(245, 173, 40, 0.2); color: v
 .oj-anexo a b { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oj-anexo a small { font-size: 12px; color: var(--sl-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .oj-anexo a:hover b { text-decoration: underline; text-decoration-color: var(--oj-amber); text-underline-offset: 3px; }
+
+/* ---------- sincronizar agenda ---------- */
+.oj-sinc { display: grid; gap: 14px; }
+.oj-sinc-url { display: flex; gap: 8px; }
+.oj-sinc-url input { flex: 1; min-width: 0; font-size: 12px; }
+.oj-sinc-atalhos { display: flex; gap: 8px; flex-wrap: wrap; }
+.oj-sinc-passos { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; line-height: 1.5; list-style: decimal; }
+.oj-sinc-opcoes { display: grid; gap: 8px; font-size: 14px; border: 0; padding: 0; margin: 0; }
+.oj-sinc-opcoes label { display: flex; align-items: center; gap: 8px; }
+.oj-sinc-nota { font-size: 12.5px; line-height: 1.5; margin: 0; }
