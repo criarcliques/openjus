@@ -60,6 +60,14 @@ import { rotasCatalogos } from './src/rotas-catalogos.js';
 // OpenJus
 import { rotasKanban } from './src/kanban.js';
 import { rotasWorkflows } from './src/workflows.js';
+import { rotasEtiquetas } from './src/etiquetas.js';
+import { rotasAtividades } from './src/atividades.js';
+import { rotasAgendaIcs, rotaAgendaPublica } from './src/agenda-ics.js';
+import { rotasPrevidenciario } from './src/rotas-previdenciario.js';
+import { rotasNotas } from './src/notas.js';
+import { rotasAssistenteProcesso } from './src/assistente-processo.js';
+import { rotasIa } from './src/ia/rotas-ia.js';
+import { rotasStream } from './src/ia/rotas-stream.js';
 import { rotasLinkProcesso, rotaLinkPublico } from './src/link-processo.js';
 import { rotasAutomacao, iniciarAutomacao } from './src/automacao-publicacoes.js';
 import { rotasAssinaturas, rotaAssinaturaPublica } from './src/assinaturas.js';
@@ -71,6 +79,8 @@ import { rotasPrevisaoCaixa } from './src/previsao-caixa.js';
 import { rotasRaioX, retomarVarreduras } from './src/raiox.js';
 import { rotasCofre } from './src/cofre.js';
 import { rotasCalculos } from './src/calculos.js';
+import { rotasPdf } from './src/pdf-tipos.js';
+import { rotasDoc } from './src/rotas-doc.js';
 import { iniciarIndices } from './src/indices.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
@@ -92,7 +102,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasCalculos, rotasWorkflows, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasPrevidenciario, rotasCalculos, rotasPdf, rotasDoc, rotasIa, rotasWorkflows, rotasEtiquetas, rotasAtividades, rotasAgendaIcs, rotasNotas, rotasAssistenteProcesso, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -219,6 +229,8 @@ export async function tratar(req, res) {
     if (await rotaWebhookWhatsapp(req, res, caminho, url)) return;
     // Lead Ads e Direct do Instagram vindos da Meta (sem login; token na URL e assinatura do corpo cru com o App Secret)
     if (await rotaWebhookMeta(req, res, caminho, url)) return;
+    // OpenJus: agenda assinada por outro calendário (Google Agenda, iPhone, Mac); o segredo vai no endereço
+    if (await rotaAgendaPublica(req, res, caminho)) return;
     // site do escritório (a landing): textos e fotos, só leitura e públicos por natureza
     if (await rotaSitePublico(req, res, caminho)) return;
     // proteção contra envio de formulário de outro site (CSRF): escrita só com JSON
@@ -238,6 +250,7 @@ export async function tratar(req, res) {
       || (caminho === '/api/assinaturas' && req.method === 'POST') // PDF para assinar (até 5 MB)
       || (/^\/api\/importar\/(analisar|executar)$/.test(caminho) && req.method === 'POST') // planilha (até 5 MB)
       || (caminho === '/api/calculos/cnis/ler' && req.method === 'POST') // extrato do CNIS em PDF (até 5 MB) ou o texto lido por OCR
+      || (caminho === '/api/pdf/classificar' && req.method === 'POST') // começo do texto de cada página (até 500 páginas), nunca o arquivo
       || (caminho === '/api/raio-x/documentos/analisar' && req.method === 'POST') // sentença ou cumprimento em PDF (até 5 MB)
       || (PETICAO_EDITAR.test(caminho) && req.method === 'PATCH')
       // o Rito Coletor manda a resposta do tribunal (XML) de cada processo: o corpo maior só é lido DEPOIS de validar o
@@ -315,6 +328,8 @@ export async function tratar(req, res) {
     // cargo (src/cargos.js): confere módulo, ação e alcance ANTES das rotas e do cache; o cargo só restringe o papel
     u.cargo = await cargoDoUsuario(u);
     if (comCargo(u)) await comConta(u.conta_id, () => exigirCargo(req, caminho, corpoFinal, u), ctxProcessos);
+    // OpenJus IA: resposta em fluxo, fora do comConta global (src/ia/rotas-stream.js)
+    if (await rotasStream(req, res, caminho, corpoFinal, u, ctxProcessos)) return;
     // cache em memória (#53): só rotas de leitura listadas em src/cache.js, chave por escritório, usuário, papel e visão
     const ttlCache = req.method === 'GET' && cacheLigado() ? ttlDaRota(caminho) : 0;
     const chave = ttlCache ? chaveCache(u, ctxProcessos.veTodos, caminho, url.searchParams) : null;

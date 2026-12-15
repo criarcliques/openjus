@@ -5,13 +5,15 @@
 import { linhas, query } from './db.js';
 import { falha } from './http.js';
 import { radarDe } from './radar.js';
+import { mencoesParaOSino } from './notas.js';
 
 const MAX_ITENS = 60;
 export const chaveDe = (i) => `${i.id}|${i.quando || ''}`.slice(0, 200);
 
 async function itensDe(u, req) {
   const radar = await radarDe(u, req, { de: 'todos', dias: 7 });
-  return radar.itens.slice(0, MAX_ITENS);
+  // as menções vêm primeiro: alguém chamou a pessoa pelo nome
+  return [...(await mencoesParaOSino(u)), ...radar.itens].slice(0, MAX_ITENS);
 }
 
 export async function rotasNotificacoes(req, caminho, corpo, u) {

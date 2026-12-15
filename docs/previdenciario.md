@@ -11,7 +11,34 @@ O que já existe do plano previdenciário (especificação de 14/12/2026), onde 
 | Média dos salários, descarte, divisor mínimo e fator previdenciário | `api/src/calculo/prev-media.js` |
 | Teto do RGPS desde 1994, IPC-r, salário mínimo | `api/src/calculo/tabelas.js` |
 | Leitor do CNIS (agora devolve os salários por competência) | `api/src/calculo/cnis.js` |
-| Testes | `api/testes/prev-media.test.js`, `calculos-tipos.test.js`, `cnis.test.js` |
+| Análise por cliente com períodos tipados (P1): motor | `api/src/calculo/prev-periodos.js` |
+| Análise por cliente (P1): rotas, tabelas e tela | `api/src/rotas-previdenciario.js`, `api/migracoes/076_prev_analises.sql`, `painel/src/pages/Previdenciario.tsx` |
+| Testes | `api/testes/prev-media.test.js`, `prev-periodos.test.js`, `calculos-tipos.test.js`, `cnis.test.js`, `openjus-v2.test.js` |
+
+## Análise com períodos tipados (P1)
+
+A análise fica guardada por cliente (tela Processos, Previdenciário). Importar o CNIS cria os períodos com a categoria
+sugerida, a origem e os alertas; a pessoa edita e salva, e o servidor refaz a contagem a cada gravação.
+
+- **Categorias:** empregado, doméstico, avulso, contribuinte individual, facultativo, segurado especial, professor,
+  benefício por incapacidade, aposentadoria por invalidez, salário-maternidade, serviço militar, RPPS com CTC e
+  exterior com acordo.
+- **Benefício por incapacidade** (espécies 31, 91, 32 e 92 do CNIS) só conta, como tempo e carência, quando há
+  contribuição antes e depois (Lei 8.213/1991, art. 55, II; STF, Tema 1.125). Benefício sem data de fim não conta.
+- **Tempo especial:** fatores do Decreto 3.048/1999, art. 70, ou fator personalizado com até duas casas e justificativa
+  obrigatória. Conversão só até 13/11/2019. Em dias com mais de um período, vale o maior fator.
+- **Rural:** os meses até 10/1991 contam como tempo, não como carência. De 11/1991 em diante o período é contado e
+  recebe o alerta de que, para tempo de contribuição, depende de recolhimento ou indenização.
+- **Origem e justificativa:** período que não vem do CNIS (carteira, CTC, decisão, digitação) pede justificativa.
+- **Histórico:** toda inclusão, alteração e remoção de período fica em `prev_periodos_historico`, com quem, quando,
+  antes e depois. Mexer em período ou em premissa devolve a análise para "a conferir".
+- **Regras:** os períodos contados alimentam a calculadora de regras (`previdenciario.js`); um teste exige que o tempo e
+  a carência das duas contas sejam iguais.
+
+O que o P1 ainda não faz: conversão entre períodos com e sem deficiência (Decreto 3.048/1999, art. 70-E; os dias são
+só contados por grau), exclusão automática de contribuição de 11% ou 5% das regras por tempo (há o alerta), edição dos
+salários na tela (os do CNIS ficam guardados e entram na média), qualidade de segurado, e os 20 casos-ouro conferidos
+por especialista que o critério de aceite pede.
 
 ## Como a média é calculada
 
@@ -47,7 +74,7 @@ Nada aqui foi conferido com caso real. Antes de usar em petição, compare com a
 
 ## O que ainda não foi feito do plano
 
-Análise persistente por cliente com períodos tipados (P1), aposentadoria especial, da pessoa com deficiência, rural e
+Aposentadoria especial, da pessoa com deficiência, rural e
 híbrida (P3), carta de concessão e DIB inteligente (P4), relatório com cabeçalho do escritório (P5), tabela de
 indicadores do CNIS (P6), extensão do Meu INSS (P7), requerimento administrativo e e-mail do cliente (P8), análises com
 IA (P9), documentos previdenciários (P10), tábua do IBGE carregada, renda do direito adquirido, atrasados e

@@ -1,3 +1,4 @@
+import { ChipEtiqueta, FiltroEtiquetas, useFiltroEtiquetas } from '../components/Etiquetas';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Selo } from './Creditos';
 import { AlertTriangle, ArrowRight, Briefcase, Check, Plus, Upload, X } from 'lucide-react';
@@ -53,6 +54,7 @@ export function PaginaProcessos({ sessao, buscaGlobal, onAtualizarResumo, onAbri
 
   const [modalImportar, setModalImportar] = useState(false);
   const [buscaLocal, setBuscaLocal] = useState('');
+  const etq = useFiltroEtiquetas('processo', abertoId);
   const [versaoMonitor, setVersaoMonitor] = useState(0);
   const juridico = sessao.permissoes.juridico;
   const advogado = sessao.permissoes.advogado;
@@ -156,13 +158,14 @@ export function PaginaProcessos({ sessao, buscaGlobal, onAtualizarResumo, onAbri
   }
 
   const buscaT = buscaLocal.trim().toLowerCase();
-  const lista = filtrados.filter((p) => !buscaT || `${p.numero_cnj} ${p.classe || ''} ${p.tribunal || ''} ${p.clientes.map((c) => c.nome).join(' ')}`.toLowerCase().includes(buscaT)
+  const lista = filtrados.filter((p) => etq.passa(p.id)).filter((p) => !buscaT || `${p.numero_cnj} ${p.classe || ''} ${p.tribunal || ''} ${p.clientes.map((c) => c.nome).join(' ')}`.toLowerCase().includes(buscaT)
     || p.numero_cnj.replace(/\D/g, '').includes(buscaT.replace(/\D/g, '') || '§'));
 
   const colProc: Coluna<ProcessoResumo>[] = [
     { id: 'cnj', titulo: 'Processo', celula: (p) => (
       <div className="min-w-0 max-w-[290px]">
         <b className="k-mono block font-medium">{p.numero_cnj}</b>
+        {etq.doItem(p.id).length > 0 && <span className="oj-etiquetas mt-1">{etq.doItem(p.id).map((e) => <ChipEtiqueta key={e.id} e={e} />)}</span>}
         {(p.requisitorio || (p.fase_execucao && p.ente_publico)) && <span className="block my-1" title={p.credito_base || undefined}><Selo p={{ requisitorio: p.requisitorio ?? null, fase_execucao: !!p.fase_execucao, ente_publico: !!p.ente_publico }} /></span>}
         <small className="block text-[12.5px] k-suave truncate">{[p.tribunal ? p.tribunal.toUpperCase() : null, p.classe, p.orgao_julgador].filter(Boolean).join(' · ') || 'aguardando DataJud'}</small>
       </div>
@@ -200,8 +203,9 @@ export function PaginaProcessos({ sessao, buscaGlobal, onAtualizarResumo, onAbri
           { id: 'creditos', rotulo: 'Precatório e RPV', qtd: processos.filter((p) => !!p.requisitorio || (!!p.fase_execucao && !!p.ente_publico)).length },
         ]} />
       }>
+        <FiltroEtiquetas usadas={etq.usadas} ativa={etq.ativa} onMudar={etq.setAtiva} />
         {carregando && !processos.length ? <div className="k-tabela-caixa"><div className="k-vazio">Carregando processos…</div></div> : (
-          <Tabela colunas={colProc} linhas={lista} chave={(p) => p.id} onLinha={(p) => abrir(p.id)} reiniciarCom={`${aba}|${buscaLocal}`} rotulo="processos" porPagina={15}
+          <Tabela colunas={colProc} linhas={lista} chave={(p) => p.id} onLinha={(p) => abrir(p.id)} reiniciarCom={`${aba}|${buscaLocal}|${etq.ativa}`} rotulo="processos" porPagina={15}
             vazio={<Vazio icone={Briefcase} titulo="Nenhum processo aqui">Cadastre pelo número CNJ: o OpenJus descobre o tribunal e acompanha o DataJud.</Vazio>} />
         )}
       </Grupo>

@@ -46,12 +46,13 @@ O OpenJus é um fork do Rito. O que ele incorpora além do que está acima:
 | projeto | link | licença | para que usamos |
 | --- | --- | --- | --- |
 | Rito | https://github.com/matheusmongarde/rito | MIT | a base inteira do sistema |
-| pdf-lib | https://github.com/Hopding/pdf-lib | MIT | página "Registro de assinaturas" no PDF assinado (`api/src/assinaturas.js`) |
+| pdf-lib | https://github.com/Hopding/pdf-lib | MIT | página "Registro de assinaturas" no PDF assinado (`api/src/assinaturas.js`) e PDF das peças gerado no servidor (`api/src/doc/pdf.js`) |
 | PDF.js (`pdfjs-dist`) | https://github.com/mozilla/pdf.js | Apache-2.0 | mostrar o PDF na página pública de assinatura (`painel/src/publico/VerPdf.tsx`) |
 | Manrope (fonte) | https://github.com/sharanda/manrope | SIL OFL 1.1 | textos do painel e da landing |
 | DM Mono (fonte) | https://github.com/googlefonts/dm-mono | SIL OFL 1.1 | números, datas e metadados |
-| tesseract.js | https://github.com/naptha/tesseract.js | Apache-2.0 | OCR no navegador para ler extrato do CNIS escaneado (`painel/src/lib/cnis.ts`) |
+| tesseract.js | https://github.com/naptha/tesseract.js | Apache-2.0 | OCR no navegador para ler extrato do CNIS escaneado (`painel/src/lib/cnis.ts`) e páginas escaneadas em "Dividir por tipo" (`painel/src/lib/pdf/leitor.ts`) |
 | Modelo de português do Tesseract (`@tesseract.js-data/por`) | https://github.com/tesseract-ocr/tessdata_best | Apache-2.0 | modelo de linguagem do OCR, servido em `/ocr` |
+| @cantoo/pdf-lib | https://github.com/cantoo-scribe/pdf-lib | MIT | Ferramentas de PDF no navegador: juntar, dividir, comprimir, capa e senha AES-256 (`painel/src/lib/pdf/motor.ts`). É a pdf-lib com suporte a PDF protegido |
 | API de séries temporais do Banco Central (SGS) | https://dadosabertos.bcb.gov.br | dados abertos, sem chave | índices dos cálculos: Selic, IPCA, INPC, IPCA-E, IGP-M, TR e taxa legal (`api/src/indices.js`) |
 
 ### Ilustrações e ícones (v2)

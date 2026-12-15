@@ -17,6 +17,9 @@ import { PaginaDocumentos } from './Documentos';
 import { VerContrato } from '../components/VerContrato';
 import { ChaveDoCliente, RepasseDoCliente } from '../components/RepasseCliente';
 import { GerarDocumento } from '../components/GerarDocumento';
+import { Notas } from '../components/Notas';
+import { DadosPessoaisCliente } from '../components/DadosPessoaisCliente';
+import { CamposDoItem, ChipEtiqueta, EtiquetasDoItem, FiltroEtiquetas, useFiltroEtiquetas } from '../components/Etiquetas';
 import {
  Avatar, Busca, Campo, Chips, dataBr, Grupo, Kpi, Modal, Pagina, Pilula, reais, Tabela, Topo, Vazio, type Coluna,
 } from '../ui/kit';
@@ -54,6 +57,18 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
   const [aviso, setAviso] = useState<string | null>(null);
 
   useEffect(() => { if (clienteInicial) setAberto(clienteInicial); }, [clienteInicial]);
+  // etiquetas: recarrega quando a pessoa volta da página de um cliente (pode ter etiquetado lá)
+  const etq = useFiltroEtiquetas('cliente', aberto);
+  // a busca também acha pelo valor de um campo do escritório (número do benefício...): isso só o servidor sabe
+  const [achadosNoServidor, setAchadosNoServidor] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    const t = busca.trim();
+    if (t.length < 3) { setAchadosNoServidor(new Set()); return undefined; }
+    const espera = window.setTimeout(() => {
+      clientesApi.listar(t, 'todos', 100).then((r) => setAchadosNoServidor(new Set(r.clientes.map((c) => c.id)))).catch(() => setAchadosNoServidor(new Set()));
+    }, 300);
+    return () => window.clearTimeout(espera);
+  }, [busca]);
 
   const carregar = useCallback(async () => {
     try {
@@ -86,6 +101,7 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
     const t = busca.trim().toLowerCase();
     const dig = busca.replace(/\D/g, '');
     return daSituacao.filter((c) => {
+      if (!etq.passa(c.id)) return false;
       if (tipo !== 'todos' && c.tipo_pessoa !== tipo) return false;
       if (resp === 'sem' ? !!c.responsavel_id : resp !== 'todos' && String(c.responsavel_id) !== resp) return false;
       if (segmento === 'atrasados' && !((c.prazos_atrasados || 0) > 0)) return false;
@@ -93,10 +109,11 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
       if (segmento === 'sem-processo' && (c.processos_ativos || 0) > 0) return false;
       if (segmento === 'novos' && (c.criado_em || '').slice(0, 7) !== mesAtual) return false;
       if (!t) return true;
+      if (achadosNoServidor.has(c.id)) return true;
       return c.nome.toLowerCase().includes(t) || (c.email || '').toLowerCase().includes(t)
         || (dig.length >= 3 && ((c.cpf_cnpj || '').replace(/\D/g, '').includes(dig) || (c.telefone || '').replace(/\D/g, '').includes(dig)));
     });
-  }, [daSituacao, busca, tipo, resp, segmento, mesAtual]);
+  }, [daSituacao, busca, tipo, resp, segmento, mesAtual, etq.passa, achadosNoServidor]);
 
   async function virarCliente(l: Lead) {
     try {
@@ -132,6 +149,7 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
       <div className="k-celula-nome"><Avatar nome={c.nome} /><div className="min-w-0">
         <b>{c.nome}{!c.ativo && <span className="ml-2 align-middle"><Pilula tom="suave">Inativo</Pilula></span>}</b>
         <small><span className="k-mono">{c.cpf_cnpj ? formatarCpfCnpj(c.cpf_cnpj) : 'sem documento'}</span> · {c.tipo_pessoa === 'PJ' ? 'PJ' : 'PF'}</small>
+        {etq.doItem(c.id).length > 0 && <span className="oj-etiquetas mt-1">{etq.doItem(c.id).map((e) => <ChipEtiqueta key={e.id} e={e} />)}</span>}
       </div></div>
     ) },
     { id: 'contato', titulo: 'Contato', celula: (c) => (
@@ -208,7 +226,7 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
         </div>
 
         <Grupo pasta icone={Users} titulo="Carteira de clientes"
-          meio={<Busca valor={busca} onChange={setBusca} placeholder="Nome, CPF/CNPJ, telefone ou e-mail" />}
+          meio={<Busca valor={busca} onChange={setBusca} placeholder="Nome, CPF/CNPJ, telefone, e-mail ou campo do escritório" />}
           extra={<>
             <select className="k-select" value={segmento} onChange={(e) => setSegmento(e.target.value as typeof segmento)} aria-label="Mostrar">
               <option value="todos">Todos</option>
@@ -230,6 +248,7 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
             </select>
           </>}>
 
+        <FiltroEtiquetas usadas={etq.usadas} ativa={etq.ativa} onMudar={etq.setAtiva} />
         {clientes === null ? <div className="k-vazio">Carregando clientes…</div> : (
           <Tabela
             colunas={colunas}
@@ -356,6 +375,7 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
           </button>
         </>}
       />
+      <EtiquetasDoItem entidade="cliente" id={c.id} />
 
       {aviso && <div className="k-aviso" data-tom="ok"><Check className="w-4 h-4 mt-0.5" />{aviso}</div>}
       {erro && <div className="k-aviso" data-tom="urgente"><ShieldAlert className="w-4 h-4 mt-0.5" />{erro}</div>}
@@ -430,6 +450,8 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
           <Grupo icone={FolderOpen} titulo="Casos">
             <div className="k-lista py-3"><CasosDoCliente sessao={sessao} clienteId={c.id} onAbrirCaso={onAbrirCaso} /></div>
           </Grupo>
+
+          <Notas entidade="cliente" id={c.id} usuarioId={sessao.usuario.id} podeApagarTodas={sessao.permissoes.advogado} />
         </div>
 
         <div className="k-grade">
@@ -446,6 +468,8 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
           </Grupo>
 
           {juridico && <GerarDocumento clienteId={c.id} />}
+          <CamposDoItem entidade="cliente" id={c.id} podeEditar podeGerir={sessao.usuario.papel === 'dono'} />
+          <DadosPessoaisCliente clienteId={c.id} pessoaJuridica={c.tipo_pessoa === 'PJ'} podeEditar />
           <RepasseDoCliente cliente={c} podeEditar={sessao.permissoes.advogado} onSalvo={carregar} />
           <ChaveDoCliente cliente={c} podeEditar={sessao.permissoes.advogado} onSalvo={carregar} />
 

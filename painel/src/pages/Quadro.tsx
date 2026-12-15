@@ -1,5 +1,6 @@
 // QUADRO — as tarefas do escritório em colunas (A fazer, Fazendo, Aguardando, Feito).
 // Arrasta com o mouse ou move pelo teclado (setas dentro do cartão). "Feito" conclui a tarefa.
+import { ChipEtiqueta, EtiquetasDoItem, FiltroEtiquetas, useFiltroEtiquetas } from '../components/Etiquetas';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarClock, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { ErroApi, type SessaoRito } from '../lib/api';
@@ -32,6 +33,8 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
   const [novaEm, setNovaEm] = useState<Etapa | null>(null);
   const [tituloNovo, setTituloNovo] = useState('');
   const aviso = useRef<HTMLDivElement>(null);
+  const [versaoEtq, setVersaoEtq] = useState(0);
+  const etq = useFiltroEtiquetas('tarefa', versaoEtq);
 
   async function carregar() {
     try { setColunas((await quadroApi.ler(de)).colunas); setErro(null); }
@@ -43,8 +46,8 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
   const termo = busca.trim().toLowerCase();
   const visiveis = useMemo(() => colunas.map((c) => ({
     ...c,
-    tarefas: termo ? c.tarefas.filter((t) => `${t.titulo} ${t.cliente_nome || ''} ${t.numero_cnj || ''} ${t.responsavel_nome || ''}`.toLowerCase().includes(termo)) : c.tarefas,
-  })), [colunas, termo]);
+    tarefas: c.tarefas.filter((t) => etq.passa(t.id) && (!termo || `${t.titulo} ${t.cliente_nome || ''} ${t.numero_cnj || ''} ${t.responsavel_nome || ''}`.toLowerCase().includes(termo))),
+  })), [colunas, termo, etq.passa]);
 
   async function mover(id: number, etapa: Etapa, antes: number | null = null) {
     // muda na tela na hora; se a API recusar, recarrega
@@ -99,6 +102,7 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
       />
       {erro && <div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div>}
       <div ref={aviso} className="sr-only" aria-live="polite" />
+      <FiltroEtiquetas usadas={etq.usadas} ativa={etq.ativa} onMudar={etq.setAtiva} />
 
       {carregando ? <div className="k-vazio">Carregando…</div> : (
         <div className="oj-quadro" role="list" aria-label="Colunas do quadro">
@@ -152,6 +156,7 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
                     >
                       <div className="oj-cartao-titulo">{t.numero_cnj && t.titulo.endsWith(` · ${t.numero_cnj}`) ? t.titulo.slice(0, -(t.numero_cnj.length + 3)) : t.titulo}</div>
                       {(t.cliente_nome || t.numero_cnj) && <div className="oj-cartao-sub">{t.cliente_nome}{t.cliente_nome && t.numero_cnj ? ' · ' : ''}{t.numero_cnj && <span className="oj-mono">{t.numero_cnj}</span>}</div>}
+                      {etq.doItem(t.id).length > 0 && <div className="oj-etiquetas">{etq.doItem(t.id).map((e) => <ChipEtiqueta key={e.id} e={e} />)}</div>}
                       <div className="oj-cartao-pe">
                         {p && <Pilula tom={p.tom}>{p.rotulo}</Pilula>}
                         {t.origem === 'automacao' && <span className="oj-tag" title="Criada a partir de uma publicação"><Sparkles className="w-3 h-3" />Publicação</span>}
@@ -164,14 +169,14 @@ export function PaginaQuadro({ sessao, onAtualizarResumo }: { sessao: SessaoRito
                     </article>
                   );
                 })}
-                {!c.tarefas.length && novaEm !== c.id && <p className="oj-coluna-vazia">{termo ? 'Nada com esse termo.' : c.id === 'feito' ? 'O que for concluído aparece aqui por 14 dias.' : 'Solte um cartão aqui.'}</p>}
+                {!c.tarefas.length && novaEm !== c.id && <p className="oj-coluna-vazia">{termo || etq.ativa !== null ? 'Nada com esse filtro.' : c.id === 'feito' ? 'O que for concluído aparece aqui por 14 dias.' : 'Solte um cartão aqui.'}</p>}
               </div>
             </section>
           ))}
         </div>
       )}
 
-      {aberta && <EditarTarefa tarefa={aberta} onFechar={() => setAberta(null)} onSalvo={() => { setAberta(null); void carregar(); onAtualizarResumo?.(); }} />}
+      {aberta && <EditarTarefa tarefa={aberta} onFechar={() => { setAberta(null); setVersaoEtq((v) => v + 1); }} onSalvo={() => { setAberta(null); setVersaoEtq((v) => v + 1); void carregar(); onAtualizarResumo?.(); }} />}
     </Pagina>
   );
 }
@@ -209,6 +214,7 @@ function EditarTarefa({ tarefa, onFechar, onSalvo }: { tarefa: CartaoTarefa; onF
         {erro && <div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div>}
         {tarefa.origem === 'automacao' && <div className="oj-nota"><CalendarClock className="w-4 h-4 mt-0.5 shrink-0" />Tarefa criada a partir de uma publicação. Revise o prazo calculado antes de confirmar.</div>}
         <Campo rotulo="Título"><input className="k-input" value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} /></Campo>
+        <EtiquetasDoItem entidade="tarefa" id={tarefa.id} />
         <Campo rotulo="Descrição"><textarea className="k-textarea" rows={7} value={descricao} maxLength={5000} onChange={(e) => setDescricao(e.target.value)} /></Campo>
         <div className="k-form k-form-2">
           <Campo rotulo="Vencimento"><input type="date" className="k-input" value={vencimento} onChange={(e) => setVencimento(e.target.value)} /></Campo>

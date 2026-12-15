@@ -501,7 +501,7 @@ function Editor(props: {
   const outroCampo = () => {
     const nome = window.prompt('Nome do campo (letras minúsculas, ex.: testemunha_1 ou cliente.profissao):')?.trim().toLowerCase();
     if (!nome) return;
-    if (!/^[a-z_]+(?:\.[a-z_]+)?$/.test(nome)) { setErro('Use só letras minúsculas sem acento, "_" e no máximo um ponto (ex.: cliente.profissao).'); return; }
+    if (!/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?$/.test(nome)) { setErro('Use só letras minúsculas sem acento, "_" e no máximo um ponto (ex.: cliente.profissao).'); return; }
     inserirCampo(nome);
   };
   const preencherDeNovo = async () => {
@@ -537,6 +537,26 @@ function Editor(props: {
 
   // ---- versões
   const [versoes, setVersoes] = useState<VersaoPeca[] | null>(null);
+  // PDF feito no servidor, com a formatação do escritório. Campo sem preencher segura o PDF até a pessoa decidir; sem o
+  // componente de PDF instalado no servidor, cai na impressão do navegador (como era antes).
+  const [pdfFalta, setPdfFalta] = useState<number | null>(null);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const baixarPdf = async (forcar = false) => {
+    setGerandoPdf(true); setPdfFalta(null);
+    try {
+      await salvar();
+      const r = await fetch(`/api/pecas/${id}/pdf${forcar ? '?forcar=1' : ''}`, { credentials: 'same-origin' });
+      if (r.status === 409) { const j = await r.json().catch(() => null); setPdfFalta(j?.pendentes?.length || 1); return; }
+      if (r.status === 503) { avisar('O servidor está sem o componente de PDF: abrindo a impressão do navegador.'); window.print(); return; }
+      if (!r.ok) { const j = await r.json().catch(() => null); setErro(j?.erro || 'Não foi possível gerar o PDF.'); return; }
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement('a');
+      a.href = url; a.download = /filename="?([^";]+)"?/.exec(r.headers.get('content-disposition') || '')?.[1] || 'documento.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch { setErro('Não foi possível gerar o PDF.'); } finally { setGerandoPdf(false); }
+  };
+
   const verVersoes = () => { pecasApi.versoes(id).then((r) => setVersoes(r.versoes)).catch((e) => setErro(mensagemDe(e, 'Não foi possível ler as versões.'))); };
   const restaurar = async (v: number) => {
     if (!window.confirm(`Restaurar a versão ${v}? O texto atual fica guardado no histórico.`)) return;
@@ -592,7 +612,7 @@ function Editor(props: {
           {(['rascunho', 'revisao', 'pronta', 'protocolada'] as const).map((s) => <option key={s} value={s}>{SITUACOES[s].rotulo}</option>)}
         </select>
         <a href={pecasApi.urlDocx(id)} download onClick={() => void salvar()} className={botaoSecundario}><Download className="w-3.5 h-3.5" /> .docx</a>
-        <button type="button" onClick={() => window.print()} className={botaoSecundario}><Printer className="w-3.5 h-3.5" /> PDF</button>
+        <button type="button" onClick={() => void baixarPdf()} disabled={gerandoPdf} className={botaoSecundario} title="Gerar o PDF com a formatação do escritório"><Printer className="w-3.5 h-3.5" /> {gerandoPdf ? 'Gerando…' : 'PDF'}</button>
         <button type="button" onClick={() => setLateral((v) => !v)} className={botaoSecundario} title={lateral ? 'Esconder o painel lateral' : 'Mostrar o painel lateral'}>
           {lateral ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
         </button>
@@ -675,6 +695,12 @@ function Editor(props: {
       {(aviso || erro || conflito) && (
         <div className="space-y-2 px-4 pt-2">
           {aviso && <Alerta tipo="ok" onFechar={() => setAviso(null)}>{aviso}</Alerta>}
+          {pdfFalta !== null && (
+            <Alerta tipo="erro" onFechar={() => setPdfFalta(null)}>
+              {pdfFalta === 1 ? 'Falta um campo' : `Faltam ${pdfFalta} campos`} para preencher (os destacados no texto). No PDF eles sairiam como {'{{campo}}'}.{' '}
+              <button type="button" className="underline font-semibold" onClick={() => void baixarPdf(true)}>Gerar assim mesmo</button>
+            </Alerta>
+          )}
           {erro && <Alerta tipo="erro" onFechar={() => setErro(null)}>{erro}</Alerta>}
           {conflito && (
             <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-800">

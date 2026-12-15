@@ -13,6 +13,77 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Etiquetas no Quadro, no Financeiro e na lista de processos',
+    resumo: 'Filtre por etiqueta nas três telas. A Agenda ganhou menu lateral com o mês, os tipos e o que vem a seguir, e a página do processo junta notas, assistente e campos em abas.',
+    tela: 'quadro',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'OpenJus IA: pergunte ao seu escritório',
+    resumo: 'Um chat que consulta agenda, prazos, publicações, processos, clientes, assinaturas e honorários e responde em português. Só consulta, respeita o que cada pessoa pode ver e segue as Habilidades do escritório.',
+    tela: 'ia',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Análise previdenciária com períodos tipados',
+    resumo: 'Importe o CNIS do cliente, classifique cada período (rural, especial, benefício, deficiência) e veja tempo, carência, alertas e regras.',
+    tela: 'previdenciario',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'PDF com a formatação do escritório',
+    resumo: 'O botão PDF da peça agora gera o arquivo pronto, com logotipo, cabeçalho, margens e numeração, sem passar pela impressão do navegador.',
+    tela: 'pecas',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Qualificação completa nos documentos',
+    resumo: 'Estado civil, profissão, RG e endereço do cliente entram sozinhos na procuração e nas petições, já com nascido ou nascida.',
+    tela: 'clientes',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Agenda no Google Agenda, no iPhone e no Mac',
+    resumo: 'Gere um link e assine a agenda do OpenJus no seu calendário: compromissos, prazos e tarefas com data.',
+    tela: 'agenda',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Anexos nas tarefas e versões dos arquivos',
+    resumo: 'Anexe arquivos na tarefa (eles também vão para a pasta do cliente) e envie novas versões sem perder as anteriores.',
+    tela: 'documentos',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Assistente do processo e Habilidades',
+    resumo: 'Na página do processo, a IA resume, lista os próximos passos, escreve ao cliente e rascunha a petição, do jeito que o escritório ensinou.',
+    tela: 'habilidades',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Notas com @',
+    resumo: 'Anote no cliente, no processo ou na tarefa e chame um colega com @. O aviso chega no sino dele em segundos.',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Ferramentas de PDF',
+    resumo: 'Juntar, dividir, comprimir, proteger, gerar capa e separar por tipo de documento, sem o arquivo sair do seu computador.',
+    tela: 'pdf',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Painel de atividades',
+    resumo: 'Uma barra de filtros só, visões salvas, pauta da semana, aba de concluídas e os papéis de executor, revisor e interessado.',
+    tela: 'atividades',
+  },
+  {
+    data: '2026-12-14',
+    titulo: 'Etiquetas e campos do escritório',
+    resumo: 'Etiquete clientes e processos, filtre a lista por cor e crie os campos que o seu escritório controla.',
+    tela: 'clientes',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Documentos do cliente em um clique',
     resumo: 'Contrato, procuração, declarações e recibo saem preenchidos com o cadastro. E o logotipo do escritório vai para as peças.',
     tela: 'clientes',

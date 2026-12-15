@@ -26,7 +26,9 @@ export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   // pastas do menu: telas que eram itens soltos e passaram a morar dentro de uma área
   assistente: 'whatsapp',
   quadro: 'agenda',
+  atividades: 'agenda',
   workflows: 'agenda',
+  previdenciario: 'processos',
   funil: 'clientes',
   assinaturas: 'clientes',
   caixa: 'financeiro',
@@ -34,6 +36,9 @@ export const AREA_DE: Partial<Record<SecaoDestino, SecaoDestino>> = {
   chat: 'equipes',
   bomdia: 'equipes',
   cofre: 'configuracoes',
+  habilidades: 'configuracoes',
+  // ferramentas de PDF: cada ferramenta é uma tela da pasta
+  'pdf-capa': 'pdf', 'pdf-comprimir': 'pdf', 'pdf-dividir': 'pdf', 'pdf-imagens': 'pdf', 'pdf-juntar': 'pdf', 'pdf-senha': 'pdf', 'pdf-proteger': 'pdf', 'pdf-tipos': 'pdf',
 };
 
 /** ordem das abas de cada área */

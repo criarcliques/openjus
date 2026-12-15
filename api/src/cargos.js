@@ -120,15 +120,32 @@ const REGRAS = [
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],
   [/^\/api\/workflows(\/|$)/, 'agenda'],
+  [/^\/api\/atividades(\/|$)/, 'agenda'],
+  [/^\/api\/agenda\/assinatura$/, 'agenda'],
+  [/^\/api\/mencoes\/novas$/, null],
+  [/^\/api\/ia(\/|$)/, null], // OpenJus IA: cada consulta confere o módulo de quem pergunta (src/ia/ferramentas.js)
+  [/^\/api\/habilidades(\/|$)/, null], // ler é livre; criar e alterar é de advogado (a rota confere)
+  [/^\/api\/notas\/cliente(\/|$)/, 'clientes'],
+  [/^\/api\/notas\/processo(\/|$)/, 'processos'],
+  [/^\/api\/notas\/(tarefa\/|\d+$)/, 'agenda'],
+  // etiquetas e campos personalizados seguem o módulo do item; a lista de etiquetas e de campos é livre
+  [/^\/api\/(etiquetas\/de|campos\/valores)\/cliente(\/|$)/, 'clientes'],
+  [/^\/api\/(etiquetas\/de|campos\/valores)\/processo(\/|$)/, 'processos'],
+  [/^\/api\/etiquetas\/de\/tarefa(\/|$)/, 'agenda'],
+  [/^\/api\/etiquetas\/de\/honorario(\/|$)/, 'financeiro'],
+  [/^\/api\/(etiquetas|campos)(\/|$)/, null],
   [/^\/api\/bom-dia(\/|$)/, null], // cada pessoa cuida do próprio resumo; ligar para o escritório é do dono
   [/^\/api\/raio-x(\/|$)/, null], // só advogado(a); a rota confere
   [/^\/api\/funil$/, 'clientes'],
   [/^\/api\/importar(\/|$)/, 'clientes'],
   [/^\/api\/credito-judicial(\/|$)/, 'processos'],
+  [/^\/api\/previdenciario(\/|$)/, 'processos'], // análise previdenciária (períodos tipados)
   [/^\/api\/calculos(\/|$)/, 'processos'], // cálculos jurídicos (atualização, cumprimento de sentença)
   [/^\/api\/previsao-caixa(\/|$)/, 'financeiro'],
   [/^\/api\/cofre(\/|$)/, null], // o cofre confere a própria permissão (dono ou pessoa liberada no item)
   [/^\/api\/assinaturas(\/|$)/, 'documentos'],
+  [/^\/api\/pdf(\/|$)/, 'documentos'], // ferramentas de PDF: separar por tipo (o arquivo fica no navegador)
+  [/^\/api\/doc(\/|$)/, 'pecas'], // variáveis dos documentos, perfil do escritório e outorgados (a escrita confere o papel na rota)
   [/^\/api\/automacao(\/|$)/, 'intimacoes'],
   [/^\/api\/whatsapp\/numeros(\/|$)/, 'whatsapp'],
   [/^\/api\/whatsapp\/setores(\/|$)/, 'equipe'],
@@ -149,8 +166,8 @@ const REGRAS = [
   [/^\/api\/(ajustes|conexoes|integracoes|webhooks|tokens|meta)(\/|$)/, 'configuracoes'],
 ];
 // POST que só lê (perguntar aos autos, consultar a lei) e POST que é edição (puxar/soltar conversa, concluir)
-const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/whatsapp\/midias\/\d+\/(transcrever|analisar)$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
-  /^\/api\/calculos\/[a-z]+\/simular$/, /^\/api\/calculos\/cnis\/ler$/]; // simular um cálculo e ler um extrato não gravam nada
+const POST_DE_LEITURA = [/^\/api\/whatsapp\/assistente\/simular$/, /^\/api\/whatsapp\/midias\/\d+\/(transcrever|analisar)$/, /^\/api\/processos\/\d+\/(perguntar|autos\/perguntar|sincronizar|assistente)$/, /^\/api\/legislacao\//, /^\/api\/consultas$/,
+  /^\/api\/calculos\/[a-z]+\/simular$/, /^\/api\/calculos\/cnis\/ler$/, /^\/api\/pdf\/classificar$/]; // simular um cálculo e ler um extrato não gravam nada
 const POST_DE_EDICAO = [/^\/api\/whatsapp\/inbox\/\d+\/(puxar|soltar)$/, /\/concluir$/, /\/reabrir$/, /\/(ler|lida|vista|vistas|cumprir|adiar|mover|conferir|funil|analisar|reavaliar|varrer)$/];
 const DELETE_DA_PROPRIA_AUTORIA = [/^\/api\/chat\/mensagens\/\d+$/];
 // rotas que exigem uma ação especial além do módulo

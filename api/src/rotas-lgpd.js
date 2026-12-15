@@ -55,10 +55,14 @@ export async function rotasLgpd(req, caminho, corpo, u) {
       [id],
     );
 
+    // dados pessoais estruturados (migração 073): sexo, estado civil, RG, nascimento, filiação, endereço, representante
+    const { conta_id: _conta, cliente_id: _cliente, atualizado_por: _por, ...dados_pessoais } = (await linha('SELECT * FROM clientes_dados WHERE cliente_id = $1', [id])) || {};
+
     const pacote = {
       exportado_em: new Date().toISOString(),
       base_legal: 'LGPD art. 18 — portabilidade e acesso aos dados do titular',
       cliente,
+      dados_pessoais,
       processos,
       prazos,
       documentos_pendentes,
@@ -88,6 +92,13 @@ export async function rotasLgpd(req, caminho, corpo, u) {
     if (!antes) falha(404, 'Cliente não encontrado.');
     const novoNome = `Titular anonimizado #${id}`;
     const { depois, resumo, midias } = await transacao(async () => {
+      // campos personalizados podem guardar dado pessoal (número do benefício, RG): saem junto. As etiquetas também.
+      await query(`DELETE FROM campos_valores WHERE entidade_id = $1 AND campo_id IN (SELECT id FROM campos_personalizados WHERE entidade = 'cliente')`, [id]);
+      await query(`DELETE FROM etiquetas_itens WHERE entidade = 'cliente' AND entidade_id = $1`, [id]);
+      // dados pessoais estruturados (RG, nascimento, filiação, endereço, representante): a linha inteira sai
+      await query('DELETE FROM clientes_dados WHERE cliente_id = $1', [id]);
+      // análises previdenciárias: nascimento, empregadores e salários do segurado
+      await query('DELETE FROM prev_analises WHERE cliente_id = $1', [id]);
       const cli = await linha(
         `UPDATE clientes
          SET nome = $2, cpf_cnpj = NULL, telefone = NULL, email = NULL, endereco = NULL,

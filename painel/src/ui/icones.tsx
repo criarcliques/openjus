@@ -24,6 +24,8 @@ const no = (cx: number, cy: number, r = 2) => <circle cx={cx} cy={cy} r={r} fill
 
 export const OjInicio = base('Inicio', <><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" stroke={A} /></>);
 export const OjWorkflow = base('Workflow', <><rect x="3.5" y="3.5" width="7" height="5" rx="1.5" /><rect x="13.5" y="9.5" width="7" height="5" rx="1.5" /><rect x="3.5" y="15.5" width="7" height="5" rx="1.5" stroke={A} /><path d="M10.5 6h3a3.5 3.5 0 0 1 3.5 3.5M17 14.5A3.5 3.5 0 0 1 13.5 18h-3" /></>);
+export const OjIa = base('Ia', <><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H8l-4 2.5V11.5A7.5 7.5 0 0 1 11.5 4H12" /><path d="M17.5 2.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" stroke={A} /><path d="M8.5 11.5h5M8.5 14.5h3" /></>);
+export const OjHabilidade = base('Habilidade', <><path d="M5 4.5h10a2 2 0 0 1 2 2V11" /><path d="M5 4.5v13a2 2 0 0 0 2 2h4" /><path d="M8.5 9h5M8.5 12.5h3" /><path d="M17.5 13.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5z" stroke={A} /></>);
 export const OjRadar = marca('Radar', 'M20.5 8a9.4 9.4 0 1 1-5-5M17.3 11a5.4 5.4 0 1 1-4.5-4.4', 'M12 12l8-8');
 export const OjConversa = marca('Conversa', 'M21 11.5a9 9 0 0 1-13 8L3 21l1.5-5A9 9 0 1 1 21 11.5ZM8 10h8', 'M8 14h5');
 export const OjAssistente = base('Assistente', <><rect x="4.5" y="8" width="15" height="11" rx="3.5" /><path d="M12 8V5.2" /><path d="M9.2 13.2v1.2M14.8 13.2v1.2" /><path d="M2.5 12.5v2.5M21.5 12.5v2.5" />{no(12, 3.8, 1.9)}</>);
@@ -61,7 +63,19 @@ export const OjApoio = base('Apoio', <><path d="M12 20s-7.5-4.3-7.5-10A4.3 4.3 0
 export const OjAjustes = base('Ajustes', <><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9" /><circle cx="15.2" cy="7" r="2.3" /><circle cx="8.7" cy="17" r="2.3" stroke={A} /></>);
 export const OjImportar = base('Importar', <><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M4 9.5h16M9.5 9.5V20" /><path d="M15 12.5v4.5M12.8 15l2.2 2.2 2.2-2.2" stroke={A} /></>);
 export const OjRaioX = marca('RaioX', 'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 7v2m4-3v3m4-2v2M8 15v2m4-2v3m4-3v2', 'M2 12h20');
+export const OjPrevidenciario = marca('Previdenciario', 'M4 20h16M6 20V10m4 10V10m4 10V10m4 10V10M3.5 10h17L12 4Z', 'M9.5 15.5h5');
 export const OjCalculo = marca('Calculo', 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM8 6h8M8 11h.2m3.8 0h.2m3.8 0h.2M8 15h.2m3.8 0h.2M8 18h.2m3.8 0h.2', 'M16 15v3');
+
+// ---------- Ferramentas de PDF (desenhados no mesmo traço do guia) ----------
+export const OjPdf = marca('Pdf', 'M6.5 2.5H14l5 5V20a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5ZM14 2.5V8h5', 'M8.5 13h7M8.5 16.5h4');
+export const OjPdfCapa = marca('PdfCapa', 'M6 3h12a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 6 3ZM8.5 17h7M8.5 13.5h4', 'M8.5 6.5h4v3.5h-4Z');
+export const OjPdfComprimir = marca('PdfComprimir', 'M4 4l5.5 5.5M9.5 5v4.5H5M20 20l-5.5-5.5M14.5 19v-4.5H19', 'M4 20l5-5M20 4l-5 5');
+export const OjPdfDividir = marca('PdfDividir', 'M5 9V4.5A1.5 1.5 0 0 1 6.5 3H14l5 5v1M14 3v5h5M19 16v3.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V16', 'M2.5 12.5h3M8 12.5h3M13.5 12.5h3M19 12.5h2.5');
+export const OjPdfImagem = marca('PdfImagem', 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3.5 17l4.5-4.5 4 4 3-3 5.5 5.5', 'M10 8.75a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0');
+export const OjPdfJuntar = marca('PdfJuntar', 'M12 3l9 4.5-9 4.5-9-4.5ZM3 12l9 4.5 9-4.5', 'M3 16.5 12 21l9-4.5');
+export const OjPdfSenha = marca('PdfSenha', 'M7 10V7a5 5 0 0 1 9.6-2M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z', 'M12 14v3');
+export const OjPdfProteger = marca('PdfProteger', 'M7 10V7a5 5 0 1 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z', 'M9 15.5l2 2 4-4');
+export const OjPdfTipos = marca('PdfTipos', 'M5 12V4.5A1.5 1.5 0 0 1 6.5 3H14l5 5v3M14 3v5h5M5 16v3.5A1.5 1.5 0 0 0 6.5 21H11', 'M17.5 13q0 4-4 4 4 0 4 4 0-4 4-4-4 0-4-4Z', true);
 
 // ---------- do guia, sem tela própria no menu (usados dentro das telas) ----------
 export const OjPortal = marca('Portal', 'M4 20V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v15M9 16V9l6-2v9', 'M3 21l12-5-6 5H3Z', true);

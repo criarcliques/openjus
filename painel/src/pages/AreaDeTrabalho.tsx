@@ -33,6 +33,7 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
   radar: 'O que pede atenção hoje: prazos, audiências e publicações.',
   agenda: 'Compromissos, audiências e tarefas no calendário.',
   quadro: 'Tarefas em colunas, arrastando de uma etapa para a outra.',
+  atividades: 'As tarefas de todos: pauta da semana, atrasadas, concluídas e quem executa, revisa e acompanha.',
   workflows: 'Modelos de tarefas de cada rotina, com os prazos já contados.',
   prazos: 'Sua lista de prazos e tarefas, do mais urgente ao mais distante.',
   intimacoes: 'Publicações e intimações que chegaram, já com o prazo sugerido.',
@@ -48,10 +49,12 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
   peticoes: 'Protocolo e acompanhamento do que foi peticionado.',
   jurisprudencia: 'Pesquise julgados e guarde os que servem ao caso.',
   calculos: 'Atualização monetária, previdenciário, trabalhista e outros.',
+  previdenciario: 'Análise do CNIS por cliente: períodos, tempo, carência e regras.',
   creditos: 'Processos com precatório ou RPV identificados.',
   automacao: 'Regras que transformam publicação em prazo e tarefa.',
   documentos: 'Arquivos do escritório, organizados por cliente.',
   assinaturas: 'Envie contratos e procurações para assinatura eletrônica.',
+  habilidades: 'Ensine à IA como o seu escritório resume, escreve ao cliente e peticiona.',
   cofre: 'Certificados digitais e senhas, guardados com criptografia.',
   financeiro: 'Receitas, despesas e o que há para receber.',
   caixa: 'O que deve entrar e sair nos próximos meses.',
@@ -72,12 +75,12 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
 };
 
 const SECOES: Array<{ titulo: string; ids: SecaoDestino[] }> = [
-  { titulo: 'Meu dia', ids: ['radar', 'agenda', 'prazos', 'quadro', 'workflows', 'intimacoes', 'whatsapp'] },
+  { titulo: 'Meu dia', ids: ['radar', 'agenda', 'atividades', 'prazos', 'quadro', 'workflows', 'intimacoes', 'whatsapp'] },
   { titulo: 'Clientes e atendimento', ids: ['clientes', 'contatos', 'funil', 'assistente', 'campanhas', 'importar'] },
-  { titulo: 'Processos e peças', ids: ['processos', 'pecas', 'peticoes', 'jurisprudencia', 'calculos', 'creditos', 'automacao'] },
+  { titulo: 'Processos e peças', ids: ['processos', 'pecas', 'peticoes', 'jurisprudencia', 'calculos', 'previdenciario', 'creditos', 'automacao'] },
   { titulo: 'Documentos e assinatura', ids: ['documentos', 'assinaturas', 'cofre'] },
   { titulo: 'Financeiro e resultados', ids: ['financeiro', 'caixa', 'honorarios', 'horas', 'despesas', 'faturamento', 'relatorios', 'raiox', 'jurimetria'] },
-  { titulo: 'Gestão do escritório', ids: ['equipes', 'equipe', 'cargos', 'chat', 'bomdia', 'auditoria', 'configuracoes'] },
+  { titulo: 'Gestão do escritório', ids: ['equipes', 'equipe', 'cargos', 'chat', 'bomdia', 'habilidades', 'auditoria', 'configuracoes'] },
 ];
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

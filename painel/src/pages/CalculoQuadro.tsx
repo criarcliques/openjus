@@ -287,7 +287,7 @@ function Lista({ c, linhas, onChange }: { c: CampoCalculo; linhas: Linha[]; onCh
 }
 
 // ---------- importar o extrato do CNIS (aposentadoria) ----------
-function ImportarCnis({ temVinculos, onLido }: { temVinculos: boolean; onLido: (r: LeituraCnis) => void }) {
+export function ImportarCnis({ temVinculos, onLido }: { temVinculos: boolean; onLido: (r: LeituraCnis) => void }) {
   const [etapa, setEtapa] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [lido, setLido] = useState<LeituraCnis | null>(null);

@@ -262,3 +262,130 @@ export const workflowsApi = {
   aplicar: (id: number, dados: { inicio: string; cliente_id?: number | null; processo_id?: number | null; responsavel_id?: number | null; criar_honorario?: boolean }) =>
     api<{ aplicacao_id: number; tarefas: Array<{ id: number; titulo: string; vencimento: string }>; honorario_id: number | null; aviso: string | null }>(`/api/workflows/${id}/aplicar`, { method: 'POST', body: dados }),
 };
+
+// ---------- etiquetas e campos personalizados ----------
+export type CorEtiqueta = 'grafite' | 'ambar' | 'verde' | 'azul' | 'vermelho' | 'areia';
+export type EntidadeEtiqueta = 'cliente' | 'processo' | 'tarefa' | 'honorario';
+export interface Etiqueta { id: number; nome: string; cor: CorEtiqueta; usos?: number }
+export const etiquetasApi = {
+  listar: () => api<{ etiquetas: Etiqueta[]; cores: CorEtiqueta[] }>('/api/etiquetas'),
+  criar: (nome: string, cor: CorEtiqueta) => api<{ etiqueta: Etiqueta }>('/api/etiquetas', { method: 'POST', body: { nome, cor } }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/etiquetas/${id}`, { method: 'DELETE', body: {} }),
+  mapa: (entidade: EntidadeEtiqueta) => api<{ itens: Record<string, number[]> }>(`/api/etiquetas/de/${entidade}`),
+  de: (entidade: EntidadeEtiqueta, id: number) => api<{ etiquetas: Etiqueta[] }>(`/api/etiquetas/de/${entidade}/${id}`),
+  definir: (entidade: EntidadeEtiqueta, id: number, ids: number[]) => api<{ ids: number[] }>(`/api/etiquetas/de/${entidade}/${id}`, { method: 'PUT', body: { ids } }),
+};
+export interface CampoPersonalizado { id: number; entidade?: 'cliente' | 'processo'; nome: string; tipo: 'texto' | 'numero' | 'data' | 'opcao'; opcoes: string[]; valor?: string | null }
+export const camposApi = {
+  valores: (entidade: 'cliente' | 'processo', id: number) => api<{ campos: CampoPersonalizado[] }>(`/api/campos/valores/${entidade}/${id}`),
+  salvar: (entidade: 'cliente' | 'processo', id: number, valores: Record<number, string>) => api<{ ok: true }>(`/api/campos/valores/${entidade}/${id}`, { method: 'PUT', body: { valores } }),
+  criar: (dados: { entidade: 'cliente' | 'processo'; nome: string; tipo: CampoPersonalizado['tipo']; opcoes?: string[] }) => api<{ campo: CampoPersonalizado }>('/api/campos', { method: 'POST', body: dados }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/campos/${id}`, { method: 'DELETE', body: {} }),
+};
+
+// ---------- painel de atividades ----------
+export interface Atividade {
+  id: number; titulo: string; descricao: string | null; vencimento: string | null; situacao: 'aberta' | 'concluida'; concluida_em: string | null; criado_em: string;
+  responsavel_id: number | null; responsavel_nome: string | null; revisor_id: number | null; revisor_nome: string | null;
+  cliente_id: number | null; cliente_nome: string | null; processo_id: number | null; numero_cnj: string | null;
+  interessados: number[]; etiquetas: number[];
+}
+export type PapelAtividade = 'qualquer' | 'executor' | 'revisor' | 'interessado';
+export interface FiltrosAtividades { busca?: string; pessoa?: string; papel?: PapelAtividade; etiqueta?: number | null; aba?: string }
+export interface VisaoAtividades { id: number; nome: string; filtros: FiltrosAtividades }
+export const atividadesApi = {
+  listar: () => api<{ tarefas: Atividade[]; dias_concluidas: number; ve_todas: boolean }>('/api/atividades'),
+  criar: (dados: { titulo: string; vencimento?: string | null; responsavel_id?: number | null }) => api<{ tarefa: { id: number } }>('/api/tarefas', { method: 'POST', body: dados }),
+  concluir: (id: number) => api<unknown>(`/api/tarefas/${id}/concluir`, { method: 'POST', body: {} }),
+  reabrir: (id: number) => api<unknown>(`/api/tarefas/${id}/reabrir`, { method: 'POST', body: {} }),
+  editar: (id: number, dados: { vencimento?: string | null; responsavel_id?: number | null; titulo?: string }) => api<unknown>(`/api/tarefas/${id}`, { method: 'PATCH', body: dados }),
+  papeis: (id: number, dados: { revisor_id?: number | null; interessados?: number[] }) => api<{ revisor_id: number | null; interessados: number[] }>(`/api/tarefas/${id}/papeis`, { method: 'PUT', body: dados }),
+  visoes: () => api<{ visoes: VisaoAtividades[] }>('/api/atividades/visoes'),
+  salvarVisao: (nome: string, filtros: FiltrosAtividades) => api<{ visao: VisaoAtividades }>('/api/atividades/visoes', { method: 'POST', body: { nome, filtros } }),
+  apagarVisao: (id: number) => api<{ ok: true }>(`/api/atividades/visoes/${id}`, { method: 'DELETE', body: {} }),
+};
+
+// ---------- notas com menção ----------
+export interface Nota { id: number; autor_id: number | null; autor_nome: string; texto: string; criado_em: string; mencoes: Array<{ id: number; nome?: string }> }
+export const notasApi = {
+  listar: (entidade: 'cliente' | 'processo' | 'tarefa', id: number) => api<{ notas: Nota[] }>(`/api/notas/${entidade}/${id}`),
+  criar: (entidade: 'cliente' | 'processo' | 'tarefa', id: number, texto: string, mencoes: number[]) => api<{ nota: Nota; mencionados: number }>(`/api/notas/${entidade}/${id}`, { method: 'POST', body: { texto, mencoes } }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/notas/${id}`, { method: 'DELETE', body: {} }),
+  novasMencoes: () => api<{ novas: number }>('/api/mencoes/novas'),
+};
+
+// ---------- habilidades do escritório e assistente do processo ----------
+export type PedidoAssistente = 'resumir' | 'proximos_passos' | 'mensagem_cliente' | 'peca' | 'livre';
+export interface Habilidade { id: number; nome: string; quando: 'sempre' | Exclude<PedidoAssistente, 'livre'>; instrucoes: string; ativa: boolean;
+  /** situação, em texto livre, em que o OpenJus IA (o chat) carrega esta habilidade; vazio = só no assistente do processo */
+  quando_usar?: string }
+export interface RespostaAssistente { pedido: PedidoAssistente; texto: string; provedor: string; na_nuvem: boolean; habilidades: string[]; aviso: string }
+export const habilidadesApi = {
+  listar: () => api<{ habilidades: Habilidade[] }>('/api/habilidades'),
+  criar: (d: Omit<Habilidade, 'id'>) => api<{ habilidade: Habilidade }>('/api/habilidades', { method: 'POST', body: d }),
+  salvar: (id: number, d: Omit<Habilidade, 'id'>) => api<{ habilidade: Habilidade }>(`/api/habilidades/${id}`, { method: 'PUT', body: d }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/habilidades/${id}`, { method: 'DELETE', body: {} }),
+};
+export const assistenteProcessoApi = {
+  pedir: (processoId: number, pedido: PedidoAssistente, pergunta?: string) => api<RespostaAssistente>(`/api/processos/${processoId}/assistente`, { method: 'POST', body: { pedido, pergunta } }),
+  criarTarefa: (processoId: number, titulo: string, descricao: string) => api<{ tarefa: { id: number } }>('/api/tarefas', { method: 'POST', body: { titulo, descricao, processo_id: processoId } }),
+};
+
+// ---------- agenda em outros calendários (link iCalendar) ----------
+export interface AssinaturaAgenda {
+  ativo: boolean; escopo?: 'minha' | 'escritorio'; com_nomes?: boolean; criado_em?: string; acessos?: number; ultimo_acesso_em?: string | null;
+  /** só vem na resposta de quem acabou de gerar */
+  url?: string | null;
+}
+export const agendaAssinaturaApi = {
+  ler: () => api<{ assinatura: AssinaturaAgenda; pode_escritorio: boolean }>('/api/agenda/assinatura'),
+  gerar: (dados: { escopo: 'minha' | 'escritorio'; com_nomes: boolean }) => api<{ assinatura: AssinaturaAgenda }>('/api/agenda/assinatura', { method: 'POST', body: dados }),
+  desligar: () => api<{ assinatura: AssinaturaAgenda }>('/api/agenda/assinatura', { method: 'DELETE', body: {} }),
+};
+
+// ---------- previdenciário: análise com períodos tipados ----------
+export interface PeriodoPrev {
+  id?: number | null; inicio: string; fim: string | null; categoria: string; especial: string; fator_personalizado: string | null;
+  deficiencia: string | null; conta_carencia: boolean; considerar: boolean; origem: string; cnis_seq: number | null;
+  empregador: string | null; cnpj: string | null; indicadores: string[]; justificativa: string | null;
+  atualizado_em?: string; atualizado_por_nome?: string | null;
+}
+export interface AlertaPrev { periodo: number | null; nivel: 'info' | 'atencao' | 'bloqueia'; texto: string }
+export interface ContagemPrev {
+  versao_motor: string; der: string;
+  totais: { dias_simples: number; dias_convertidos: number; acrescimo_conversao: number; dias_ate_reforma: number; carencia_meses: number; dias_magisterio: number; texto: string; texto_simples: string };
+  por_categoria: Array<{ categoria: string; rotulo: string; dias: number; dias_convertidos: number; texto: string }>;
+  por_especial: Array<{ especial: string; rotulo: string; dias: number; texto: string }>;
+  por_deficiencia: Array<{ grau: string; rotulo: string; dias: number; texto: string }>;
+  periodos: Array<{ indice: number; id: number | null; dias_brutos: number; dias_contados: number; situacao: 'contado' | 'parcial' | 'nao_contado'; motivo: string | null }>;
+  linha_do_tempo: Array<{ inicio: string; fim: string; dias: number; periodo: number; categoria: string; especial: string; fator: number; deficiencia: string | null }>;
+  lacunas: Array<{ inicio: string; fim: string; dias: number }>;
+  alertas: AlertaPrev[];
+}
+export interface AnalisePrevResumo {
+  id: number; cliente_id: number; cliente_nome: string | null; processo_id: number | null; numero_cnj: string | null; origem_id: number | null;
+  titulo: string; sexo: 'M' | 'F'; data_nascimento: string; der: string; estado: 'a_conferir' | 'conferido';
+  premissas: { professor?: boolean; projetar?: boolean; expectativa_sobrevida?: string | null; cnis_alertas?: Array<{ seq: number | null; nivel: string; texto: string }>; cnis_lido_em?: string };
+  conferido_em: string | null; conferido_por_nome: string | null; criado_em: string; atualizado_em: string; criado_por_nome: string | null;
+  tempo: string | null; carencia_meses: number | null; alertas: number;
+}
+export interface TabelaQuadro { titulo: string; colunas: string[]; linhas: Array<Array<string | { c: number }>> }
+export interface AnalisePrevCompleta {
+  analise: AnalisePrevResumo & { resultado: { contagem: ContagemPrev; regras: { tabelas: TabelaQuadro[]; avisos: string[]; resumo: Array<{ rotulo: string; texto?: string; centavos?: number }>; versao_motor: string } | null; regras_erro: string | null; calculado_em: string } | null };
+  periodos: PeriodoPrev[];
+  salarios: { quantidade: number; de: string | null; ate: string | null };
+}
+export interface HistoricoPeriodoPrev { id: number; periodo_id: number | null; acao: 'criar' | 'alterar' | 'remover'; antes: Partial<PeriodoPrev> | null; depois: Partial<PeriodoPrev> | null; usuario_nome: string | null; criado_em: string }
+export const previdenciarioApi = {
+  catalogo: () => api<{ categorias: Record<string, string>; especiais: Record<string, string>; origens: Record<string, string>; deficiencias: Record<string, string> }>('/api/previdenciario/catalogo'),
+  listar: (clienteId?: number) => api<{ analises: AnalisePrevResumo[] }>(`/api/previdenciario/analises${clienteId ? `?cliente_id=${clienteId}` : ''}`),
+  criar: (dados: { cliente_id: number; sexo: string; data_nascimento: string; der: string; titulo?: string; cnis?: unknown }) => api<AnalisePrevCompleta>('/api/previdenciario/analises', { method: 'POST', body: dados }),
+  abrir: (id: number) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}`),
+  alterar: (id: number, dados: Record<string, unknown>) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}`, { method: 'PATCH', body: dados }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/previdenciario/analises/${id}`, { method: 'DELETE', body: {} }),
+  duplicar: (id: number) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/duplicar`, { method: 'POST', body: {} }),
+  periodos: (id: number, periodos: PeriodoPrev[]) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/periodos`, { method: 'PUT', body: { periodos } }),
+  cnis: (id: number, cnis: unknown) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/cnis`, { method: 'POST', body: { cnis } }),
+  conferir: (id: number, conferido: boolean) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/conferir`, { method: 'POST', body: { conferido } }),
+  historico: (id: number) => api<{ historico: HistoricoPeriodoPrev[] }>(`/api/previdenciario/analises/${id}/historico`),
+};

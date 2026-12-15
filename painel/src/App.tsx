@@ -47,12 +47,17 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import {
-  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjRelatorio, OjSelo, OjRaioX, OjCalculo,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjIa, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPrevidenciario, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
+import { PaginaPrevidenciario } from './pages/Previdenciario';
 import { PaginaWorkflows } from './pages/Workflows';
+import { PaginaAtividades } from './pages/Atividades';
+import { PaginaHabilidades } from './pages/Habilidades';
+import { PaginaOpenJusIA } from './pages/OpenJusIA';
 import { PaginaRaioX } from './pages/RaioX';
 import { PaginaCalculos } from './pages/Calculos';
+import { PaginaFerramentasPdf } from './pages/FerramentasPdf';
 import { PaginaFunil } from './pages/Funil';
 import { PaginaImportar } from './pages/Importar';
 import { PaginaCreditos } from './pages/Creditos';
@@ -91,11 +96,13 @@ const veFinanceiro = (s: SessaoRito) => s.permissoes.admin || podeFaturar(s);
 const MENU: ItemMenu[] = [
   // a primeira tela: o mapa de tudo (não tem módulo de cargo: todo mundo vê, só com os atalhos que pode abrir)
   { id: 'inicio', rotulo: 'Área de trabalho', grupo: 'inicio', icone: OjInicio, visivel: () => true },
+  { id: 'ia', rotulo: 'OpenJus IA', grupo: 'inicio', icone: OjIa, visivel: () => true },
   { id: 'radar', rotulo: 'Radar', grupo: 'atendimento', icone: OjRadar, visivel: () => true },
   { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'atendimento', icone: OjConversa, visivel: () => true },
   { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: OjAssistente, visivel: () => true },
   { id: 'agenda', rotulo: 'Agenda', grupo: 'atendimento', icone: OjAgenda, visivel: () => true },
   { id: 'quadro', rotulo: 'Quadro', grupo: 'atendimento', icone: OjQuadro, visivel: () => true },
+  { id: 'atividades', rotulo: 'Atividades', grupo: 'atendimento', icone: OjPrazo, visivel: () => true },
   { id: 'workflows', rotulo: 'Workflows', grupo: 'atendimento', icone: OjWorkflow, visivel: (s) => s.permissoes.juridico },
   { id: 'funil', rotulo: 'Funil', grupo: 'atendimento', icone: OjFunil, visivel: () => true },
   { id: 'clientes', rotulo: 'Clientes', grupo: 'atendimento', icone: OjClientes, visivel: () => true },
@@ -114,6 +121,17 @@ const MENU: ItemMenu[] = [
   { id: 'automacao', rotulo: 'Automação de publicações', grupo: 'juridico', icone: OjAutomacao, visivel: (s) => s.permissoes.juridico },
   { id: 'creditos', rotulo: 'Precatórios e RPV', grupo: 'juridico', icone: OjSelo, visivel: (s) => s.permissoes.juridico },
   { id: 'calculos', rotulo: 'Cálculos', grupo: 'juridico', icone: OjCalculo, visivel: (s) => s.permissoes.juridico },
+  { id: 'previdenciario', rotulo: 'Previdenciário', grupo: 'juridico', icone: OjPrevidenciario, visivel: (s) => s.permissoes.juridico },
+  // ferramentas de PDF (rodam no navegador): a pasta e uma tela por ferramenta, para o ⌘K achar cada uma pelo nome
+  { id: 'pdf', rotulo: 'Ferramentas de PDF', grupo: 'juridico', icone: OjPdf, visivel: () => true },
+  { id: 'pdf-capa', rotulo: 'Gerar capa de PDF', grupo: 'juridico', icone: OjPdfCapa, visivel: () => true },
+  { id: 'pdf-comprimir', rotulo: 'Comprimir PDF', grupo: 'juridico', icone: OjPdfComprimir, visivel: () => true },
+  { id: 'pdf-dividir', rotulo: 'Dividir PDF', grupo: 'juridico', icone: OjPdfDividir, visivel: () => true },
+  { id: 'pdf-imagens', rotulo: 'Converter imagens e PDF', grupo: 'juridico', icone: OjPdfImagem, visivel: () => true },
+  { id: 'pdf-juntar', rotulo: 'Juntar PDFs', grupo: 'juridico', icone: OjPdfJuntar, visivel: () => true },
+  { id: 'pdf-senha', rotulo: 'Remover senha de PDF', grupo: 'juridico', icone: OjPdfSenha, visivel: () => true },
+  { id: 'pdf-proteger', rotulo: 'Proteger PDF com senha', grupo: 'juridico', icone: OjPdfProteger, visivel: () => true },
+  { id: 'pdf-tipos', rotulo: 'Dividir PDF por tipo (IA)', grupo: 'juridico', icone: OjPdfTipos, visivel: () => true },
   { id: 'jurimetria', rotulo: 'Jurimetria', grupo: 'gestao', icone: OjGrafico, visivel: (s) => s.permissoes.advogado },
 
   // Financeiro é um item só: contratos, recebimentos, horas, despesas e faturas ficam na lista única da tela
@@ -132,6 +150,7 @@ const MENU: ItemMenu[] = [
   { id: 'auditoria', rotulo: 'Auditoria', grupo: 'escritorio', icone: OjAuditoria, visivel: (s) => s.permissoes.admin },
   { id: 'bomdia', rotulo: 'Bom dia', grupo: 'escritorio', icone: OjBomDia, visivel: () => true },
   { id: 'cofre', rotulo: 'Cofre', grupo: 'escritorio', icone: OjCofre, visivel: () => true },
+  { id: 'habilidades', rotulo: 'Habilidades da IA', grupo: 'escritorio', icone: OjHabilidade, visivel: (s) => s.permissoes.juridico },
   { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: OjChat, visivel: () => true },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: OjAjustes, visivel: () => true },
 ];
@@ -140,8 +159,9 @@ const MENU: ItemMenu[] = [
 // da busca ⌘K (a API recusa de qualquer jeito: api/src/cargos.js). Configurações fica sempre (tem "Minha conta").
 const MODULO_DA_TELA: Partial<Record<SecaoDestino, ModuloCargo>> = {
   radar: 'radar', whatsapp: 'whatsapp', assistente: 'whatsapp', 'atendimento-whatsapp': 'whatsapp', agenda: 'agenda',
-  quadro: 'agenda', workflows: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', caixa: 'financeiro',
+  quadro: 'agenda', atividades: 'agenda', workflows: 'agenda', assinaturas: 'documentos', automacao: 'intimacoes', funil: 'clientes', importar: 'clientes', creditos: 'processos', calculos: 'processos', previdenciario: 'processos', caixa: 'financeiro',
   clientes: 'clientes', contatos: 'clientes', campanhas: 'clientes', documentos: 'documentos',
+  pdf: 'documentos', 'pdf-capa': 'documentos', 'pdf-comprimir': 'documentos', 'pdf-dividir': 'documentos', 'pdf-imagens': 'documentos', 'pdf-juntar': 'documentos', 'pdf-senha': 'documentos', 'pdf-proteger': 'documentos', 'pdf-tipos': 'documentos',
   processos: 'processos', prazos: 'processos', intimacoes: 'intimacoes', pecas: 'pecas', peticoes: 'pecas', jurisprudencia: 'pecas',
   financeiro: 'financeiro', honorarios: 'financeiro', horas: 'financeiro', despesas: 'financeiro', faturamento: 'financeiro',
   relatorios: 'relatorios', jurimetria: 'relatorios', equipes: 'equipe', equipe: 'equipe', auditoria: 'equipe', cargos: 'equipe', chat: 'chat',
@@ -159,14 +179,15 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
   processos: [
     { id: 'processos', rotulo: 'Todos os processos' },
     { id: 'prazos' }, { id: 'intimacoes' }, { id: 'pecas', rotulo: 'Peças e petições' },
-    { id: 'creditos', rotulo: 'Precatórios e RPV', separar: true },
+    { id: 'previdenciario', separar: true },
+    { id: 'creditos', rotulo: 'Precatórios e RPV' },
     { id: 'automacao', rotulo: 'Automação' },
   ],
   whatsapp: [
     { id: 'whatsapp', rotulo: 'WhatsApp' }, { id: 'assistente' },
   ],
   agenda: [
-    { id: 'agenda', rotulo: 'Calendário' }, { id: 'quadro' }, { id: 'workflows' },
+    { id: 'agenda', rotulo: 'Calendário' }, { id: 'atividades' }, { id: 'quadro' }, { id: 'workflows' },
   ],
   clientes: [
     { id: 'clientes', rotulo: 'Visão geral' },
@@ -185,7 +206,13 @@ const SUBMODULOS: Partial<Record<SecaoDestino, Array<{ id: SecaoDestino; rotulo?
     { id: 'equipe', rotulo: 'Pessoas e acessos', separar: true }, { id: 'cargos' }, { id: 'auditoria' },
   ],
   configuracoes: [
-    { id: 'configuracoes', rotulo: 'Ajustes' }, { id: 'cofre' },
+    { id: 'configuracoes', rotulo: 'Ajustes' }, { id: 'cofre' }, { id: 'habilidades' },
+  ],
+  pdf: [
+    { id: 'pdf', rotulo: 'Todas as ferramentas' },
+    { id: 'pdf-capa', rotulo: 'Gerar capa', separar: true }, { id: 'pdf-comprimir', rotulo: 'Comprimir' }, { id: 'pdf-dividir', rotulo: 'Dividir' },
+    { id: 'pdf-imagens', rotulo: 'Converter imagens' }, { id: 'pdf-juntar', rotulo: 'Juntar' }, { id: 'pdf-senha', rotulo: 'Remover senha' },
+    { id: 'pdf-proteger', rotulo: 'Proteger' }, { id: 'pdf-tipos', rotulo: 'Dividir por tipo (IA)' },
   ],
 };
 
@@ -417,11 +444,11 @@ export function App() {
       window.dispatchEvent(new CustomEvent('rito:abrir-conversa', { detail: numero }));
       return;
     }
-    if (processoId && ['prazo', 'movimentacao', 'intimacao', 'processo', 'novo_processo', 'compartilhado'].includes(i.tipo)) {
+    if (processoId && ['prazo', 'movimentacao', 'intimacao', 'processo', 'novo_processo', 'compartilhado', 'mencao'].includes(i.tipo)) {
       window.dispatchEvent(new CustomEvent('rito:abrir-processo', { detail: processoId }));
       return;
     }
-    if (clienteId && ['lead', 'documento'].includes(i.tipo)) {
+    if (clienteId && ['lead', 'documento', 'mencao'].includes(i.tipo)) {
       irPara('clientes');
       setClienteAlvo((c) => ({ id: clienteId, n: (c?.n || 0) + 1 }));
       return;
@@ -1218,7 +1245,11 @@ export function App() {
               {secao === 'intimacoes' && <Pagina><PaginaIntimacoes sessao={sessao} buscaGlobal={busca} /></Pagina>}
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
               {secao === 'quadro' && <PaginaQuadro sessao={sessao} onAtualizarResumo={atualizarResumo} />}
+              {secao === 'atividades' && <PaginaAtividades sessao={sessao} />}
+              {secao === 'ia' && <PaginaOpenJusIA sessao={sessao} />}
+              {secao === 'habilidades' && <PaginaHabilidades sessao={sessao} />}
               {secao === 'workflows' && <PaginaWorkflows sessao={sessao} />}
+              {secao === 'previdenciario' && <PaginaPrevidenciario sessao={sessao} />}
               {secao === 'assinaturas' && <PaginaAssinaturas />}
               {secao === 'funil' && <PaginaFunil sessao={sessao} onAtualizarResumo={atualizarResumo} />}
               {secao === 'importar' && <PaginaImportar />}
@@ -1226,6 +1257,7 @@ export function App() {
               {secao === 'caixa' && <PaginaCaixa sessao={sessao} />}
               {secao === 'raiox' && <PaginaRaioX sessao={sessao} />}
               {secao === 'calculos' && <PaginaCalculos sessao={sessao} onBancada={setBancada} />}
+              {(secao === 'pdf' || secao.startsWith('pdf-')) && <PaginaFerramentasPdf secao={secao} sessao={sessao} />}
               {secao === 'bomdia' && <PaginaBomDia sessao={sessao} />}
               {secao === 'cofre' && <PaginaCofre sessao={sessao} />}
               {secao === 'automacao' && <PaginaAutomacao sessao={sessao} />}

@@ -42,7 +42,15 @@ function normalizar(e) {
     if (ini > der) throw new ErroCalculo(`Vínculo ${i + 1}: começa depois da data de referência.`);
     if (fim && fim < ini) throw new ErroCalculo(`Vínculo ${i + 1}: o fim vem antes do início.`);
     if (ini < nasc) throw new ErroCalculo(`Vínculo ${i + 1}: começa antes do nascimento.`);
-    return { inicio: ini, fim, tipo: exigirOpcao(v.tipo, Object.keys(FATORES), `Tipo do vínculo ${i + 1}`, 'comum'),
+    // fator personalizado (Decreto 3.048/1999, art. 66): vem da análise previdenciária, já validado e justificado lá
+    const tipo = exigirOpcao(v.tipo, [...Object.keys(FATORES), 'personalizado'], `Tipo do vínculo ${i + 1}`, 'comum');
+    let fator;
+    if (tipo === 'personalizado') {
+      const f = String(v.fator_personalizado ?? '').replace(',', '.');
+      if (!/^[0-9]\.[0-9]{1,2}$/.test(f) || Number(f) <= 0) throw new ErroCalculo(`Vínculo ${i + 1}: fator personalizado inválido.`);
+      fator = Math.round(Number(f) * 100);
+    }
+    return { inicio: ini, fim, tipo, fator,
       carencia: v.carencia !== false, descricao: v.descricao ? String(v.descricao).slice(0, 80) : null };
   }).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
   const salBrutos = (Array.isArray(e.salarios) ? e.salarios : []).filter((x) => x && (x.competencia || x.valor_centavos));
@@ -64,7 +72,7 @@ function normalizar(e) {
 function linhaDoTempo(e) {
   const derN = diaN(e.der);
   const corteN = diaN(REFORMA) + 1; // a partir deste dia não há conversão
-  const itens = e.vinculos.map((v) => ({ a: diaN(v.inicio), b: Math.min(v.fim ? diaN(v.fim) : derN, derN) + 1, fator: FATORES[v.tipo][e.sexo], car: v.carencia }));
+  const itens = e.vinculos.map((v) => ({ a: diaN(v.inicio), b: Math.min(v.fim ? diaN(v.fim) : derN, derN) + 1, fator: v.fator ?? FATORES[v.tipo][e.sexo], car: v.carencia }));
   const pontos = [...new Set([corteN, ...itens.flatMap((i) => [i.a, i.b])])].sort((x, y) => x - y);
   const trechos = [];
   for (let i = 0; i < pontos.length - 1; i += 1) {
@@ -311,7 +319,7 @@ export function calcularPrevidenciario(entradaBruta, indices = {}) {
   };
 }
 
-const NOME_TIPO = { comum: 'Comum', especial_25: 'Especial (25 anos)', especial_20: 'Especial (20 anos)', especial_15: 'Especial (15 anos)' };
+const NOME_TIPO = { comum: 'Comum', especial_25: 'Especial (25 anos)', especial_20: 'Especial (20 anos)', especial_15: 'Especial (15 anos)', personalizado: 'Fator personalizado' };
 /** dias → "X anos, Y meses e Z dias" (ano de 365 e mês de 30) */
 export function fmtDias(d) {
   const a = Math.floor(d / ANO);

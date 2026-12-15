@@ -33,6 +33,9 @@ import { Peticionar } from '../components/Peticionar';
 import { ModalEditarProcesso, SecaoCapa, SecaoClientes, SecaoEquipe, SecaoResumoCliente } from './ProcessoDetalhe';
 import { EquipeDoProcesso } from '../components/EquipeDoProcesso';
 import { Botao, Migalha, Pagina, Pilula, Topo } from '../ui/kit';
+import { CamposDoItem, EtiquetasDoItem } from '../components/Etiquetas';
+import { Notas } from '../components/Notas';
+import { AssistenteDoProcesso } from '../components/AssistenteDoProcesso';
 import { TrabalhoDoProcesso } from '../components/TrabalhoDoProcesso';
 import { ModalLinkProcesso } from '../components/LinkProcesso';
 import { Share2 } from 'lucide-react';
@@ -78,6 +81,7 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
   const [busca, setBusca] = useState('');
   const [limite, setLimite] = useState(POR_PAGINA);
   const [aba, setAba] = useState<'capa' | 'clientes' | 'equipe'>('capa');
+  const [painel, setPainel] = useState<'notas' | 'assistente' | 'campos'>('notas');
   const [compartilhar, setCompartilhar] = useState(false);
   const [modalEditar, setModalEditar] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -237,6 +241,7 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
           </Botao>
         </>}
       />
+      <EtiquetasDoItem entidade="processo" id={id} podeEditar={juridico} />
 
       {compartilhar && processo && <ModalLinkProcesso processoId={id} numeroCnj={p.numero_cnj} clientes={processo.clientes} onFechar={() => setCompartilhar(false)} />}
       {casosLigar && !casoId && (
@@ -377,6 +382,18 @@ export function ProcessoAberto({ id, sessao, clientes, onVoltar, onArquivado, on
 
         {/* análise e dados */}
         <aside className="space-y-5 xl:col-span-5">
+          {/* trabalho do escritório no processo: uma coisa por vez, para a linha do tempo ficar logo no alto */}
+          <section className="card-superficie space-y-3 rounded-[26px] p-5">
+            <nav className="k-abas" aria-label="Notas, assistente e campos">
+              <button type="button" data-ativo={painel === 'notas'} onClick={() => setPainel('notas')}>Notas</button>
+              {juridico && <button type="button" data-ativo={painel === 'assistente'} onClick={() => setPainel('assistente')}>Assistente</button>}
+              <button type="button" data-ativo={painel === 'campos'} onClick={() => setPainel('campos')}>Campos</button>
+            </nav>
+            {/* os três ficam montados: trocar de aba não perde a nota em rascunho nem a resposta do assistente */}
+            <div hidden={painel !== 'notas'}><Notas entidade="processo" id={id} usuarioId={sessao.usuario.id} podeApagarTodas={advogado} /></div>
+            {juridico && <div hidden={painel !== 'assistente'}><AssistenteDoProcesso processoId={id} /></div>}
+            <div hidden={painel !== 'campos'} className="oj-proc-campos"><CamposDoItem entidade="processo" id={id} podeEditar={juridico} podeGerir={sessao.usuario.papel === 'dono'} /></div>
+          </section>
           <section className="card-superficie space-y-2 rounded-[26px] p-5">
             <h2 className="flex items-center gap-2 text-base font-semibold text-[#1c2026]"><Clock3 className="h-4 w-4 text-neutral-500" /> Prazos do processo</h2>
             {an.prazos.length === 0 ? <p className="text-xs text-neutral-500">Nenhum prazo ligado a este processo.</p> : an.prazos.map((z) => (

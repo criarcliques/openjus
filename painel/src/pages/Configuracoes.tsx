@@ -8,7 +8,8 @@ import { Pagina, Topo } from '../ui/kit';
 import { FaturamentoConfig } from '../components/FaturamentoConfig';
 import { podeGerirCobranca } from '../lib/api-faturamento';
 import { Camera, ChevronDown, ExternalLink, Globe, ImagePlus, Wallet } from 'lucide-react';
-import { OjIntimacao } from '../ui/icones';
+import { OjDocumento, OjIntimacao } from '../ui/icones';
+import { EscritorioNosDocumentos } from '../components/EscritorioNosDocumentos';
 import {
   AlertTriangle,
   Check,
@@ -50,9 +51,9 @@ import {
 
 // ---------------------------------------------------------------- utilidades e peças visuais
 
-type Aba = 'conta' | 'radar' | 'whatsapp' | 'meta' | 'site' | 'pje' | 'tokens' | 'webhooks' | 'integracoes' | 'cobranca' | 'djen';
+type Aba = 'conta' | 'radar' | 'whatsapp' | 'meta' | 'site' | 'pje' | 'tokens' | 'webhooks' | 'integracoes' | 'cobranca' | 'djen' | 'documentos';
 const CURTO: Record<Aba, string> = {
-  conta: 'Minha conta', cobranca: 'Cobrança', radar: 'Radar', djen: 'Intimações', pje: 'Tribunais',
+  conta: 'Minha conta', cobranca: 'Cobrança', radar: 'Radar', djen: 'Intimações', pje: 'Tribunais', documentos: 'Documentos',
   whatsapp: 'WhatsApp', meta: 'Instagram', site: 'Site', tokens: 'Tokens', webhooks: 'Webhooks', integracoes: 'Integrações',
 };
 
@@ -244,6 +245,7 @@ export function PaginaConfiguracoes({
       ...(podeGerirCobranca(sessao) ? [{ id: 'cobranca' as Aba, rotulo: 'Cobrança e valor-hora', icone: <Wallet className="w-4 h-4" />, ajuda: 'Categorias profissionais, tabelas de honorários e arredondamento das horas.' }] : []),
       { id: 'radar' as Aba, rotulo: 'Radar e urgência', icone: <Gauge className="w-4 h-4" />, ajuda: 'Quando cada coisa vira média, alta ou crítica no Radar.' },
       ...(sessao.permissoes.juridico ? [{ id: 'djen' as Aba, rotulo: 'Intimações (DJEN)', icone: <OjIntimacao className="w-4 h-4" />, ajuda: 'OABs e nomes monitorados no Diário de Justiça, e consulta avulsa.' }] : []),
+      ...(sessao.permissoes.juridico ? [{ id: 'documentos' as Aba, rotulo: 'Documentos', icone: <OjDocumento className="w-4 h-4" />, ajuda: 'Como o escritório e os advogados aparecem na procuração, no contrato e nas petições.' }] : []),
       ...(sessao.permissoes.juridico ? [{ id: 'pje' as Aba, rotulo: 'Tribunais (PJe)', icone: <Building2 className="w-4 h-4" />, ajuda: 'Acesso aos tribunais para intimações e protocolo.' }] : []),
     ] },
     { titulo: 'Canais', itens: [
@@ -304,6 +306,7 @@ export function PaginaConfiguracoes({
             {aba === 'djen' && sessao.permissoes.juridico && <ConfigIntimacoes sessao={sessao} />}
             {aba === 'whatsapp' && <ConfigWhatsApp sessao={sessao} abaInicial={destinoWhatsapp?.wa ?? 'conexao'} />}
             {aba === 'site' && <AbaSite />}
+            {aba === 'documentos' && <EscritorioNosDocumentos sessao={sessao} />}
             {aba === 'tokens' && <AbaTokens />}
             {aba === 'webhooks' && ehDono && <AbaWebhooks />}
             {aba === 'integracoes' && ehDono && <AbaIntegracoes />}
