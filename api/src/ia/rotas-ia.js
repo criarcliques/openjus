@@ -6,6 +6,7 @@ import { lerIa, PROVEDORES } from '../ia.js';
 import { pendenciaDaIa } from './provedores.js';
 import { ferramentasDe } from './ferramentas.js';
 import { SUGESTOES } from './prompt.js';
+import { rotasPropostas, apresentarProposta } from './propostas.js';
 
 export async function rotasIa(req, caminho, corpo, u) {
   if (!caminho.startsWith('/api/ia')) return null;
@@ -19,7 +20,7 @@ export async function rotasIa(req, caminho, corpo, u) {
     const minhas = ferramentasDe(u).map((f) => f.nome);
     return [200, {
       pronta: !pendencia, pendencia: pendencia?.message || null, provedor: p?.nome || null, modelo: cfg.provedor === 'nenhum' ? null : cfg.modelo, local: !p?.nuvem,
-      consultas: minhas.filter((n) => n !== 'habilidade_carregar').length,
+      consultas: minhas.filter((n) => n !== 'habilidade_carregar' && !n.endsWith('_propor')).length,
       sugestoes: SUGESTOES.filter((s) => !s.ferramenta || minhas.includes(s.ferramenta)).map(({ titulo, texto: t, completar }) => ({ titulo, texto: t, completar: !!completar })),
       habilidades: (await linha(`SELECT count(*)::int AS n FROM habilidades WHERE ativa AND quando_usar <> ''`)).n,
     }];
@@ -36,7 +37,8 @@ export async function rotasIa(req, caminho, corpo, u) {
       const mensagens = await linhas(`SELECT ms.id, ms.papel, ms.conteudo, ms.partes, ms.estado, ms.erro, ms.criado_em,
           (SELECT f.nota FROM ia_feedback f WHERE f.mensagem_id = ms.id AND f.usuario_id = $2) AS nota
         FROM ia_mensagens ms WHERE ms.conversa_id = $1 ORDER BY ms.id LIMIT 400`, [id, u.id]);
-      return [200, { conversa, mensagens }];
+      const propostas = (await linhas('SELECT id, tipo, cartao, estado, criado_id FROM ia_propostas WHERE conversa_id = $1 ORDER BY id', [id])).map(apresentarProposta);
+      return [200, { conversa, mensagens, propostas }];
     }
     if (m === 'PUT') {
       const titulo = texto(corpo.titulo, { campo: 'o título', max: 160 });
@@ -57,5 +59,5 @@ export async function rotasIa(req, caminho, corpo, u) {
       ON CONFLICT (mensagem_id, usuario_id) DO UPDATE SET nota = EXCLUDED.nota, comentario = EXCLUDED.comentario, criado_em = now()`, [id, u.id, nota, comentario || null]);
     return [200, { ok: true }];
   }
-  return null;
+  return rotasPropostas(req, caminho, corpo, u);
 }
