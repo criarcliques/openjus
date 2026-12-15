@@ -97,6 +97,8 @@ export async function rotasLgpd(req, caminho, corpo, u) {
       await query(`DELETE FROM etiquetas_itens WHERE entidade = 'cliente' AND entidade_id = $1`, [id]);
       // dados pessoais estruturados (RG, nascimento, filiação, endereço, representante): a linha inteira sai
       await query('DELETE FROM clientes_dados WHERE cliente_id = $1', [id]);
+      // análises previdenciárias: nascimento, empregadores e salários do segurado
+      await query('DELETE FROM prev_analises WHERE cliente_id = $1', [id]);
       const cli = await linha(
         `UPDATE clientes
          SET nome = $2, cpf_cnpj = NULL, telefone = NULL, email = NULL, endereco = NULL,

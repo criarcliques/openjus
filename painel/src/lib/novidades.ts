@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Análise previdenciária com períodos tipados',
+    resumo: 'Importe o CNIS do cliente, classifique cada período (rural, especial, benefício, deficiência) e veja tempo, carência, alertas e regras.',
+    tela: 'previdenciario',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'PDF com a formatação do escritório',
     resumo: 'O botão PDF da peça agora gera o arquivo pronto, com logotipo, cabeçalho, margens e numeração, sem passar pela impressão do navegador.',
     tela: 'pecas',

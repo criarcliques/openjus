@@ -138,6 +138,7 @@ const REGRAS = [
   [/^\/api\/funil$/, 'clientes'],
   [/^\/api\/importar(\/|$)/, 'clientes'],
   [/^\/api\/credito-judicial(\/|$)/, 'processos'],
+  [/^\/api\/previdenciario(\/|$)/, 'processos'], // análise previdenciária (períodos tipados)
   [/^\/api\/calculos(\/|$)/, 'processos'], // cálculos jurídicos (atualização, cumprimento de sentença)
   [/^\/api\/previsao-caixa(\/|$)/, 'financeiro'],
   [/^\/api\/cofre(\/|$)/, null], // o cofre confere a própria permissão (dono ou pessoa liberada no item)

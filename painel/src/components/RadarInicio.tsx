@@ -41,6 +41,7 @@ export type SecaoDestino =
   | 'bomdia'
   | 'raiox'
   | 'calculos'
+  | 'previdenciario'
   | 'pdf' | 'pdf-capa' | 'pdf-comprimir' | 'pdf-dividir' | 'pdf-imagens' | 'pdf-juntar' | 'pdf-senha' | 'pdf-proteger' | 'pdf-tipos'
   | 'jurisprudencia'
   | 'peticoes'

@@ -62,6 +62,7 @@ export const OjApoio = base('Apoio', <><path d="M12 20s-7.5-4.3-7.5-10A4.3 4.3 0
 export const OjAjustes = base('Ajustes', <><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9" /><circle cx="15.2" cy="7" r="2.3" /><circle cx="8.7" cy="17" r="2.3" stroke={A} /></>);
 export const OjImportar = base('Importar', <><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M4 9.5h16M9.5 9.5V20" /><path d="M15 12.5v4.5M12.8 15l2.2 2.2 2.2-2.2" stroke={A} /></>);
 export const OjRaioX = marca('RaioX', 'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 7v2m4-3v3m4-2v2M8 15v2m4-2v3m4-3v2', 'M2 12h20');
+export const OjPrevidenciario = marca('Previdenciario', 'M4 20h16M6 20V10m4 10V10m4 10V10m4 10V10M3.5 10h17L12 4Z', 'M9.5 15.5h5');
 export const OjCalculo = marca('Calculo', 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM8 6h8M8 11h.2m3.8 0h.2m3.8 0h.2M8 15h.2m3.8 0h.2M8 18h.2m3.8 0h.2', 'M16 15v3');
 
 // ---------- Ferramentas de PDF (desenhados no mesmo traço do guia) ----------

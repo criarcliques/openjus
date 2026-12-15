@@ -340,3 +340,50 @@ export const agendaAssinaturaApi = {
   gerar: (dados: { escopo: 'minha' | 'escritorio'; com_nomes: boolean }) => api<{ assinatura: AssinaturaAgenda }>('/api/agenda/assinatura', { method: 'POST', body: dados }),
   desligar: () => api<{ assinatura: AssinaturaAgenda }>('/api/agenda/assinatura', { method: 'DELETE', body: {} }),
 };
+
+// ---------- previdenciário: análise com períodos tipados ----------
+export interface PeriodoPrev {
+  id?: number | null; inicio: string; fim: string | null; categoria: string; especial: string; fator_personalizado: string | null;
+  deficiencia: string | null; conta_carencia: boolean; considerar: boolean; origem: string; cnis_seq: number | null;
+  empregador: string | null; cnpj: string | null; indicadores: string[]; justificativa: string | null;
+  atualizado_em?: string; atualizado_por_nome?: string | null;
+}
+export interface AlertaPrev { periodo: number | null; nivel: 'info' | 'atencao' | 'bloqueia'; texto: string }
+export interface ContagemPrev {
+  versao_motor: string; der: string;
+  totais: { dias_simples: number; dias_convertidos: number; acrescimo_conversao: number; dias_ate_reforma: number; carencia_meses: number; dias_magisterio: number; texto: string; texto_simples: string };
+  por_categoria: Array<{ categoria: string; rotulo: string; dias: number; dias_convertidos: number; texto: string }>;
+  por_especial: Array<{ especial: string; rotulo: string; dias: number; texto: string }>;
+  por_deficiencia: Array<{ grau: string; rotulo: string; dias: number; texto: string }>;
+  periodos: Array<{ indice: number; id: number | null; dias_brutos: number; dias_contados: number; situacao: 'contado' | 'parcial' | 'nao_contado'; motivo: string | null }>;
+  linha_do_tempo: Array<{ inicio: string; fim: string; dias: number; periodo: number; categoria: string; especial: string; fator: number; deficiencia: string | null }>;
+  lacunas: Array<{ inicio: string; fim: string; dias: number }>;
+  alertas: AlertaPrev[];
+}
+export interface AnalisePrevResumo {
+  id: number; cliente_id: number; cliente_nome: string | null; processo_id: number | null; numero_cnj: string | null; origem_id: number | null;
+  titulo: string; sexo: 'M' | 'F'; data_nascimento: string; der: string; estado: 'a_conferir' | 'conferido';
+  premissas: { professor?: boolean; projetar?: boolean; expectativa_sobrevida?: string | null; cnis_alertas?: Array<{ seq: number | null; nivel: string; texto: string }>; cnis_lido_em?: string };
+  conferido_em: string | null; conferido_por_nome: string | null; criado_em: string; atualizado_em: string; criado_por_nome: string | null;
+  tempo: string | null; carencia_meses: number | null; alertas: number;
+}
+export interface TabelaQuadro { titulo: string; colunas: string[]; linhas: Array<Array<string | { c: number }>> }
+export interface AnalisePrevCompleta {
+  analise: AnalisePrevResumo & { resultado: { contagem: ContagemPrev; regras: { tabelas: TabelaQuadro[]; avisos: string[]; resumo: Array<{ rotulo: string; texto?: string; centavos?: number }>; versao_motor: string } | null; regras_erro: string | null; calculado_em: string } | null };
+  periodos: PeriodoPrev[];
+  salarios: { quantidade: number; de: string | null; ate: string | null };
+}
+export interface HistoricoPeriodoPrev { id: number; periodo_id: number | null; acao: 'criar' | 'alterar' | 'remover'; antes: Partial<PeriodoPrev> | null; depois: Partial<PeriodoPrev> | null; usuario_nome: string | null; criado_em: string }
+export const previdenciarioApi = {
+  catalogo: () => api<{ categorias: Record<string, string>; especiais: Record<string, string>; origens: Record<string, string>; deficiencias: Record<string, string> }>('/api/previdenciario/catalogo'),
+  listar: (clienteId?: number) => api<{ analises: AnalisePrevResumo[] }>(`/api/previdenciario/analises${clienteId ? `?cliente_id=${clienteId}` : ''}`),
+  criar: (dados: { cliente_id: number; sexo: string; data_nascimento: string; der: string; titulo?: string; cnis?: unknown }) => api<AnalisePrevCompleta>('/api/previdenciario/analises', { method: 'POST', body: dados }),
+  abrir: (id: number) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}`),
+  alterar: (id: number, dados: Record<string, unknown>) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}`, { method: 'PATCH', body: dados }),
+  apagar: (id: number) => api<{ ok: true }>(`/api/previdenciario/analises/${id}`, { method: 'DELETE', body: {} }),
+  duplicar: (id: number) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/duplicar`, { method: 'POST', body: {} }),
+  periodos: (id: number, periodos: PeriodoPrev[]) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/periodos`, { method: 'PUT', body: { periodos } }),
+  cnis: (id: number, cnis: unknown) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/cnis`, { method: 'POST', body: { cnis } }),
+  conferir: (id: number, conferido: boolean) => api<AnalisePrevCompleta>(`/api/previdenciario/analises/${id}/conferir`, { method: 'POST', body: { conferido } }),
+  historico: (id: number) => api<{ historico: HistoricoPeriodoPrev[] }>(`/api/previdenciario/analises/${id}/historico`),
+};

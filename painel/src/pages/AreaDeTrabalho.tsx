@@ -49,6 +49,7 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
   peticoes: 'Protocolo e acompanhamento do que foi peticionado.',
   jurisprudencia: 'Pesquise julgados e guarde os que servem ao caso.',
   calculos: 'Atualização monetária, previdenciário, trabalhista e outros.',
+  previdenciario: 'Análise do CNIS por cliente: períodos, tempo, carência e regras.',
   creditos: 'Processos com precatório ou RPV identificados.',
   automacao: 'Regras que transformam publicação em prazo e tarefa.',
   documentos: 'Arquivos do escritório, organizados por cliente.',
@@ -76,7 +77,7 @@ const DESCRICAO: Partial<Record<SecaoDestino, string>> = {
 const SECOES: Array<{ titulo: string; ids: SecaoDestino[] }> = [
   { titulo: 'Meu dia', ids: ['radar', 'agenda', 'atividades', 'prazos', 'quadro', 'workflows', 'intimacoes', 'whatsapp'] },
   { titulo: 'Clientes e atendimento', ids: ['clientes', 'contatos', 'funil', 'assistente', 'campanhas', 'importar'] },
-  { titulo: 'Processos e peças', ids: ['processos', 'pecas', 'peticoes', 'jurisprudencia', 'calculos', 'creditos', 'automacao'] },
+  { titulo: 'Processos e peças', ids: ['processos', 'pecas', 'peticoes', 'jurisprudencia', 'calculos', 'previdenciario', 'creditos', 'automacao'] },
   { titulo: 'Documentos e assinatura', ids: ['documentos', 'assinaturas', 'cofre'] },
   { titulo: 'Financeiro e resultados', ids: ['financeiro', 'caixa', 'honorarios', 'horas', 'despesas', 'faturamento', 'relatorios', 'raiox', 'jurimetria'] },
   { titulo: 'Gestão do escritório', ids: ['equipes', 'equipe', 'cargos', 'chat', 'bomdia', 'habilidades', 'auditoria', 'configuracoes'] },
