@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Fale com o OpenJus',
+    resumo: 'A bolinha dourada no canto da tela ouve você: diga "abrir prazos" para ir à tela, ou faça uma pergunta e ela vai para o OpenJus IA. O reconhecimento de voz é o do navegador (Chrome, Edge e Safari).',
+    tela: 'ia',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'OpenJus IA cria tarefa, compromisso e prazo, com a sua confirmação',
     resumo: 'Peça no chat e a IA monta a proposta na tela. Nada é criado antes de você clicar em Confirmar; no prazo, o sistema calcula o vencimento.',
     tela: 'ia',
