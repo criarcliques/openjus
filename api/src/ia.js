@@ -65,7 +65,9 @@ export const apresentarIa = (cfg) => ({
 
 // ---------- chamada a cada provedor (HTTP direto) ----------
 const json = (r) => r.json().catch(() => ({}));
-async function falhaHttp(r, quem) {
+// versão da API da Anthropic: usada aqui e no chat com ferramentas (src/ia/provedores.js)
+export const VERSAO_ANTHROPIC = '2026-10-21';
+export async function falhaHttp(r, quem) {
   const corpo = await r.text().catch(() => '');
   const motivo = r.status === 401 || r.status === 403 ? 'chave inválida ou sem acesso ao modelo' : r.status === 429 ? 'limite de uso atingido' : r.status === 404 ? 'modelo não encontrado' : `erro ${r.status}`;
   throw Object.assign(new Error(`${quem}: ${motivo}`), { detalhe: corpo.slice(0, 300) });
@@ -89,7 +91,7 @@ const CHAMADAS = {
     const comEsforco = /^claude-(fable|opus-5|opus-4-[678]|sonnet-5|haiku-5)/.test(cfg.modelo);
     const r = await fetchFn('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: AbortSignal.timeout(cfg.tempoMs),
-      headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.chave, 'anthropic-version': '2026-10-21',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': cfg.chave, 'anthropic-version': VERSAO_ANTHROPIC,
         ...(comFallback ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}) },
       body: JSON.stringify({ model: cfg.modelo, max_tokens: 4000, system: sistema, messages: [{ role: 'user', content: usuario }],
         ...(comEsforco ? { output_config: { effort: 'low' } } : {}), ...(comFallback ? { fallbacks: 'default' } : {}) }),

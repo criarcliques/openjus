@@ -1,0 +1,410 @@
+// OpenJus IA: adaptadores dos provedores (com respostas de mentira, sem rede), máscara de dados pessoais, o turno
+// completo pela rota em fluxo com um Ollama falso, privacidade das conversas entre pessoas e escritórios, permissões.
+// Dados fictícios.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+let pglite, socket, servidor, base, db, ollama, urlOllama;
+let roteiro = []; // respostas do Ollama falso, uma por chamada
+const pedidos = []; // o que o servidor mandou para a IA
+
+async function req(metodo, caminho, { corpo, cookie } = {}) {
+  const res = await fetch(`${base}${caminho}`, { method: metodo, headers: { ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) }, body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
+  const setCookie = res.headers.get('set-cookie');
+  const dados = (res.headers.get('content-type') || '').includes('application/json') ? await res.json().catch(() => null) : null;
+  return { status: res.status, dados, cookie: setCookie ? setCookie.split(';')[0] : cookie };
+}
+/** Manda uma pergunta e devolve os eventos do fluxo. */
+async function perguntar(cookie, corpo) {
+  const res = await fetch(`${base}/api/ia/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(corpo) });
+  if (!(res.headers.get('content-type') || '').includes('text/event-stream')) return { status: res.status, erro: (await res.json()).erro, eventos: [] };
+  const bruto = await res.text();
+  const eventos = bruto.split('\n\n').filter((b) => b.startsWith('event:')).map((b) => ({ evento: b.match(/^event: (.+)$/m)[1], dados: JSON.parse(b.match(/^data: (.+)$/m)[1]) }));
+  return { status: res.status, eventos, texto: eventos.filter((e) => e.evento === 'texto').map((e) => e.dados.delta).join(''), de: (n) => eventos.filter((e) => e.evento === n).map((e) => e.dados) };
+}
+const corpoDe = (...pedacos) => new Response(new ReadableStream({ start(c) { for (const p of pedacos) c.enqueue(new TextEncoder().encode(p)); c.close(); } }), { status: 200 });
+const sse = (...objs) => objs.map((o) => `data: ${JSON.stringify(o)}\n\n`);
+async function juntar(gerador) { const evs = []; for await (const e of gerador) evs.push(e); return evs; }
+const FERR = [{ nome: 'agenda_listar', descricao: 'Agenda.', parametros: { type: 'object', additionalProperties: false, properties: { de: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', formato: 'AAAA-MM-DD' } } } }];
+
+before(async () => {
+  ollama = http.createServer((q, r) => {
+    let b = '';
+    q.on('data', (d) => { b += d; });
+    q.on('end', () => {
+      pedidos.push(JSON.parse(b));
+      const passo = roteiro.shift() || [{ message: { content: 'Sem roteiro.' }, done: true }];
+      if (passo.status) { r.writeHead(passo.status); return r.end(passo.corpo || ''); }
+      r.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+      for (const linha of passo) r.write(`${JSON.stringify(linha)}\n`);
+      r.end();
+    });
+  });
+  await new Promise((ok) => ollama.listen(0, '127.0.0.1', ok));
+  urlOllama = `http://127.0.0.1:${ollama.address().port}`;
+  pglite = new PGlite();
+  await pglite.exec('CREATE ROLE rito_app NOLOGIN');
+  socket = new PGLiteSocketServer({ db: pglite, port: 0, host: '127.0.0.1' });
+  await socket.start();
+  const porta = socket.server?.address?.().port ?? Number(socket.getServerConn().split(':').pop());
+  Object.assign(process.env, {
+    CADASTRO_ABERTO: '1', DATABASE_URL: `postgres://postgres@127.0.0.1:${porta}/postgres?sslmode=disable`,
+    DB_PAPEL: 'rito_app', PG_MAX_CONEXOES: '1', MONITOR: '0', WHATSAPP_PROVEDOR: 'simulador', IA_PROVEDOR: 'ollama', OLLAMA_URL: urlOllama,
+    RITO_CHAVE_SEGREDOS: 'chave-de-teste-com-mais-de-dezesseis-caracteres', RITO_URL_PUBLICA: 'https://openjus.exemplo.test',
+  });
+  db = await import('../src/db.js');
+  db.abrirBanco();
+  const { migrar } = await import('../src/migrar.js');
+  await migrar(path.join(AQUI, '..', 'migracoes'));
+  await migrar(path.join(AQUI, '..', 'migracoes')); // a 074 precisa ser idempotente
+  const { criarServidor } = await import('../server.js');
+  servidor = criarServidor();
+  await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${servidor.address().port}`;
+});
+after(async () => {
+  await new Promise((ok) => servidor.close(ok));
+  await new Promise((ok) => ollama.close(ok));
+  await db.fecharBanco();
+  await socket.stop();
+  await pglite.close();
+});
+
+// ---------------------------------------------------------------- unidades ----------------------------------------------------------------
+test('validador de argumentos: tipos, obrigatórios, formato e parâmetro desconhecido', async () => {
+  const { validarArgumentos, esquemaParaProvedor } = await import('../src/ia/esquema.js');
+  const e = { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'integer', minimum: 1 }, de: FERR[0].parametros.properties.de, modo: { type: 'string', enum: ['a', 'b'] } } };
+  assert.deepEqual(validarArgumentos(e, { id: 3, de: '2026-12-14', modo: 'a' }), []);
+  assert.equal(validarArgumentos(e, {}).length, 1);
+  assert.match(validarArgumentos(e, { id: 1, de: '14/12/2026' })[0], /AAAA-MM-DD/);
+  assert.match(validarArgumentos(e, { id: '1' })[0], /número/);
+  assert.match(validarArgumentos(e, { id: 1, x: 1 })[0], /desconhecido/);
+  assert.match(validarArgumentos(e, { id: 1, modo: 'c' })[0], /use a, b/);
+  assert.equal(validarArgumentos(e, 'texto').length, 1);
+  const g = esquemaParaProvedor(e, { semAdicionais: true });
+  assert.equal(g.additionalProperties, undefined);
+  assert.equal(g.properties.de.pattern, undefined);
+  assert.equal(g.properties.de.formato, undefined);
+});
+
+test('máscara: oculta, revela e não deixa marcador partido escapar no fluxo', async () => {
+  const { criarMascara } = await import('../src/ia/mascara.js');
+  const m = criarMascara(true);
+  m.conhecer(['Marina Fictícia Teste']);
+  const oculto = m.ocultar('Cliente Marina Fictícia Teste, CPF 529.982.247-25.');
+  assert.ok(!oculto.includes('Marina') && !oculto.includes('529'), oculto);
+  assert.match(oculto, /\[NOME_1\].*\[CPF_1\]/);
+  assert.deepEqual(m.ocultarValor({ a: ['Marina Fictícia Teste'], n: 3 }), { a: ['[NOME_1]'], n: 3 });
+  const f = m.fluxo();
+  const saida = [f.empurrar('A cliente [NO'), f.empurrar('ME_1] tem prazo'), f.empurrar(' amanhã [CPF'), f.empurrar('_1]'), f.fim()];
+  assert.equal(saida.join(''), 'A cliente Marina Fictícia Teste tem prazo amanhã 529.982.247-25');
+  assert.ok(!saida[0].includes('[NO'), 'o começo do marcador ficou retido');
+  const livre = criarMascara(false);
+  assert.equal(livre.ocultar('Marina 529.982.247-25'), 'Marina 529.982.247-25');
+});
+
+test('argumentos no registro: texto livre não fica', async () => {
+  const { argumentosParaRegistro } = await import('../src/ia/chat.js');
+  assert.deepEqual(argumentosParaRegistro({ termo: 'Marina Fictícia', id: 7, de: '2026-12-01', so_meus: true }), { termo: '…', id: 7, de: '2026-12-01', so_meus: true });
+});
+
+test('OpenAI: texto em pedaços e chamada de ferramenta montada dos fragmentos', async () => {
+  const { conversar } = await import('../src/ia/provedores.js');
+  let enviado;
+  const fetchFn = async (url, o) => { enviado = { url, corpo: JSON.parse(o.body), cab: o.headers }; return corpoDe(...sse(
+    { choices: [{ delta: { content: 'Vou ' } }] }, { choices: [{ delta: { content: 'ver.' } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', function: { name: 'agenda_listar', arguments: '{"de":"20' } }] } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '26-12-14"}' } }] } }] },
+    { choices: [{ delta: {}, finish_reason: 'tool_calls' }] }, { choices: [], usage: { prompt_tokens: 50, completion_tokens: 9 } }), 'data: [DONE]\n\n'); };
+  const evs = await juntar(conversar({ cfg: { provedor: 'openai', modelo: 'm', chave: 'k', aceite_nuvem: true }, mensagens: [{ papel: 'system', conteudo: 's' }, { papel: 'user', conteudo: 'oi' }], ferramentas: FERR, fetchFn }));
+  assert.equal(evs.filter((e) => e.tipo === 'texto').map((e) => e.delta).join(''), 'Vou ver.');
+  assert.deepEqual(evs.find((e) => e.tipo === 'chamada'), { tipo: 'chamada', id: 'call_1', nome: 'agenda_listar', argumentos: { de: '2026-12-14' } });
+  assert.deepEqual(evs.find((e) => e.tipo === 'uso'), { tipo: 'uso', entrada: 50, saida: 9 });
+  assert.equal(evs.at(-1).motivo, 'ferramentas');
+  assert.equal(enviado.corpo.tools[0].function.name, 'agenda_listar');
+  assert.equal(enviado.corpo.tools[0].function.parameters.properties.de.formato, undefined);
+  assert.equal(enviado.cab.Authorization, 'Bearer k');
+});
+
+test('Claude: blocos de texto e tool_use; o resultado volta como tool_result', async () => {
+  const { conversar } = await import('../src/ia/provedores.js');
+  let enviado;
+  const fetchFn = async (_u, o) => { enviado = JSON.parse(o.body); return corpoDe(...sse(
+    { type: 'message_start', message: { usage: { input_tokens: 40 } } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Consultando.' } },
+    { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'tu_1', name: 'agenda_listar' } },
+    { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"de":' } },
+    { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '"2026-12-14"}' } },
+    { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 12 } })); };
+  const mensagens = [{ papel: 'system', conteudo: 'regras' }, { papel: 'user', conteudo: 'oi' }, { papel: 'assistant', conteudo: '', chamadas: [{ id: 'tu_0', nome: 'agenda_listar', argumentos: {} }] }, { papel: 'tool', idChamada: 'tu_0', nomeFerramenta: 'agenda_listar', conteudo: '{"itens":[]}' }];
+  const evs = await juntar(conversar({ cfg: { provedor: 'claude', modelo: 'm', chave: 'k', aceite_nuvem: true }, mensagens, ferramentas: FERR, fetchFn }));
+  assert.deepEqual(evs.find((e) => e.tipo === 'chamada'), { tipo: 'chamada', id: 'tu_1', nome: 'agenda_listar', argumentos: { de: '2026-12-14' } });
+  assert.deepEqual(evs.find((e) => e.tipo === 'uso'), { tipo: 'uso', entrada: 40, saida: 12 });
+  assert.equal(enviado.system, 'regras');
+  assert.equal(enviado.messages[1].content[0].type, 'tool_use');
+  assert.deepEqual(enviado.messages[2], { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu_0', content: '{"itens":[]}' }] });
+  assert.equal(enviado.tools[0].input_schema.type, 'object');
+});
+
+test('Gemini: functionCall e functionResponse; esquema sem o que ele não aceita', async () => {
+  const { conversar } = await import('../src/ia/provedores.js');
+  let enviado;
+  const fetchFn = async (url, o) => { enviado = { url, corpo: JSON.parse(o.body) }; return corpoDe(...sse(
+    { candidates: [{ content: { parts: [{ text: 'Certo. ' }] } }] },
+    { candidates: [{ content: { parts: [{ functionCall: { name: 'agenda_listar', args: { de: '2026-12-14' } } }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 30, candidatesTokenCount: 5 } })); };
+  const mensagens = [{ papel: 'system', conteudo: 's' }, { papel: 'user', conteudo: 'oi' }, { papel: 'assistant', conteudo: '', chamadas: [{ id: 'g1', nome: 'agenda_listar', argumentos: {} }] }, { papel: 'tool', idChamada: 'g1', nomeFerramenta: 'agenda_listar', conteudo: '{"itens":[]}' }];
+  const evs = await juntar(conversar({ cfg: { provedor: 'gemini', modelo: 'm', chave: 'k', aceite_nuvem: true }, mensagens, ferramentas: FERR, fetchFn }));
+  assert.equal(evs.find((e) => e.tipo === 'chamada').nome, 'agenda_listar');
+  assert.equal(evs.at(-1).motivo, 'ferramentas');
+  assert.ok(!enviado.url.includes('key='), 'a chave vai no cabeçalho, não na URL');
+  assert.deepEqual(enviado.corpo.contents[2].parts[0].functionResponse, { name: 'agenda_listar', response: { resultado: { itens: [] } } });
+  assert.equal(enviado.corpo.tools[0].functionDeclarations[0].parameters.additionalProperties, undefined);
+});
+
+test('erros do provedor viram mensagem clara, sem vazar o corpo; nuvem sem aceite não conversa', async () => {
+  const { conversar } = await import('../src/ia/provedores.js');
+  const cfg = { provedor: 'openai', modelo: 'm', chave: 'k', aceite_nuvem: true };
+  const m = [{ papel: 'user', conteudo: 'oi' }];
+  await assert.rejects(juntar(conversar({ cfg, mensagens: m, fetchFn: async () => new Response('{"error":"segredo do pedido"}', { status: 401 }) })), (e) => e.codigo === 'chave_invalida' && !e.message.includes('segredo'));
+  await assert.rejects(juntar(conversar({ cfg, mensagens: m, fetchFn: async () => new Response('', { status: 429 }) })), (e) => e.codigo === 'limite_provedor');
+  await assert.rejects(juntar(conversar({ cfg, mensagens: m, fetchFn: async () => { throw new Error('ECONNREFUSED'); } })), (e) => e.codigo === 'indisponivel');
+  await assert.rejects(juntar(conversar({ cfg: { ...cfg, aceite_nuvem: false }, mensagens: m, fetchFn: async () => assert.fail('não pode chamar') })), (e) => e.codigo === 'sem_provedor');
+  await assert.rejects(juntar(conversar({ cfg: { provedor: 'nenhum' }, mensagens: m })), (e) => e.codigo === 'sem_provedor');
+});
+
+test('protocolo em texto: bloco ferramenta vira chamada; bloco inválido é recusado', async () => {
+  const { lerRespostaEmTexto } = await import('../src/ia/provedores.js');
+  assert.deepEqual(lerRespostaEmTexto('```ferramenta\n{"nome":"agenda_listar","argumentos":{"de":"2026-12-14"}}\n```', ['agenda_listar']), { chamada: { nome: 'agenda_listar', argumentos: { de: '2026-12-14' } } });
+  assert.deepEqual(lerRespostaEmTexto('Olá, tudo certo.', ['agenda_listar']), { texto: 'Olá, tudo certo.' });
+  assert.deepEqual(lerRespostaEmTexto('```ferramenta\n{"nome":"apagar_tudo"}\n```', ['agenda_listar']), { invalida: true });
+  assert.deepEqual(lerRespostaEmTexto('```ferramenta\n{quebrado\n```', ['agenda_listar']), { invalida: true });
+});
+
+// ---------------------------------------------------------------- rota em fluxo ----------------------------------------------------------------
+let dono, outro, secretaria, clienteId;
+test('preparo: escritório, equipe e dados', async () => {
+  const c = await req('POST', '/api/auth/cadastro', { corpo: { escritorio: 'Escritório Fictício A', nome: 'Dona Fictícia', email: 'dona-ia@exemplo.test', senha: 'SenhaForte2026!' } });
+  assert.equal(c.status, 201, JSON.stringify(c.dados));
+  dono = c.cookie;
+  for (const [papel, email] of [['advogado', 'adv-ia@exemplo.test'], ['secretaria', 'sec-ia@exemplo.test']]) {
+    const e = await req('POST', '/api/equipe', { cookie: dono, corpo: { nome: `Pessoa ${papel}`, email, papel } });
+    assert.equal(e.status, 201, JSON.stringify(e.dados));
+    const l = await req('POST', '/api/auth/entrar', { corpo: { email, senha: e.dados.senha_provisoria } });
+    assert.equal(l.status, 200, JSON.stringify(l.dados));
+    if (papel === 'advogado') outro = l.cookie; else secretaria = l.cookie;
+  }
+  const cl = await req('POST', '/api/clientes', { cookie: dono, corpo: { nome: 'Joaquim Fictício Teste', cpf_cnpj: '529.982.247-25', telefone: '(81) 99999-0000' } });
+  assert.equal(cl.status, 201, JSON.stringify(cl.dados));
+  clienteId = cl.dados.cliente?.id ?? cl.dados.id;
+  const hoje = new Date().toISOString().slice(0, 10);
+  const t = await req('POST', '/api/tarefas', { cookie: dono, corpo: { titulo: 'Ligar para o cartório', vencimento: hoje, cliente_id: clienteId } });
+  assert.equal(t.status, 201, JSON.stringify(t.dados));
+});
+
+test('estado: IA local pronta, sugestões recortadas pelo papel', async () => {
+  const d = await req('GET', '/api/ia/estado', { cookie: dono });
+  assert.equal(d.status, 200);
+  assert.equal(d.dados.pronta, true);
+  assert.equal(d.dados.local, true);
+  assert.ok(d.dados.sugestoes.some((s) => s.titulo === 'Prazos que vencem'));
+  const s = await req('GET', '/api/ia/estado', { cookie: secretaria });
+  assert.ok(!s.dados.sugestoes.some((x) => /Prazos|Publicações|processo/.test(x.titulo)), 'secretaria não recebe sugestão jurídica');
+  assert.ok(s.dados.consultas < d.dados.consultas);
+  assert.equal((await req('GET', '/api/ia/estado')).status, 401);
+});
+
+let conversaId;
+test('turno completo: a IA consulta a agenda, recebe o resultado e responde em fluxo', async () => {
+  pedidos.length = 0;
+  roteiro = [
+    [{ message: { content: '', tool_calls: [{ function: { name: 'agenda_listar', arguments: {} } }] } }, { done: true, prompt_eval_count: 100, eval_count: 10 }],
+    [{ message: { content: 'Você tem 1 tarefa: ' } }, { message: { content: 'Ligar para o cartório.' } }, { done: true, prompt_eval_count: 150, eval_count: 20 }],
+  ];
+  const r = await perguntar(dono, { texto: 'Como está minha semana?' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.eventos.map((e) => e.evento), ['inicio', 'titulo', 'ferramenta_inicio', 'ferramenta_fim', 'texto', 'texto', 'uso', 'fim']);
+  assert.equal(r.texto, 'Você tem 1 tarefa: Ligar para o cartório.');
+  assert.equal(r.de('inicio')[0].local, true);
+  assert.match(r.de('ferramenta_inicio')[0].chip, /agenda/i);
+  const fim = r.de('ferramenta_fim')[0];
+  assert.equal(fim.estado, 'ok');
+  assert.match(fim.resumo, /1 tarefa/);
+  assert.equal(fim.cartao.itens[0].principal, 'Ligar para o cartório');
+  assert.deepEqual(r.de('uso')[0], { tokens_entrada: 250, tokens_saida: 30 });
+  assert.equal(r.de('fim')[0].estado, 'ok');
+  conversaId = r.de('inicio')[0].conversa_id;
+  // o que foi para a IA: regras, ferramentas e, no 2º passo, o resultado da consulta
+  assert.match(pedidos[0].messages[0].content, /OpenJus IA/);
+  assert.ok(pedidos[0].tools.some((t) => t.function.name === 'prazos_listar'));
+  const resultado = pedidos[1].messages.find((m) => m.role === 'tool');
+  assert.match(resultado.content, /Ligar para o cartório/);
+  assert.match(resultado.content, /Joaquim Fictício Teste/, 'IA local: sem máscara');
+});
+
+test('conversa gravada: mensagens, chips sem cartão, registro da consulta sem texto livre', async () => {
+  const l = await req('GET', '/api/ia/conversas', { cookie: dono });
+  assert.equal(l.dados.conversas.length, 1);
+  assert.equal(l.dados.conversas[0].titulo, 'Como está minha semana?');
+  const c = await req('GET', `/api/ia/conversas/${conversaId}`, { cookie: dono });
+  assert.deepEqual(c.dados.mensagens.map((m) => m.papel), ['usuario', 'assistente']);
+  assert.equal(c.dados.mensagens[1].conteudo, 'Você tem 1 tarefa: Ligar para o cartório.');
+  assert.equal(c.dados.mensagens[1].partes[0].nome, 'agenda_listar');
+  assert.equal(c.dados.mensagens[1].partes[0].cartao, undefined);
+  await pglite.exec('RESET ROLE');
+  const reg = (await pglite.query('SELECT ferramenta, argumentos, resumo, estado FROM ia_chamadas_ferramenta')).rows;
+  const usoDia = (await pglite.query('SELECT chamadas, tokens_entrada FROM ia_uso')).rows;
+  await pglite.exec('SET ROLE rito_app');
+  assert.equal(reg.length, 1);
+  assert.equal(reg[0].ferramenta, 'agenda_listar');
+  assert.ok(!JSON.stringify(reg).includes('Joaquim'), 'o registro não guarda dado pessoal');
+  assert.deepEqual(usoDia.map((x) => [x.chamadas, Number(x.tokens_entrada)]), [[1, 250]]);
+});
+
+test('segundo turno leva o histórico; argumento inválido e ferramenta inexistente voltam como erro para a IA', async () => {
+  pedidos.length = 0;
+  roteiro = [
+    [{ message: { content: '', tool_calls: [{ function: { name: 'agenda_listar', arguments: { de: '14/12/2026' } } }, { function: { name: 'apagar_clientes', arguments: {} } }] } }, { done: true }],
+    [{ message: { content: 'Não consegui consultar.' } }, { done: true }],
+  ];
+  const r = await perguntar(dono, { texto: 'E amanhã?', conversa_id: conversaId });
+  assert.equal(r.de('fim')[0].estado, 'ok');
+  assert.equal(r.de('ferramenta_inicio').length, 0, 'consulta recusada nem aparece como feita');
+  assert.deepEqual(pedidos[0].messages.slice(1, 4).map((m) => m.role), ['user', 'assistant', 'user']);
+  const erros = pedidos[1].messages.filter((m) => m.role === 'tool').map((m) => m.content);
+  assert.match(erros[0], /Argumentos inválidos/);
+  assert.match(erros[1], /Ferramenta inexistente/);
+});
+
+test('conversa é de quem conversou: outra pessoa do escritório e outro escritório não veem', async () => {
+  assert.deepEqual((await req('GET', '/api/ia/conversas', { cookie: outro })).dados.conversas, []);
+  assert.equal((await req('GET', `/api/ia/conversas/${conversaId}`, { cookie: outro })).status, 404);
+  roteiro = [[{ message: { content: 'x' } }, { done: true }]];
+  const r = await perguntar(outro, { texto: 'continuar a conversa alheia', conversa_id: conversaId });
+  assert.equal(r.de('erro')[0].codigo, 'conversa_inexistente');
+  const b = await req('POST', '/api/auth/cadastro', { corpo: { escritorio: 'Escritório Fictício B', nome: 'Outra Dona', email: 'dona-ia-b@exemplo.test', senha: 'SenhaForte2026!' } });
+  assert.equal((await req('GET', `/api/ia/conversas/${conversaId}`, { cookie: b.cookie })).status, 404);
+  assert.equal((await req('DELETE', `/api/ia/conversas/${conversaId}`, { cookie: b.cookie, corpo: {} })).status, 404);
+});
+
+test('secretaria: a IA não recebe consulta jurídica e, se pedir, é negada', async () => {
+  pedidos.length = 0;
+  roteiro = [
+    [{ message: { content: '', tool_calls: [{ function: { name: 'prazos_listar', arguments: {} } }] } }, { done: true }],
+    [{ message: { content: 'Não tenho acesso aos prazos.' } }, { done: true }],
+  ];
+  const r = await perguntar(secretaria, { texto: 'Quais prazos vencem?' });
+  const nomes = pedidos[0].tools.map((t) => t.function.name);
+  assert.ok(nomes.includes('agenda_listar') && !nomes.includes('prazos_listar') && !nomes.includes('processo_detalhar') && !nomes.includes('honorarios_resumo'), nomes.join());
+  assert.equal(r.de('ferramenta_inicio').length, 0);
+  assert.match(pedidos[1].messages.find((m) => m.role === 'tool').content, /advogados e estagiários/);
+  await pglite.exec('RESET ROLE');
+  const neg = (await pglite.query(`SELECT estado FROM ia_chamadas_ferramenta WHERE ferramenta = 'prazos_listar'`)).rows;
+  await pglite.exec('SET ROLE rito_app');
+  assert.deepEqual(neg, [{ estado: 'negada' }]);
+});
+
+test('IA fora do ar e IA muda viram evento de erro; a pergunta fica gravada', async () => {
+  roteiro = [{ status: 500, corpo: 'falhou' }];
+  const r = await perguntar(dono, { texto: 'Tudo bem?' });
+  assert.equal(r.de('erro')[0].codigo, 'indisponivel');
+  assert.equal(r.de('fim')[0].estado, 'erro');
+  roteiro = [[{ done: true }]];
+  const v = await perguntar(dono, { texto: 'Alô?' });
+  assert.equal(v.de('erro')[0].codigo, 'sem_resposta');
+});
+
+test('modelo local que não aceita ferramentas: cai para o protocolo em texto', async () => {
+  const { _zerarModelosSemFerramentas } = await import('../src/ia/provedores.js');
+  _zerarModelosSemFerramentas();
+  // 1ª chamada: recusa ferramentas. Depois o servidor usa a geração de texto simples (src/ia.js), que no Ollama é /api/chat sem stream
+  roteiro = [{ status: 400, corpo: '{"error":"registry.ollama.ai/library/x does not support tools"}' }];
+  const antes = ollama.listeners('request')[0];
+  ollama.removeAllListeners('request');
+  const respostasTexto = ['```ferramenta\n{"nome":"clientes_buscar","argumentos":{"termo":"Joaquim"}}\n```', 'Encontrei o cliente Joaquim Fictício Teste.'];
+  ollama.on('request', (q, res) => {
+    let b = '';
+    q.on('data', (d) => { b += d; });
+    q.on('end', () => {
+      const j = JSON.parse(b);
+      if (j.stream) return antes(Object.assign(q, { on: (ev, fn) => { if (ev === 'data') fn(b); if (ev === 'end') fn(); return q; } }), res);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      const t = respostasTexto.shift();
+      res.end(JSON.stringify({ message: { content: t }, response: t, done: true }));
+    });
+  });
+  const r = await perguntar(dono, { texto: 'Procure o cliente Joaquim' });
+  ollama.removeAllListeners('request');
+  ollama.on('request', antes);
+  _zerarModelosSemFerramentas();
+  assert.equal(r.de('ferramenta_fim')[0]?.nome, 'clientes_buscar', JSON.stringify(r.eventos));
+  assert.equal(r.texto, 'Encontrei o cliente Joaquim Fictício Teste.');
+});
+
+test('IA na nuvem: dados pessoais saem como marcador e voltam reais na resposta', async () => {
+  const { executarTurno } = await import('../src/ia/chat.js');
+  const ia = await req('PATCH', '/api/whatsapp/ia', { cookie: dono, corpo: { provedor: 'openai', chave: 'sk-teste-ficticia-000000000000', aceite_nuvem: true } });
+  assert.equal(ia.status, 200, JSON.stringify(ia.dados));
+  const enviados = [];
+  const respostas = [
+    sse({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c1', function: { name: 'cliente_detalhar', arguments: JSON.stringify({ id: clienteId }) } }] } }] }, { choices: [{ delta: {}, finish_reason: 'tool_calls' }] }),
+    sse({ choices: [{ delta: { content: 'O cliente [NO' } }] }, { choices: [{ delta: { content: 'ME_1] tem CPF [CPF_1].' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }),
+  ];
+  const { _definirFetchDaIa } = await import('../src/ia/rotas-stream.js');
+  _definirFetchDaIa(async (_u, o) => { enviados.push(o.body); return corpoDe(...respostas.shift()); });
+  const r = await perguntar(dono, { texto: 'Me fale do cliente Joaquim Fictício Teste' });
+  _definirFetchDaIa(undefined);
+  await req('PATCH', '/api/whatsapp/ia', { cookie: dono, corpo: { provedor: 'ollama' } });
+  assert.equal(r.de('inicio')[0].local, false);
+  const tudo = enviados.join('\n');
+  assert.ok(!tudo.includes('Joaquim'), 'o nome do cliente não saiu');
+  assert.ok(!tudo.includes('529.982.247-25') && !tudo.includes('99999-0000'), 'CPF e telefone não saíram');
+  assert.ok(!tudo.includes('Dona Fictícia'), 'o nome de quem pergunta não saiu');
+  assert.ok(!tudo.includes('52998224725') && !/81\D*99999\D*0000/.test(tudo), 'nem sem pontuação');
+  assert.match(tudo, /\[NOME_\d\]/);
+  assert.match(tudo, /PRIVACIDADE/);
+  assert.match(r.texto, /^O cliente Joaquim Fictício Teste tem CPF 529\.?982\.?247-?25\.$/);
+  assert.equal(typeof executarTurno, 'function');
+});
+
+test('limites: pergunta vazia, grande demais e conversa inválida', async () => {
+  assert.equal((await perguntar(dono, { texto: '   ' })).status, 400);
+  assert.equal((await perguntar(dono, { texto: 'a'.repeat(8001) })).status, 400);
+  assert.equal((await perguntar(dono, { texto: 'oi', conversa_id: 'x' })).status, 400);
+  assert.equal((await fetch(`${base}/api/ia/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"texto":"oi"}' })).status, 401);
+});
+
+test('avaliar a resposta, renomear e apagar a conversa', async () => {
+  const c = await req('GET', `/api/ia/conversas/${conversaId}`, { cookie: dono });
+  const idMsg = c.dados.mensagens.find((m) => m.papel === 'assistente').id;
+  assert.equal((await req('POST', `/api/ia/mensagens/${idMsg}/avaliacao`, { cookie: dono, corpo: { nota: -1, comentario: 'faltou a audiência' } })).status, 200);
+  assert.equal((await req('POST', `/api/ia/mensagens/${idMsg}/avaliacao`, { cookie: outro, corpo: { nota: 1 } })).status, 404);
+  assert.equal((await req('GET', `/api/ia/conversas/${conversaId}`, { cookie: dono })).dados.mensagens.find((m) => m.id === idMsg).nota, -1);
+  assert.equal((await req('PUT', `/api/ia/conversas/${conversaId}`, { cookie: dono, corpo: { titulo: 'Semana' } })).status, 200);
+  assert.equal((await req('DELETE', `/api/ia/conversas/${conversaId}`, { cookie: dono, corpo: {} })).status, 200);
+  await pglite.exec('RESET ROLE');
+  const resto = (await pglite.query('SELECT count(*)::int AS n FROM ia_mensagens WHERE conversa_id = $1', [conversaId])).rows[0].n;
+  await pglite.exec('SET ROLE rito_app');
+  assert.equal(resto, 0);
+});
+
+test('habilidade com "quando usar" entra no chat e a IA carrega as instruções', async () => {
+  const h = await req('POST', '/api/habilidades', { cookie: dono, corpo: { nome: 'Mensagem de cobrança', quando: 'sempre', quando_usar: 'Quando pedirem mensagem de cobrança de honorários.', instrucoes: `Trate por senhor(a). ${'Regra. '.repeat(900)}` } });
+  assert.equal(h.status, 201, JSON.stringify(h.dados));
+  assert.ok(h.dados.habilidade.instrucoes.length > 4000);
+  pedidos.length = 0;
+  roteiro = [
+    [{ message: { content: '', tool_calls: [{ function: { name: 'habilidade_carregar', arguments: { id: h.dados.habilidade.id } } }] } }, { done: true }],
+    [{ message: { content: 'Prezado senhor, ...' } }, { done: true }],
+  ];
+  const r = await perguntar(dono, { texto: 'Escreva uma cobrança de honorários' });
+  assert.match(pedidos[0].messages[0].content, /HABILIDADES DO ESCRITÓRIO[\s\S]*Mensagem de cobrança\. Quando usar: Quando pedirem/);
+  assert.ok(!pedidos[0].messages[0].content.includes('Trate por senhor'), 'as instruções só chegam quando a IA carrega');
+  assert.deepEqual(r.de('habilidade')[0], { id: h.dados.habilidade.id, titulo: 'Mensagem de cobrança' });
+  assert.match(pedidos[1].messages.find((m) => m.role === 'tool').content, /Trate por senhor/);
+});

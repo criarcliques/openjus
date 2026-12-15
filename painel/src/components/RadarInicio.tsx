@@ -26,6 +26,7 @@ import {
 
 export type SecaoDestino =
   | 'inicio'
+  | 'ia'
   | 'radar'
   | 'quadro'
   | 'atividades'

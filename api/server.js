@@ -66,6 +66,8 @@ import { rotasAgendaIcs, rotaAgendaPublica } from './src/agenda-ics.js';
 import { rotasPrevidenciario } from './src/rotas-previdenciario.js';
 import { rotasNotas } from './src/notas.js';
 import { rotasAssistenteProcesso } from './src/assistente-processo.js';
+import { rotasIa } from './src/ia/rotas-ia.js';
+import { rotasStream } from './src/ia/rotas-stream.js';
 import { rotasLinkProcesso, rotaLinkPublico } from './src/link-processo.js';
 import { rotasAutomacao, iniciarAutomacao } from './src/automacao-publicacoes.js';
 import { rotasAssinaturas, rotaAssinaturaPublica } from './src/assinaturas.js';
@@ -100,7 +102,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasPrevidenciario, rotasCalculos, rotasPdf, rotasDoc, rotasWorkflows, rotasEtiquetas, rotasAtividades, rotasAgendaIcs, rotasNotas, rotasAssistenteProcesso, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasPrevidenciario, rotasCalculos, rotasPdf, rotasDoc, rotasIa, rotasWorkflows, rotasEtiquetas, rotasAtividades, rotasAgendaIcs, rotasNotas, rotasAssistenteProcesso, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -326,6 +328,8 @@ export async function tratar(req, res) {
     // cargo (src/cargos.js): confere módulo, ação e alcance ANTES das rotas e do cache; o cargo só restringe o papel
     u.cargo = await cargoDoUsuario(u);
     if (comCargo(u)) await comConta(u.conta_id, () => exigirCargo(req, caminho, corpoFinal, u), ctxProcessos);
+    // OpenJus IA: resposta em fluxo, fora do comConta global (src/ia/rotas-stream.js)
+    if (await rotasStream(req, res, caminho, corpoFinal, u, ctxProcessos)) return;
     // cache em memória (#53): só rotas de leitura listadas em src/cache.js, chave por escritório, usuário, papel e visão
     const ttlCache = req.method === 'GET' && cacheLigado() ? ttlDaRota(caminho) : 0;
     const chave = ttlCache ? chaveCache(u, ctxProcessos.veTodos, caminho, url.searchParams) : null;

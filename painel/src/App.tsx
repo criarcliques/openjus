@@ -47,13 +47,14 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import {
-  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPrevidenciario, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjIa, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPrevidenciario, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
 import { PaginaPrevidenciario } from './pages/Previdenciario';
 import { PaginaWorkflows } from './pages/Workflows';
 import { PaginaAtividades } from './pages/Atividades';
 import { PaginaHabilidades } from './pages/Habilidades';
+import { PaginaOpenJusIA } from './pages/OpenJusIA';
 import { PaginaRaioX } from './pages/RaioX';
 import { PaginaCalculos } from './pages/Calculos';
 import { PaginaFerramentasPdf } from './pages/FerramentasPdf';
@@ -95,6 +96,7 @@ const veFinanceiro = (s: SessaoRito) => s.permissoes.admin || podeFaturar(s);
 const MENU: ItemMenu[] = [
   // a primeira tela: o mapa de tudo (não tem módulo de cargo: todo mundo vê, só com os atalhos que pode abrir)
   { id: 'inicio', rotulo: 'Área de trabalho', grupo: 'inicio', icone: OjInicio, visivel: () => true },
+  { id: 'ia', rotulo: 'OpenJus IA', grupo: 'inicio', icone: OjIa, visivel: () => true },
   { id: 'radar', rotulo: 'Radar', grupo: 'atendimento', icone: OjRadar, visivel: () => true },
   { id: 'whatsapp', rotulo: 'WhatsApp', grupo: 'atendimento', icone: OjConversa, visivel: () => true },
   { id: 'assistente', rotulo: 'Assistente', grupo: 'atendimento', icone: OjAssistente, visivel: () => true },
@@ -1244,6 +1246,7 @@ export function App() {
               {secao === 'agenda' && <PaginaAgenda sessao={sessao} buscaGlobal={busca} />}
               {secao === 'quadro' && <PaginaQuadro sessao={sessao} onAtualizarResumo={atualizarResumo} />}
               {secao === 'atividades' && <PaginaAtividades sessao={sessao} />}
+              {secao === 'ia' && <PaginaOpenJusIA sessao={sessao} />}
               {secao === 'habilidades' && <PaginaHabilidades sessao={sessao} />}
               {secao === 'workflows' && <PaginaWorkflows sessao={sessao} />}
               {secao === 'previdenciario' && <PaginaPrevidenciario sessao={sessao} />}

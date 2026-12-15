@@ -123,6 +123,7 @@ const REGRAS = [
   [/^\/api\/atividades(\/|$)/, 'agenda'],
   [/^\/api\/agenda\/assinatura$/, 'agenda'],
   [/^\/api\/mencoes\/novas$/, null],
+  [/^\/api\/ia(\/|$)/, null], // OpenJus IA: cada consulta confere o módulo de quem pergunta (src/ia/ferramentas.js)
   [/^\/api\/habilidades(\/|$)/, null], // ler é livre; criar e alterar é de advogado (a rota confere)
   [/^\/api\/notas\/cliente(\/|$)/, 'clientes'],
   [/^\/api\/notas\/processo(\/|$)/, 'processos'],
