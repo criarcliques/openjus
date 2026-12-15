@@ -1,5 +1,6 @@
 // Financeiro: UMA tela. Contratos, recebimentos, despesas, horas e faturas na mesma lista,
 // e tudo se faz aqui (novo contrato, receber, lançar despesa ou horas, aprovar, glosar, emitir fatura).
+import { ChipEtiqueta, FiltroEtiquetas, useFiltroEtiquetas } from '../components/Etiquetas';
 import { VerContrato } from '../components/VerContrato';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
@@ -81,6 +82,8 @@ export function PaginaFinanceiro({ sessao, onAbrirCliente, filtroInicial = 'tudo
   const sub = SUB[filtroInicial];
   const [busca, setBusca] = useState('');
   const [contratoAberto, setContratoAberto] = useState<Honorario | null>(null);
+  const [versaoEtq, setVersaoEtq] = useState(0);
+  const etq = useFiltroEtiquetas('honorario', versaoEtq);
   const [modal, setModal] = useState<AcaoFin | { acao: 'glosar'; mov: Mov } | null>(acaoInicial ?? null);
   const [menuNovo, setMenuNovo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -157,8 +160,9 @@ export function PaginaFinanceiro({ sessao, onAbrirCliente, filtroInicial = 'tudo
   const conta = (f: FiltroFin) => movs.filter((m) => passa(m, f)).length;
   const visiveis = useMemo(() => {
     const t = busca.trim().toLowerCase();
-    return movs.filter((m) => passa(m, filtro) && (!t || `${m.titulo} ${m.sub} ${m.cliente_nome || ''}`.toLowerCase().includes(t)));
-  }, [movs, filtro, busca]);
+    // com etiqueta escolhida, ficam só os contratos que a têm (etiqueta do financeiro é do contrato)
+    return movs.filter((m) => passa(m, filtro) && (etq.ativa === null || (m.tipo === 'contrato' && etq.passa(m.id))) && (!t || `${m.titulo} ${m.sub} ${m.cliente_nome || ''}`.toLowerCase().includes(t)));
+  }, [movs, filtro, busca, etq.ativa, etq.passa]);
 
   async function aprovar(m: Mov) {
     try {
@@ -212,7 +216,8 @@ export function PaginaFinanceiro({ sessao, onAbrirCliente, filtroInicial = 'tudo
       return (
         <div className="k-celula-nome">
           <span className="sl-mini-icone"><I className={`w-[15px] h-[15px] ${m.sinal === 1 ? 'k-texto-ok' : ''}`} strokeWidth={1.7} /></span>
-          <div className="min-w-0 max-w-[220px]"><b>{m.titulo}</b><small title={m.sub}>{TIPO[m.tipo].rotulo} · {m.sub}</small></div>
+          <div className="min-w-0 max-w-[220px]"><b>{m.titulo}</b><small title={m.sub}>{TIPO[m.tipo].rotulo} · {m.sub}</small>
+            {m.tipo === 'contrato' && etq.doItem(m.id).length > 0 && <span className="oj-etiquetas mt-1">{etq.doItem(m.id).map((e) => <ChipEtiqueta key={e.id} e={e} />)}</span>}</div>
         </div>
       );
     } },
@@ -383,8 +388,9 @@ export function PaginaFinanceiro({ sessao, onAbrirCliente, filtroInicial = 'tudo
             </div>
           )}
         </div>
+        <FiltroEtiquetas usadas={etq.usadas} ativa={etq.ativa} onMudar={etq.setAtiva} />
         {!carregado ? <div className="k-tabela-caixa"><div className="k-vazio">Carregando…</div></div> : (
-          <Tabela colunas={colunas} linhas={visiveis} chave={(m) => m.chave} porPagina={20} reiniciarCom={`${filtro}|${busca}|${periodo}`} rotulo="lançamentos"
+          <Tabela colunas={colunas} linhas={visiveis} chave={(m) => m.chave} porPagina={20} reiniciarCom={`${filtro}|${busca}|${periodo}|${etq.ativa}`} rotulo="lançamentos"
             vazio={<Vazio icone={Wallet} titulo="Nada aqui">Use “Novo” para lançar um recebimento, uma despesa ou horas.</Vazio>} />
         )}
       </Grupo>
@@ -398,7 +404,7 @@ export function PaginaFinanceiro({ sessao, onAbrirCliente, filtroInicial = 'tudo
       {modal?.acao === 'horas' && <FormHoras casoId={modal.caso} processoId={modal.processo} onFechar={() => setModal(null)} onFeito={feito} />}
       {modal?.acao === 'fatura' && <FormFatura casoId={modal.caso} onFechar={() => setModal(null)} onFeito={feito} />}
       {modal?.acao === 'glosar' && <FormGlosa mov={modal.mov} onFechar={() => setModal(null)} onFeito={feito} />}
-      {contratoAberto && <VerContrato contrato={contratoAberto} onFechar={() => setContratoAberto(null)} />}
+      {contratoAberto && <VerContrato contrato={contratoAberto} onFechar={() => { setContratoAberto(null); setVersaoEtq((v) => v + 1); }} />}
     </Pagina>
   );
 }

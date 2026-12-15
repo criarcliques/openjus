@@ -779,3 +779,38 @@ html.tema-escuro .oj-nota-mencao { background: rgba(245, 173, 40, 0.2); color: v
   .oj-prev-linha3, .oj-prev-p2, .oj-prev-seg { grid-template-columns: 1fr; }
   .oj-prev-p2, .oj-prev-p3 { padding-left: 0; }
 }
+
+/* ---------- agenda: menu lateral ---------- */
+.oj-ag-menu { display: grid; gap: 18px; }
+.oj-ag-h { font-size: 12px; font-weight: 600; color: var(--sl-suave); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 8px; }
+.oj-ag-voltar { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--sl-suave); }
+.oj-ag-voltar:hover { color: var(--sl-tinta); }
+.oj-ag-mes-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 14px; }
+.oj-ag-mes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px 0; }
+.oj-ag-mes-dia-sem { text-align: center; font-size: 11px; color: var(--sl-suave); padding: 4px 0; }
+.oj-ag-mes button { position: relative; height: 30px; font-size: 12.5px; font-variant-numeric: tabular-nums; border-radius: 8px; color: var(--sl-tinta); }
+.oj-ag-mes button:hover { background: var(--k-campo); }
+.oj-ag-mes button[data-fora] { color: var(--sl-suave); opacity: 0.55; }
+.oj-ag-mes button[data-semana] { background: var(--k-campo); border-radius: 0; }
+.oj-ag-mes button[data-semana]:nth-child(7n + 1) { border-radius: 8px 0 0 8px; }
+.oj-ag-mes button[data-semana]:nth-child(7n) { border-radius: 0 8px 8px 0; }
+.oj-ag-mes button[data-hoje] { background: var(--sl-tinta); color: var(--sl-interno); font-weight: 600; border-radius: 8px; }
+.oj-ag-mes button[data-tem]::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--oj-amber); }
+.oj-ag-tipos { display: grid; gap: 8px; font-size: 13.5px; }
+.oj-ag-tipos label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.oj-ag-tipos i, .oj-ag-seguir i { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+.oj-ag-tipos i[data-tipo='atendimento'], .oj-ag-seguir i[data-tipo='atendimento'] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sl-tinta); }
+.oj-ag-tipos i[data-tipo='audiencia'], .oj-ag-seguir i[data-tipo='audiencia'] { background: var(--sl-acento); }
+.oj-ag-tipos i[data-tipo='pericia'], .oj-ag-seguir i[data-tipo='pericia'] { background: var(--sl-tinta); }
+.oj-ag-tipos i[data-tipo='outro'], .oj-ag-seguir i[data-tipo='outro'] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sl-suave); }
+.oj-ag-filtros { display: grid; gap: 8px; }
+.oj-ag-filtros .oj-ag-h { margin-bottom: 0; }
+.oj-ag-seguir { display: grid; gap: 4px; }
+.oj-ag-seguir button { display: flex; align-items: flex-start; gap: 9px; padding: 8px; border-radius: 10px; text-align: left; }
+.oj-ag-seguir button:hover { background: var(--k-campo); }
+.oj-ag-seguir i { margin-top: 4px; }
+.oj-ag-seguir b { display: block; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oj-ag-seguir small { display: block; font-size: 12px; color: var(--sl-suave); }
+
+/* ---------- processo: notas, assistente e campos em abas ---------- */
+.oj-proc-campos:empty::after { content: 'Nenhum campo criado. Quem responde pelo escritório cria os campos que todos os processos passam a ter.'; font-size: 13px; color: var(--sl-suave); }

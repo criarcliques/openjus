@@ -1,3 +1,4 @@
+import { EtiquetasDoItem } from './Etiquetas';
 import { useEffect, useState } from 'react';
 import { Eye, FileText } from 'lucide-react';
 import { arquivosApi, type DocumentoArquivo, type Honorario } from '../lib/api';
@@ -35,6 +36,7 @@ export function VerContrato({ contrato: h, onFechar }: { contrato: Honorario; on
     <>
       <Modal titulo={h.descricao} sub="Contrato de honorários" onFechar={onFechar} largura={620}>
         <div className="space-y-4">
+          <EtiquetasDoItem entidade="honorario" id={h.id} />
           <div className="k-contrato-topo">
             <div>
               <span className="k-suave text-[13px]">Combinado</span>

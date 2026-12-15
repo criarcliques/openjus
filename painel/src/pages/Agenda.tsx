@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import {
   AlertTriangle,
   Calendar as CalendarIcon,
-  CalendarClock,
+
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -101,6 +101,8 @@ const ROTULO_SITUACAO_TAREFA: Record<SituacaoTarefa, string> = {
   cancelada: 'Cancelada',
 };
 const DIAS_SEMANA_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const NOMES_MES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const somarMesIso = (mes: string, n: number) => { const d = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 
 const CLS_INPUT =
   'w-full rounded-2xl border border-black/10 bg-[#faf9f7] px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#1c2026]';
@@ -307,6 +309,10 @@ function AbaCompromissos({ sessao, buscaGlobal, clientes, processos, equipe }: P
   const [semana, setSemana] = useState(0); // deslocamento em semanas a partir da atual
   const [filtroCliente, setFiltroCliente] = useState('');
   const [mostrarEncerrados, setMostrarEncerrados] = useState(true);
+  // menu lateral: tipos escondidos, responsável e o mês do calendário pequeno
+  const [tiposOcultos, setTiposOcultos] = useState<TipoCompromisso[]>([]);
+  const [filtroResp, setFiltroResp] = useState('');
+  const [mesMini, setMesMini] = useState(() => hoje.slice(0, 7));
   const [lista, setLista] = useState<Compromisso[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -380,12 +386,14 @@ function AbaCompromissos({ sessao, buscaGlobal, clientes, processos, equipe }: P
     const q = buscaGlobal.trim().toLowerCase();
     return lista.filter((c) => {
       if (!mostrarEncerrados && (c.situacao === 'cancelado' || c.situacao === 'realizado')) return false;
+      if (tiposOcultos.includes(c.tipo)) return false;
+      if (filtroResp && String(c.responsavel_id ?? '') !== filtroResp) return false;
       if (!q) return true;
       return [c.cliente_nome, c.numero_cnj, c.titulo, c.local, c.quando, ROTULO_TIPO[c.tipo], ROTULO_SITUACAO[c.situacao]]
         .filter(Boolean)
         .some((s) => String(s).toLowerCase().includes(q));
     });
-  }, [lista, buscaGlobal, mostrarEncerrados]);
+  }, [lista, buscaGlobal, mostrarEncerrados, tiposOcultos, filtroResp]);
 
   const dias = useMemo(
     () =>
@@ -514,6 +522,25 @@ function AbaCompromissos({ sessao, buscaGlobal, clientes, processos, equipe }: P
   }
 
   const sel = detalhe && detalhe.compromisso.id === selecionadoId ? detalhe.compromisso : null;
+
+  // ---- menu lateral
+  const filtrosAtivos = tiposOcultos.length + (filtroResp ? 1 : 0) + (filtroCliente ? 1 : 0) + (mostrarEncerrados ? 0 : 1);
+  useEffect(() => { if (visao === 'semana') setMesMini(somarDiasIso(inicioSemana, 3).slice(0, 7)); }, [inicioSemana, visao]);
+  const diasDoMes = useMemo(() => {
+    const primeiro = `${mesMini}-01`;
+    const comeco = somarDiasIso(primeiro, -new Date(`${primeiro}T12:00:00Z`).getUTCDay());
+    return Array.from({ length: 42 }, (_, i) => { const iso = somarDiasIso(comeco, i); return { iso, fora: iso.slice(0, 7) !== mesMini }; });
+  }, [mesMini]);
+  const diasComCompromisso = useMemo(() => new Set(filtrados.filter((c) => c.situacao !== 'cancelado').map((c) => isoLocal(new Date(c.inicio)))), [filtrados]);
+  const irParaDia = (iso: string) => {
+    const domingo = (d: string) => somarDiasIso(d, -new Date(`${d}T12:00:00Z`).getUTCDay());
+    const diff = Math.round((Date.parse(`${domingo(iso)}T12:00:00Z`) - Date.parse(`${domingo(hoje)}T12:00:00Z`)) / (7 * 86400000));
+    setVisao('semana'); setSemana(diff);
+  };
+  const aSeguir = useMemo(() => {
+    const agora = Date.now() - 3600000;
+    return filtrados.filter((c) => c.situacao !== 'cancelado' && c.situacao !== 'realizado' && Date.parse(c.inicio) >= agora).sort((x, y) => Date.parse(x.inicio) - Date.parse(y.inicio)).slice(0, 5);
+  }, [filtrados]);
   const nomeResponsavel = (id: number | null) => (id ? equipe.find((m) => m.id === id)?.nome ?? null : null);
   const numeroProcesso = (c: Compromisso) =>
     c.numero_cnj ?? (c.processo_id ? processos.find((p) => p.id === c.processo_id)?.numero_cnj ?? null : null);
@@ -610,13 +637,11 @@ function AbaCompromissos({ sessao, buscaGlobal, clientes, processos, equipe }: P
               {metricas.confirmados > 0 && <span className="k-texto-ok"><b>{metricas.confirmados}</b> confirmados</span>}
               {metricas.remarcar > 0 && <span className="k-texto-urgente"><b>{metricas.remarcar}</b> pediram remarcação</span>}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={mostrarEncerrados} onChange={(e) => setMostrarEncerrados(e.target.checked)} className="accent-[var(--sl-tinta)]" />
-                Cancelados e realizados
-              </label>
-              <SeletorCliente clientes={listaClientes} valor={filtroCliente} onChange={setFiltroCliente} />
-            </div>
+            {filtrosAtivos > 0 && (
+              <button type="button" className="k-botao" onClick={() => { setTiposOcultos([]); setFiltroResp(''); setFiltroCliente(''); setMostrarEncerrados(true); }}>
+                Limpar {filtrosAtivos === 1 ? '1 filtro' : `${filtrosAtivos} filtros`}
+              </button>
+            )}
           </div>
 
           {visao === 'semana' && (
@@ -715,19 +740,76 @@ function AbaCompromissos({ sessao, buscaGlobal, clientes, processos, equipe }: P
 
         {/* Detalhe */}
         <aside className="xl:col-span-3 k-cartao space-y-4 xl:sticky xl:top-4 xl:mt-[18px]">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#1c2026]">Detalhes do compromisso</h3>
-            {sel && (
+          {sel && (
+            <div className="flex items-center justify-between gap-2">
+              <button type="button" className="oj-ag-voltar" onClick={() => setSelecionadoId(null)}><ChevronLeft className="w-4 h-4" /> Agenda</button>
               <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${ESTILO_SITUACAO[sel.situacao]}`}>
                 {ROTULO_SITUACAO[sel.situacao]}
               </span>
-            )}
-          </div>
+            </div>
+          )}
 
           {!sel ? (
-            <div className="py-12 text-center text-xs text-neutral-400">
-              <CalendarClock className="w-6 h-6 mx-auto mb-2 opacity-50" />
-              {carregandoDetalhe ? 'Carregando...' : 'Clique em um compromisso para ver detalhes, lembrete e ações.'}
+            <div className="oj-ag-menu">
+              {/* calendário do mês: clicar num dia leva para a semana dele */}
+              <div>
+                <div className="oj-ag-mes-cab">
+                  <b>{NOMES_MES[Number(mesMini.slice(5)) - 1]} <span className="k-suave">{mesMini.slice(0, 4)}</span></b>
+                  <span className="flex gap-1">
+                    <button type="button" className="sl-icone-btn" aria-label="Mês anterior" onClick={() => setMesMini(somarMesIso(mesMini, -1))}><ChevronLeft className="w-4 h-4" /></button>
+                    <button type="button" className="sl-icone-btn" aria-label="Próximo mês" onClick={() => setMesMini(somarMesIso(mesMini, 1))}><ChevronRight className="w-4 h-4" /></button>
+                  </span>
+                </div>
+                <div className="oj-ag-mes" role="grid" aria-label="Calendário do mês">
+                  {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((d, i) => <span key={i} className="oj-ag-mes-dia-sem" aria-hidden>{d}</span>)}
+                  {diasDoMes.map((d) => (
+                    <button key={d.iso} type="button" data-fora={d.fora || undefined} data-hoje={d.iso === hoje || undefined}
+                      data-semana={visao === 'semana' && d.iso >= inicioSemana && d.iso <= somarDiasIso(inicioSemana, 6) ? true : undefined}
+                      data-tem={diasComCompromisso.has(d.iso) || undefined} aria-label={`Ir para ${d.iso.split('-').reverse().join('/')}`} onClick={() => irParaDia(d.iso)}>{Number(d.iso.slice(8))}</button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="oj-ag-h">Tipos</h3>
+                <div className="oj-ag-tipos">
+                  {(Object.keys(ROTULO_TIPO) as TipoCompromisso[]).map((t) => (
+                    <label key={t}>
+                      <input type="checkbox" className="accent-[var(--sl-tinta)]" checked={!tiposOcultos.includes(t)} onChange={() => setTiposOcultos((l) => (l.includes(t) ? l.filter((x) => x !== t) : [...l, t]))} />
+                      <i data-tipo={t} />{ROTULO_TIPO[t]}<span className="k-suave ml-auto tabular-nums">{lista.filter((c) => c.tipo === t && c.situacao !== 'cancelado').length}</span>
+                    </label>
+                  ))}
+                  <label>
+                    <input type="checkbox" className="accent-[var(--sl-tinta)]" checked={mostrarEncerrados} onChange={(e) => setMostrarEncerrados(e.target.checked)} />
+                    Cancelados e realizados
+                  </label>
+                </div>
+              </div>
+
+              <div className="oj-ag-filtros">
+                <h3 className="oj-ag-h">Filtrar</h3>
+                {equipe.length > 1 && (
+                  <select className="k-select" value={filtroResp} onChange={(e) => setFiltroResp(e.target.value)} aria-label="Responsável">
+                    <option value="">Todos os responsáveis</option>
+                    <option value={String(sessao.usuario.id)}>Só os meus</option>
+                    {equipe.filter((m) => m.id !== sessao.usuario.id).map((m) => <option key={m.id} value={String(m.id)}>{m.nome}</option>)}
+                  </select>
+                )}
+                <SeletorCliente clientes={listaClientes} valor={filtroCliente} onChange={setFiltroCliente} largo />
+              </div>
+
+              <div>
+                <h3 className="oj-ag-h">A seguir</h3>
+                {aSeguir.length === 0 && <p className="k-suave text-[13px]">{carregandoDetalhe ? 'Carregando…' : visao === 'semana' ? 'Nada mais nesta semana.' : 'Nada marcado.'}</p>}
+                <div className="oj-ag-seguir">
+                  {aSeguir.map((c) => (
+                    <button key={c.id} type="button" onClick={() => setSelecionadoId(c.id)}>
+                      <i data-tipo={c.tipo} />
+                      <span className="min-w-0"><b>{c.titulo || ROTULO_TIPO[c.tipo]}{c.cliente_nome ? ` · ${c.cliente_nome}` : ''}</b><small>{c.quando}</small></span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
             <>
