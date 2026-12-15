@@ -1,7 +1,7 @@
 // Um turno do OpenJus IA: a pessoa pergunta, a IA consulta o escritório com as ferramentas (quantas vezes precisar,
 // até MAX_PASSOS) e responde. As consultas rodam com a identidade de quem perguntou. O banco só é ocupado em blocos
 // curtos (preparar, cada consulta, gravar): enquanto a IA pensa, nenhuma conexão fica presa.
-import { comConta, linha, linhas, query } from '../db.js';
+import { comConta, linha, linhas, query, transacao } from '../db.js';
 import { lerIa, PROVEDORES } from '../ia.js';
 import { lerAjustes } from '../ajustes.js';
 import { hoje } from '../datas.js';
@@ -9,12 +9,13 @@ import { conversar, pendenciaDaIa } from './provedores.js';
 import { ErroIa } from './stream.js';
 import { criarMascara } from './mascara.js';
 import { ferramentasDe, ferramenta, motivoSemAcesso } from './ferramentas.js';
-import { validarArgumentos } from './esquema.js';
+import { ajustarArgumentos, validarArgumentos } from './esquema.js';
 import { promptDoChat } from './prompt.js';
 
 export const MAX_PASSOS = 6;
 const MAX_CHAMADAS_POR_PASSO = 4;
 const MAX_HISTORICO = 16; // mensagens anteriores que voltam para a IA
+const MAX_MENSAGEM_ANTIGA = 6000; // caracteres de cada uma (o que passar é cortado: histórico não pode estourar o custo do turno)
 const MAX_RESULTADO = 14000; // caracteres de um resultado de consulta
 export const MAX_PERGUNTA = 8000;
 const limiteDiario = () => Number(process.env.IA_LIMITE_DIA) || 200;
@@ -24,6 +25,22 @@ export const argumentosParaRegistro = (args) => Object.fromEntries(Object.entrie
   [k, typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) ? v : '…']));
 
 const emTexto = (dados) => { const s = JSON.stringify(dados); return s.length > MAX_RESULTADO ? `${s.slice(0, MAX_RESULTADO)}… [resultado cortado: peça um período ou termo mais específico]` : s; };
+/**
+ * O histórico como os provedores exigem: começa por uma fala do usuário e alterna os papéis (Claude e Gemini recusam
+ * conversa que começa pelo assistente; turnos com erro ficam fora e deixariam duas falas seguidas do mesmo lado).
+ */
+export function prepararHistorico(linhasDoBanco) {
+  const saida = [];
+  for (const m of linhasDoBanco) {
+    const papel = m.papel === 'usuario' ? 'user' : 'assistant';
+    const conteudo = m.conteudo.length > MAX_MENSAGEM_ANTIGA ? `${m.conteudo.slice(0, MAX_MENSAGEM_ANTIGA)}… [mensagem antiga cortada]` : m.conteudo;
+    const anterior = saida.at(-1);
+    if (!anterior && papel === 'assistant') continue;
+    if (anterior?.papel === papel) anterior.conteudo += `\n\n${conteudo}`; else saida.push({ papel, conteudo });
+  }
+  return saida;
+}
+
 const tituloDe = (texto) => { const t = texto.replace(/\s+/g, ' ').trim(); return t.length > 60 ? `${t.slice(0, 57)}…` : t; };
 
 /**
@@ -34,7 +51,8 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
   const naConta = (fn) => comConta(u.conta_id, fn, ctxProcessos);
   let prep;
   try {
-    prep = await naConta(async () => {
+    // numa transação: se algo falhar no meio, não sobra pergunta gravada sem resposta nem uso contado à toa
+    prep = await naConta(() => transacao(async () => {
       const cfg = await lerIa();
       const pendencia = pendenciaDaIa(cfg);
       if (pendencia) throw pendencia;
@@ -54,7 +72,7 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
       // nomes de clientes escritos por extenso na pergunta: com IA na nuvem, também viram marcador
       const citados = PROVEDORES[cfg.provedor].nuvem ? (await linhas(`SELECT nome FROM clientes WHERE char_length(nome) >= 5 AND position(lower(nome) IN lower($1)) > 0 LIMIT 20`, [texto])).map((c) => c.nome) : [];
       return { cfg, fuso, dia, conversa, nova, historico, mensagemUsuarioId: msg.id, habilidades, escritorio, citados };
-    });
+    }));
   } catch (e) {
     const erro = e instanceof ErroIa ? e : new ErroIa('interno', 'Não consegui começar a conversa. Tente de novo.');
     if (!(e instanceof ErroIa)) console.error('[ia] falha ao preparar o turno:', e.message);
@@ -69,7 +87,7 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
   const disponiveis = ferramentasDe(u).filter((f) => f.nome !== 'habilidade_carregar' || habilidades.length);
   const mensagens = [
     { papel: 'system', conteudo: promptDoChat({ u, escritorio: mascara.ocultar(escritorio), hoje: dia, ferramentas: disponiveis, habilidades, mascarado: nuvem }) },
-    ...historico.map((m) => ({ papel: m.papel === 'usuario' ? 'user' : 'assistant', conteudo: mascara.ocultar(m.conteudo) })),
+    ...prepararHistorico(historico).map((m) => ({ papel: m.papel, conteudo: mascara.ocultar(m.conteudo) })),
     { papel: 'user', conteudo: mascara.ocultar(texto) },
   ];
   emitir('inicio', { conversa_id: conversa.id, mensagem_usuario_id: prep.mensagemUsuarioId, provedor: PROVEDORES[cfg.provedor].nome, modelo: cfg.modelo, local: !nuvem });
@@ -81,6 +99,7 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
   const uso = { entrada: 0, saida: 0 };
   let estado = 'ok';
   let erro = null;
+  let consultas = 0; // numera as chamadas do turno: o id do provedor pode se repetir de um passo para o outro
 
   try {
     for (let passo = 1; passo <= MAX_PASSOS; passo += 1) {
@@ -102,7 +121,8 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
       mensagens.push({ papel: 'assistant', conteudo: bruto, chamadas: aceitas });
       for (const ch of aceitas) {
         if (sinal?.aborted) throw new ErroIa('cancelado', 'Resposta interrompida.');
-        const r = await executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora, emitir, conversaId: conversa.id });
+        consultas += 1;
+        const r = await executarFerramenta({ ch, idNaTela: `c${consultas}`, u, naConta, mascara, nuvem, fuso, agora, emitir, conversaId: conversa.id });
         partes.push(...r.partes);
         registro.push(r.registro);
         mensagens.push({ papel: 'tool', idChamada: ch.id, nomeFerramenta: ch.nome, conteudo: r.paraIa });
@@ -133,11 +153,12 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
   return { conversaId: conversa.id, mensagemId, estado };
 }
 
-async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora, emitir, conversaId }) {
+async function executarFerramenta({ ch, idNaTela, u, naConta, mascara, nuvem, fuso, agora, emitir, conversaId }) {
   const inicio = Date.now();
   const f = ferramenta(ch.nome);
   // a IA devolve marcadores nos argumentos ("[NOME_1]"): a consulta roda com o dado real
-  const args = Object.fromEntries(Object.entries(ch.argumentos || {}).map(([k, v]) => [k, typeof v === 'string' ? mascara.revelar(v) : v]));
+  const revelados = Object.fromEntries(Object.entries(ch.argumentos || {}).map(([k, v]) => [k, typeof v === 'string' ? mascara.revelar(v) : v]));
+  const args = f ? ajustarArgumentos(f.parametros, revelados) : revelados;
   const recusar = (estado, mensagem) => ({
     partes: [], paraIa: JSON.stringify({ erro: mensagem }),
     registro: { ferramenta: /^[a-z][a-z0-9_]{2,60}$/.test(ch.nome) ? ch.nome : 'desconhecida', argumentos: {}, resumo: mensagem.slice(0, 200), estado, duracaoMs: Date.now() - inicio },
@@ -148,7 +169,7 @@ async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora,
   const erros = validarArgumentos(f.parametros, args);
   if (erros.length) return recusar('erro', `Argumentos inválidos: ${erros.join('; ')}.`);
 
-  emitir('ferramenta_inicio', { id: ch.id, nome: f.nome, chip: f.chip(args) });
+  emitir('ferramenta_inicio', { id: idNaTela, nome: f.nome, chip: f.chip(args) });
   let r;
   try { r = await naConta(() => f.executar(args, { u, fuso, agora, nuvem, conversaId })); } catch (e) {
     console.error(`[ia] a consulta ${f.nome} falhou:`, e.message);
@@ -157,7 +178,7 @@ async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora,
   const estado = r.erro ? 'erro' : 'ok';
   const resumo = r.erro || r.resumo || 'consulta feita';
   mascara.conhecer(r.nomes);
-  emitir('ferramenta_fim', { id: ch.id, nome: f.nome, estado, resumo, cartao: r.cartao?.itens?.length ? r.cartao : null }); // lista vazia não vira cartão
+  emitir('ferramenta_fim', { id: idNaTela, nome: f.nome, estado, resumo, cartao: r.cartao?.itens?.length ? r.cartao : null }); // lista vazia não vira cartão
   if (r.habilidade) emitir('habilidade', r.habilidade);
   if (r.proposta) emitir('proposta', r.proposta);
   return {

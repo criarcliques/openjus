@@ -9,6 +9,7 @@
 //      sem buraco nem sobreposição, e só com tipos do catálogo; fora disso valem as regras.
 // Nada é guardado: nem o texto, nem o resultado.
 import { falha } from './http.js';
+import { excedeu } from './auth.js';
 import { gerarTexto, lerIa, apresentarIa, PROVEDORES } from './ia.js';
 import { ocultar, novoMapa } from './sigilo.js';
 
@@ -164,7 +165,7 @@ export async function separarDocumentos(textos, { cfg = null, fetchFn, gerar = g
 }
 
 // ---------- rotas ----------
-export async function rotasPdf(req, caminho, corpo) {
+export async function rotasPdf(req, caminho, corpo, u) {
   if (!caminho.startsWith('/api/pdf')) return null;
   const m = req.method;
 
@@ -184,7 +185,9 @@ export async function rotasPdf(req, caminho, corpo) {
       return String(p || '').slice(0, MAX_TRECHO);
     });
     const cfg = corpo.sem_ia === true ? null : await lerIa();
-    const pronta = cfg && apresentarIa(cfg).pronta ? cfg : null;
+    let pronta = cfg && apresentarIa(cfg).pronta ? cfg : null;
+    // a revisão pela IA pode levar um minuto: em rajada, cai para as regras (que respondem na hora) em vez de enfileirar a IA
+    if (pronta && excedeu(`pdf-ia:${u.conta_id}:${u.id}`, 6, 1)) pronta = null;
     return [200, await separarDocumentos(textos, { cfg: pronta })];
   }
   return null;

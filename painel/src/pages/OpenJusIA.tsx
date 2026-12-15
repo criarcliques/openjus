@@ -200,8 +200,11 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
   // pergunta que veio da bolinha de voz: envia ao abrir a tela, ou na hora se a tela já está aberta
   const enviarRef = useRef(enviar);
   enviarRef.current = enviar;
+  const ocupadoRef = useRef(respondendo);
+  ocupadoRef.current = respondendo;
   useEffect(() => {
-    const receber = () => { const t = consumirPergunta(); if (t) void enviarRef.current(t); };
+    // chegou no meio de outra resposta: fica no campo para a pessoa enviar depois (antes, a pergunta se perdia)
+    const receber = () => { const t = consumirPergunta(); if (!t) return; if (ocupadoRef.current) setTexto(t); else void enviarRef.current(t); };
     receber();
     window.addEventListener(EVENTO_PERGUNTA, receber);
     return () => window.removeEventListener(EVENTO_PERGUNTA, receber);

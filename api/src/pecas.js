@@ -7,7 +7,7 @@ import { registrarAuditoria } from './auditoria.js';
 import { valoresPorChave } from './doc/variaveis.js';
 import { linha, linhas, query } from './db.js';
 import { falha, texto, inteiro, opcao } from './http.js';
-import { exigirJuridico, exigirDono } from './auth.js';
+import { exigirJuridico, exigirDono, excedeu } from './auth.js';
 import { validarDoc, camposPendentes, preencherCampos, gerarDocx, mesclarConfig, validarConfig, CONFIG_PADRAO, FONTES } from './pecas-doc.js';
 import { MODELOS_PADRAO } from './pecas-modelos.js';
 import { importarArquivo } from './pecas-importar.js';
@@ -202,6 +202,8 @@ export async function rotasPecas(req, caminho, corpo, u, params) {
     if ((sub === 'pdf' && m === 'GET') || (sub === 'pdf-para-documentos' && m === 'POST')) {
       const pendentes = camposPendentes(peca.conteudo);
       const forcar = params?.get('forcar') === '1' || corpo?.forcar === true;
+      // gerar PDF ocupa o processador do servidor e a versão GET não passa pelo limite geral de escrita
+      if (excedeu(`pdf:${u.conta_id}:${u.id}`, 30, 1)) falha(429, 'Muitos PDFs em sequência. Espere um minuto.');
       if (pendentes.length && !forcar) falha(409, `Faltam ${pendentes.length === 1 ? 'um campo' : `${pendentes.length} campos`} para preencher antes do PDF.`, { pendentes });
       let pdf;
       try {

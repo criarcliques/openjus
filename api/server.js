@@ -314,6 +314,8 @@ export async function tratar(req, res) {
       // cofre de certificados e códigos de acesso: só com login
       || caminho.startsWith('/api/cofre')
       || caminho.startsWith('/api/raio-x') // o Raio-X só roda com a pessoa logada
+      // OpenJus IA: conversar gasta a IA do escritório e confirmar proposta cria registro; token não faz nenhum dos dois
+      || (caminho.startsWith('/api/ia') && req.method !== 'GET')
       // webhooks (destino de dados do escritório), IA (chave e conta), ajustes do escritório e LGPD (exportar ou
       // anonimizar um titular): um token vazado não pode desviar dados, trocar a IA nem apagar cliente
       || (caminho.startsWith('/api/webhooks') && req.method !== 'GET') || (caminho.startsWith('/api/whatsapp/ia') && req.method !== 'GET')

@@ -542,3 +542,132 @@ test('proposta vence em 24 horas', async () => {
   assert.equal(r.status, 409);
   assert.match(r.dados.erro, /venceu/);
 });
+
+// ---------------------------------------------------------------- revisão técnica ----------------------------------------------------------------
+test('argumentos: número e sim/não em texto são ajustados; opcional vazio some; data que não existe e título em branco são recusados', async () => {
+  const { ajustarArgumentos, validarArgumentos } = await import('../src/ia/esquema.js');
+  const e = { type: 'object', additionalProperties: false, required: ['titulo'], properties: { titulo: { type: 'string', maxLength: 50 }, id: { type: 'integer', minimum: 1 }, meu: { type: 'boolean' }, de: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', formato: 'AAAA-MM-DD', dataReal: true } } };
+  const entrada = { titulo: '  Ligar  ', id: '7', meu: 'TRUE', de: '' };
+  assert.deepEqual(ajustarArgumentos(e, entrada), { titulo: 'Ligar', id: 7, meu: true });
+  assert.equal(entrada.id, '7', 'não altera o objeto recebido');
+  assert.deepEqual(validarArgumentos(e, ajustarArgumentos(e, entrada)), []);
+  assert.match(validarArgumentos(e, ajustarArgumentos(e, { titulo: 'x', id: '7.5' }))[0], /número inteiro/);
+  assert.match(validarArgumentos(e, ajustarArgumentos(e, { titulo: 'x', id: 'sete' }))[0], /número inteiro/);
+  assert.match(validarArgumentos(e, { titulo: 'x', de: '2027-02-31' })[0], /não existe/);
+  assert.match(validarArgumentos(e, { titulo: 'x', de: '31/02/2027' })[0], /AAAA-MM-DD/);
+  assert.match(validarArgumentos(e, ajustarArgumentos(e, { titulo: '   ' }))[0], /titulo: obrigatório/);
+  assert.equal(ajustarArgumentos(e, null), null);
+});
+
+test('histórico: começa pelo usuário, alterna os papéis e corta mensagem antiga enorme', async () => {
+  const { prepararHistorico } = await import('../src/ia/chat.js');
+  const h = prepararHistorico([{ papel: 'assistente', conteudo: 'sobra de um corte' }, { papel: 'usuario', conteudo: 'a' }, { papel: 'usuario', conteudo: 'b' }, { papel: 'assistente', conteudo: 'x'.repeat(9000) }, { papel: 'usuario', conteudo: 'c' }]);
+  assert.deepEqual(h.map((m) => m.papel), ['user', 'assistant', 'user']);
+  assert.equal(h[0].conteudo, 'a\n\nb');
+  assert.ok(h[1].conteudo.length < 6100 && h[1].conteudo.endsWith('[mensagem antiga cortada]'));
+  assert.deepEqual(prepararHistorico([]), []);
+  assert.deepEqual(prepararHistorico([{ papel: 'assistente', conteudo: 'só isso' }]), []);
+});
+
+test('pensamento do modelo local (<think>) não chega à pessoa, nem com a marca partida entre pedaços', async () => {
+  const { filtroDePensamento } = await import('../src/ia/provedores.js');
+  const passar = (...pedacos) => { const f = filtroDePensamento(); return pedacos.map((p) => f.empurrar(p)).join('') + f.fim(); };
+  assert.equal(passar('<think>vou consultar</think>Olá.'), 'Olá.');
+  assert.equal(passar('<thi', 'nk>segredo</th', 'ink>Resposta', ' final'), 'Resposta final');
+  assert.equal(passar('Antes <think>x</think>depois <think>y</think>fim'), 'Antes depois fim');
+  assert.equal(passar('a < b e x <', ' y'), 'a < b e x < y', 'sinal de menor comum não some');
+  assert.equal(passar('texto <think>nunca fecha'), 'texto ');
+  assert.equal(passar(''), '');
+});
+
+test('máscara: marcador sem colchetes partido entre pedaços e muitos nomes conhecidos', async () => {
+  const { criarMascara } = await import('../src/ia/mascara.js');
+  const m = criarMascara(true);
+  m.conhecer(Array.from({ length: 400 }, (_, i) => `Pessoa Fictícia Número ${i}`));
+  assert.equal(m.nomes().length, 300, 'teto de nomes');
+  m.conhecer(['Carla Fictícia Teste']);
+  assert.equal(m.nomes().length, 300);
+  const n = criarMascara(true);
+  n.conhecer(['Carla Fictícia Teste', null, 7, 'ab']);
+  assert.equal(n.ocultar('Falar com CARLA FICTÍCIA TESTE hoje'), 'Falar com [NOME_1] hoje');
+  const f = n.fluxo();
+  assert.equal([f.empurrar('A cliente NOME'), f.empurrar('_1 ligou. O NOME'), f.empurrar(' dela é esse.'), f.fim()].join(''), 'A cliente CARLA FICTÍCIA TESTE ligou. O NOME dela é esse.');
+  assert.equal(n.ocultar(''), '');
+  assert.equal(n.ocultar(null), '');
+});
+
+test('busca: curinga digitado vale como texto e termo de uma letra é recusado', async () => {
+  pedidos.length = 0;
+  roteiro = [chamar('clientes_buscar', { termo: '%' }), chamar('clientes_buscar', { termo: '%%' }), chamar('clientes_buscar', { termo: 'Joaquim' }), dizer('Pronto.')];
+  await perguntar(dono, { texto: 'procure clientes' });
+  const resultados = pedidos.at(-1).messages.filter((x) => x.role === 'tool').map((x) => JSON.parse(x.content));
+  assert.match(resultados[0].erro, /curto demais/);
+  assert.equal(resultados[1].total, 0, '"%%" não lista a carteira inteira');
+  assert.equal(resultados[2].total, 1);
+});
+
+test('aniversariantes: filtra no banco pela janela; 29/02 comemora em 28/02 fora de ano bissexto', async () => {
+  const { ferramenta } = await import('../src/ia/ferramentas.js');
+  const cl = await req('POST', '/api/clientes', { cookie: dono, corpo: { nome: 'Bissexta Fictícia Teste' } });
+  const id = cl.dados.cliente?.id ?? cl.dados.id;
+  assert.equal((await req('PUT', `/api/clientes/${id}/dados`, { cookie: dono, corpo: { data_nascimento: '1988-02-29' } })).status, 200);
+  assert.equal((await req('PUT', `/api/clientes/${clienteId}/dados`, { cookie: dono, corpo: { data_nascimento: '1970-03-02' } })).status, 200);
+  const sessao = (await req('GET', '/api/eu', { cookie: dono })).dados;
+  const contaId = sessao.conta?.id ?? sessao.usuario.conta_id;
+  const rodar = (agora, dias) => db.comConta(contaId, () => ferramenta('clientes_aniversariantes').executar({ dias }, { fuso: 'America/Sao_Paulo', agora: new Date(agora) }));
+  const em2027 = await rodar('2027-02-26T15:00:00Z', 5); // 2027 não tem 29/02
+  assert.deepEqual(em2027.dados.itens.map((i) => [i.nome, i.aniversario, i.em_dias, i.faz]), [['Bissexta Fictícia Teste', '28/02', 2, 39], ['Joaquim Fictício Teste', '02/03', 4, 57]]);
+  const em2028 = await rodar('2028-02-26T15:00:00Z', 3); // 2028 tem
+  assert.deepEqual(em2028.dados.itens.map((i) => [i.aniversario, i.em_dias, i.faz]), [['29/02', 3, 40]]);
+  assert.equal((await rodar('2027-06-01T15:00:00Z', 7)).dados.total, 0);
+});
+
+test('token de API não conversa com a IA nem confirma proposta; conversa com id fora da faixa é recusada sem erro interno', async () => {
+  const t = await req('POST', '/api/tokens', { cookie: dono, corpo: { nome: 'Escrita de teste', escopo: 'escrita', dias: 7 } });
+  assert.ok(t.dados?.token, JSON.stringify(t.dados));
+  const cab = { 'Content-Type': 'application/json', Authorization: `Bearer ${t.dados.token}` };
+  assert.equal((await fetch(`${base}/api/tarefas`, { headers: cab })).status, 200, 'o token vale para o resto');
+  assert.equal((await fetch(`${base}/api/ia/chat`, { method: 'POST', headers: cab, body: '{"texto":"oi"}' })).status, 403);
+  assert.equal((await fetch(`${base}/api/ia/propostas/1/confirmar`, { method: 'POST', headers: cab, body: '{}' })).status, 403);
+  assert.equal((await fetch(`${base}/api/ia/conversas`, { headers: cab })).status, 200, 'ler as próprias conversas segue permitido');
+  assert.equal((await perguntar(dono, { texto: 'oi', conversa_id: 99999999999 })).status, 400);
+  assert.equal((await perguntar(dono, { texto: 'oi', conversa_id: 1.5 })).status, 400);
+  assert.equal((await req('GET', '/api/ia/conversas/99999999999', { cookie: dono })).status, 404);
+  assert.equal((await req('POST', '/api/ia/propostas/99999999999/confirmar', { cookie: dono, corpo: {} })).status, 404);
+});
+
+test('duas perguntas ao mesmo tempo: a segunda é recusada e a vaga volta ao terminar, mesmo com erro', async () => {
+  const { _respostasEmAndamento } = await import('../src/ia/rotas-stream.js');
+  let soltar;
+  const espera = new Promise((ok) => { soltar = ok; });
+  const antes = ollama.listeners('request')[0];
+  ollama.removeAllListeners('request');
+  ollama.on('request', (q, res) => { q.resume(); q.on('end', async () => { await espera; res.writeHead(200); res.end(`${JSON.stringify({ message: { content: 'Demorei.' } })}\n${JSON.stringify({ done: true })}\n`); }); });
+  const primeira = perguntar(dono, { texto: 'pergunta lenta' });
+  await new Promise((ok) => setTimeout(ok, 300));
+  assert.equal(_respostasEmAndamento().pessoas, 1);
+  const segunda = await perguntar(dono, { texto: 'pergunta apressada' });
+  assert.equal(segunda.status, 409);
+  soltar();
+  assert.equal((await primeira).texto, 'Demorei.');
+  ollama.removeAllListeners('request');
+  ollama.on('request', antes);
+  assert.deepEqual(_respostasEmAndamento(), { pessoas: 0, escritorios: 0 });
+  roteiro = [{ status: 500, corpo: 'x' }];
+  await perguntar(dono, { texto: 'vai falhar' });
+  assert.deepEqual(_respostasEmAndamento(), { pessoas: 0, escritorios: 0 });
+});
+
+test('consultas do mesmo turno têm ids diferentes na tela, mesmo quando o provedor repete o id', async () => {
+  roteiro = [chamar('agenda_listar', {}), chamar('clientes_buscar', { termo: 'Joaquim' }), dizer('Feito.')];
+  const r = await perguntar(dono, { texto: 'agenda e depois o cliente' });
+  assert.deepEqual(r.de('ferramenta_inicio').map((e) => e.id), ['c1', 'c2']);
+  assert.deepEqual(r.de('ferramenta_fim').map((e) => [e.id, e.nome]), [['c1', 'agenda_listar'], ['c2', 'clientes_buscar']]);
+});
+
+test('o prompt apresenta o papel por extenso', async () => {
+  const { promptDoChat } = await import('../src/ia/prompt.js');
+  const p = promptDoChat({ u: { nome: 'Fulana', papel: 'estagiario' }, escritorio: 'X', hoje: '2026-12-14', ferramentas: [], habilidades: [], mascarado: false });
+  assert.match(p, /Fulana \(Estagiário\(a\)\)/);
+  assert.match(p, /segunda-feira, 14\/12\/2026/);
+});

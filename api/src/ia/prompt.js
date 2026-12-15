@@ -11,7 +11,7 @@ export function promptDoChat({ u, escritorio, hoje, ferramentas, habilidades, ma
   const podePropor = ferramentas.some((f) => f.proposta);
   return [
     `Você é o OpenJus IA, o assistente do escritório de advocacia${escritorio ? ` ${escritorio}` : ''}, dentro do sistema OpenJus.`,
-    `Hoje é ${semana}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a}. Quem conversa com você é ${mascarado ? 'uma pessoa da equipe' : u.nome} (${PAPEIS[u.papel]?.nome || u.papel}).`,
+    `Hoje é ${semana}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a}. Quem conversa com você é ${mascarado ? 'uma pessoa da equipe' : u.nome} (${PAPEIS[u.papel]?.rotulo || u.papel}).`,
     '',
     'COMO TRABALHAR',
     '- Responda em português do Brasil, direto ao ponto, sem enrolação e sem repetir a pergunta.',
