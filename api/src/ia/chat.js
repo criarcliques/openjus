@@ -102,7 +102,7 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
       mensagens.push({ papel: 'assistant', conteudo: bruto, chamadas: aceitas });
       for (const ch of aceitas) {
         if (sinal?.aborted) throw new ErroIa('cancelado', 'Resposta interrompida.');
-        const r = await executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora, emitir });
+        const r = await executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora, emitir, conversaId: conversa.id });
         partes.push(...r.partes);
         registro.push(r.registro);
         mensagens.push({ papel: 'tool', idChamada: ch.id, nomeFerramenta: ch.nome, conteudo: r.paraIa });
@@ -133,7 +133,7 @@ export async function executarTurno({ u, ctxProcessos, conversaId, texto, emitir
   return { conversaId: conversa.id, mensagemId, estado };
 }
 
-async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora, emitir }) {
+async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora, emitir, conversaId }) {
   const inicio = Date.now();
   const f = ferramenta(ch.nome);
   // a IA devolve marcadores nos argumentos ("[NOME_1]"): a consulta roda com o dado real
@@ -150,7 +150,7 @@ async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora,
 
   emitir('ferramenta_inicio', { id: ch.id, nome: f.nome, chip: f.chip(args) });
   let r;
-  try { r = await naConta(() => f.executar(args, { u, fuso, agora, nuvem })); } catch (e) {
+  try { r = await naConta(() => f.executar(args, { u, fuso, agora, nuvem, conversaId })); } catch (e) {
     console.error(`[ia] a consulta ${f.nome} falhou:`, e.message);
     r = { erro: 'A consulta falhou. Diga à pessoa que não foi possível consultar agora.' };
   }
@@ -159,8 +159,10 @@ async function executarFerramenta({ ch, u, naConta, mascara, nuvem, fuso, agora,
   mascara.conhecer(r.nomes);
   emitir('ferramenta_fim', { id: ch.id, nome: f.nome, estado, resumo, cartao: r.cartao?.itens?.length ? r.cartao : null }); // lista vazia não vira cartão
   if (r.habilidade) emitir('habilidade', r.habilidade);
+  if (r.proposta) emitir('proposta', r.proposta);
   return {
-    partes: [{ tipo: 'ferramenta', nome: f.nome, chip: f.chip(args), resumo, estado }, ...(r.habilidade ? [{ tipo: 'habilidade', ...r.habilidade }] : [])],
+    partes: [{ tipo: 'ferramenta', nome: f.nome, chip: f.chip(args), resumo, estado }, ...(r.habilidade ? [{ tipo: 'habilidade', ...r.habilidade }] : []),
+      ...(r.proposta ? [{ tipo: 'proposta', id: r.proposta.id }] : [])], // o conteúdo e o estado da proposta vêm de ia_propostas ao reabrir a conversa
     paraIa: r.erro ? JSON.stringify({ erro: r.erro }) : emTexto(mascara.ocultarValor(r.dados)),
     registro: { ferramenta: f.nome, argumentos: argumentosParaRegistro(args), resumo: String(resumo).slice(0, 500), estado, duracaoMs: Date.now() - inicio },
   };

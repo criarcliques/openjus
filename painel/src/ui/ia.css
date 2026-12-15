@@ -77,3 +77,19 @@ html.tema-escuro .ia-boas h2 em { color: var(--oj-amber); }
   .ia-palco { height: calc(100dvh - 330px); min-height: 420px; }
 }
 @media (prefers-reduced-motion: reduce) { .ia-chip svg, .ia-cursor::after { animation: none !important; } .ia-rolo { scroll-behavior: auto; } }
+
+/* proposta: a IA monta, a pessoa confirma */
+.ia-proposta { display: grid; gap: 10px; padding: 16px 18px; border-radius: 16px; background: var(--sl-interno); box-shadow: 0 0 0 1.5px var(--oj-amber); }
+.ia-proposta[data-estado='confirmada'] { box-shadow: 0 0 0 1px var(--sl-linha); }
+.ia-proposta[data-estado='descartada'], .ia-proposta[data-estado='expirada'] { box-shadow: 0 0 0 1px var(--sl-linha); opacity: 0.62; }
+.ia-proposta-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--oj-amber-texto); }
+html.tema-escuro .ia-proposta-topo { color: var(--oj-amber); }
+.ia-proposta-topo b { display: inline-flex; align-items: center; gap: 4px; color: var(--sl-ok); }
+.ia-proposta[data-estado='descartada'] .ia-proposta-topo b, .ia-proposta[data-estado='expirada'] .ia-proposta-topo b { color: var(--sl-suave); }
+.ia-proposta h5 { font-size: 16px; font-weight: 700; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.ia-proposta dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 16px; font-size: 13.5px; }
+.ia-proposta dt { color: var(--sl-suave); }
+.ia-proposta dd { overflow-wrap: anywhere; }
+.ia-proposta-aviso { font-size: 12.5px; line-height: 1.45; color: var(--sl-suave); padding: 8px 11px; border-radius: 10px; background: var(--k-campo); }
+.ia-proposta-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ia-proposta-acoes small { font-size: 12px; color: var(--sl-suave); }

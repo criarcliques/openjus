@@ -62,7 +62,7 @@ before(async () => {
   db.abrirBanco();
   const { migrar } = await import('../src/migrar.js');
   await migrar(path.join(AQUI, '..', 'migracoes'));
-  await migrar(path.join(AQUI, '..', 'migracoes')); // a 074 precisa ser idempotente
+  await migrar(path.join(AQUI, '..', 'migracoes')); // a 074 e a 077 precisam ser idempotentes
   const { criarServidor } = await import('../server.js');
   servidor = criarServidor();
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
@@ -407,4 +407,138 @@ test('habilidade com "quando usar" entra no chat e a IA carrega as instruções'
   assert.ok(!pedidos[0].messages[0].content.includes('Trate por senhor'), 'as instruções só chegam quando a IA carrega');
   assert.deepEqual(r.de('habilidade')[0], { id: h.dados.habilidade.id, titulo: 'Mensagem de cobrança' });
   assert.match(pedidos[1].messages.find((m) => m.role === 'tool').content, /Trate por senhor/);
+});
+
+// ---------------------------------------------------------------- propostas ----------------------------------------------------------------
+const chamar = (nome, args) => [{ message: { content: '', tool_calls: [{ function: { name: nome, arguments: args } }] } }, { done: true }];
+const dizer = (t) => [{ message: { content: t } }, { done: true }];
+const amanha = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
+test('instante local: data e hora do escritório viram o instante certo', async () => {
+  const { instanteLocal } = await import('../src/ia/ferramentas.js');
+  assert.equal(instanteLocal('2026-12-20', '14:30', 'America/Sao_Paulo'), '2026-12-20T17:30:00.000Z');
+  assert.equal(instanteLocal('2026-12-20', '14:30', 'America/Manaus'), '2026-12-20T18:30:00.000Z');
+  assert.equal(instanteLocal('2026-07-01', '09:00', 'America/New_York'), '2026-07-01T13:00:00.000Z');
+});
+
+let propostaTarefa, conversaProp;
+test('a IA propõe uma tarefa: aparece a proposta e NADA é criado até confirmar', async () => {
+  const antes = (await req('GET', '/api/tarefas', { cookie: dono })).dados.tarefas.length;
+  pedidos.length = 0;
+  roteiro = [chamar('tarefa_propor', { titulo: 'Protocolar a réplica', vencimento: amanha(), cliente_id: clienteId }), dizer('Montei a proposta. Confirme na tela.')];
+  const r = await perguntar(dono, { texto: 'Crie uma tarefa para protocolar a réplica amanhã' });
+  conversaProp = r.de('inicio')[0].conversa_id;
+  const p = r.de('proposta')[0];
+  assert.equal(p.tipo, 'tarefa');
+  assert.equal(p.estado, 'pendente');
+  assert.equal(p.titulo, 'Protocolar a réplica');
+  assert.ok(p.linhas.some((l) => l.rotulo === 'Cliente' && l.valor === 'Joaquim Fictício Teste'));
+  propostaTarefa = p.id;
+  assert.match(pedidos[0].messages[0].content, /NUNCA diga que foi criado/);
+  assert.match(pedidos[1].messages.find((m) => m.role === 'tool').content, /NADA foi criado ainda/);
+  assert.equal((await req('GET', '/api/tarefas', { cookie: dono })).dados.tarefas.length, antes, 'propor não cria');
+  const c = await req('GET', `/api/ia/conversas/${conversaProp}`, { cookie: dono });
+  assert.deepEqual(c.dados.mensagens[1].partes.find((x) => x.tipo === 'proposta'), { tipo: 'proposta', id: p.id });
+  assert.equal(c.dados.propostas[0].estado, 'pendente');
+});
+
+test('confirmar cria pela rota de sempre; proposta de outra pessoa não existe; dois cliques não criam duas', async () => {
+  assert.equal((await req('POST', `/api/ia/propostas/${propostaTarefa}/confirmar`, { cookie: outro, corpo: {} })).status, 404);
+  assert.equal((await req('POST', `/api/ia/propostas/${propostaTarefa}/descartar`, { cookie: outro, corpo: {} })).status, 404);
+  const [a, b] = await Promise.all([req('POST', `/api/ia/propostas/${propostaTarefa}/confirmar`, { cookie: dono, corpo: {} }), req('POST', `/api/ia/propostas/${propostaTarefa}/confirmar`, { cookie: dono, corpo: {} })]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  const ok = a.status === 200 ? a : b;
+  assert.equal(ok.dados.proposta.estado, 'confirmada');
+  const tarefas = (await req('GET', '/api/tarefas', { cookie: dono })).dados.tarefas.filter((t) => t.titulo === 'Protocolar a réplica');
+  assert.equal(tarefas.length, 1);
+  assert.equal(tarefas[0].id, ok.dados.proposta.criado_id);
+  assert.equal(tarefas[0].cliente_id, clienteId);
+  assert.equal(String(tarefas[0].vencimento).slice(0, 10), amanha());
+  await pglite.exec('RESET ROLE');
+  const aud = (await pglite.query(`SELECT entidade, entidade_id, depois FROM auditoria WHERE acao = 'ia_proposta_confirmada'`)).rows;
+  await pglite.exec('SET ROLE rito_app');
+  assert.equal(aud.length, 1);
+  assert.equal(aud[0].entidade, 'tarefa');
+  assert.ok(!JSON.stringify(aud[0].depois).includes('réplica'), 'a auditoria guarda os campos, não o conteúdo');
+});
+
+test('descartar não cria; proposta descartada não confirma', async () => {
+  roteiro = [chamar('tarefa_propor', { titulo: 'Tarefa que não quero' }), dizer('Proposta na tela.')];
+  const r = await perguntar(dono, { texto: 'crie uma tarefa qualquer', conversa_id: conversaProp });
+  const id = r.de('proposta')[0].id;
+  assert.equal((await req('POST', `/api/ia/propostas/${id}/descartar`, { cookie: dono, corpo: {} })).dados.proposta.estado, 'descartada');
+  assert.equal((await req('POST', `/api/ia/propostas/${id}/confirmar`, { cookie: dono, corpo: {} })).status, 409);
+  assert.ok(!(await req('GET', '/api/tarefas', { cookie: dono })).dados.tarefas.some((t) => t.titulo === 'Tarefa que não quero'));
+});
+
+test('compromisso: data passada é recusada na proposta; a válida vira compromisso na hora local', async () => {
+  pedidos.length = 0;
+  roteiro = [chamar('compromisso_propor', { cliente_id: clienteId, data: '2020-01-10', hora: '10:00' }), chamar('compromisso_propor', { cliente_id: clienteId, data: amanha(), hora: '15:30', tipo: 'audiencia', local: 'Fórum Fictício' }), dizer('Proposta na tela.')];
+  const r = await perguntar(dono, { texto: 'marque audiência com o Joaquim amanhã 15h30', conversa_id: conversaProp });
+  assert.match(pedidos[1].messages.filter((m) => m.role === 'tool').at(-1).content, /já passaram/);
+  const p = r.de('proposta')[0];
+  assert.equal(r.de('proposta').length, 1);
+  assert.match(p.aviso, /lembrete automático/);
+  assert.ok(p.linhas.some((l) => l.rotulo === 'Quando' && l.valor.endsWith('às 15:30')));
+  const ok = await req('POST', `/api/ia/propostas/${p.id}/confirmar`, { cookie: dono, corpo: {} });
+  assert.equal(ok.status, 200, JSON.stringify(ok.dados));
+  const { instanteLocal } = await import('../src/ia/ferramentas.js');
+  const fuso = (await req('GET', '/api/ajustes', { cookie: dono })).dados.fuso || 'America/Sao_Paulo';
+  await pglite.exec('RESET ROLE');
+  const comp = (await pglite.query('SELECT tipo, inicio, local, cliente_id FROM compromissos WHERE id = $1', [ok.dados.proposta.criado_id])).rows[0];
+  await pglite.exec('SET ROLE rito_app');
+  assert.equal(comp.tipo, 'audiencia');
+  assert.equal(new Date(comp.inicio).toISOString(), instanteLocal(amanha(), '15:30', fuso));
+});
+
+test('prazo: o sistema calcula o vencimento ao confirmar; estagiário e secretaria não recebem a ferramenta', async () => {
+  roteiro = [chamar('prazo_propor', { descricao: 'Contestação', inicio: '2027-03-01', dias: 15 }), dizer('Proposta na tela.')];
+  const r = await perguntar(dono, { texto: 'registre prazo de contestação, 15 dias úteis a partir de 01/03/2027', conversa_id: conversaProp });
+  const p = r.de('proposta')[0];
+  assert.match(p.linhas[0].valor, /15 dias úteis a partir de 01\/03\/2027/);
+  assert.match(p.aviso, /responsabilidade pelo prazo é do advogado/);
+  const ok = await req('POST', `/api/ia/propostas/${p.id}/confirmar`, { cookie: dono, corpo: {} });
+  assert.equal(ok.status, 200, JSON.stringify(ok.dados));
+  const prazo = (await req('GET', '/api/prazos', { cookie: dono })).dados.prazos.find((z) => z.id === ok.dados.proposta.criado_id);
+  assert.equal(prazo.descricao, 'Contestação');
+  assert.ok(String(prazo.vencimento).slice(0, 10) >= '2027-03-19', `vencimento calculado pelo sistema: ${prazo.vencimento}`);
+
+  const est = await req('POST', '/api/equipe', { cookie: dono, corpo: { nome: 'Pessoa estagiária', email: 'est-ia@exemplo.test', papel: 'estagiario' } });
+  const E = (await req('POST', '/api/auth/entrar', { corpo: { email: 'est-ia@exemplo.test', senha: est.dados.senha_provisoria } })).cookie;
+  for (const cookie of [E, secretaria]) {
+    pedidos.length = 0;
+    roteiro = [chamar('prazo_propor', { descricao: 'Recurso', vencimento: '2027-04-01' }), dizer('Não posso.')];
+    const x = await perguntar(cookie, { texto: 'registre um prazo' });
+    const nomes = pedidos[0].tools.map((t) => t.function.name);
+    assert.ok(!nomes.includes('prazo_propor') && nomes.includes('tarefa_propor'), nomes.join());
+    assert.equal(x.de('proposta').length, 0);
+  }
+});
+
+test('se a criação falha na confirmação, a proposta continua pendente e nada fica pela metade', async () => {
+  const cl = await req('POST', '/api/clientes', { cookie: dono, corpo: { nome: 'Cliente Passageiro Fictício' } });
+  const idCl = cl.dados.cliente?.id ?? cl.dados.id;
+  roteiro = [chamar('tarefa_propor', { titulo: 'Tarefa do passageiro', cliente_id: idCl }), dizer('Proposta na tela.')];
+  const r = await perguntar(dono, { texto: 'crie tarefa para o cliente passageiro', conversa_id: conversaProp });
+  const id = r.de('proposta')[0].id;
+  await pglite.exec('RESET ROLE');
+  await pglite.query('DELETE FROM clientes WHERE id = $1', [idCl]);
+  await pglite.exec('SET ROLE rito_app');
+  const falhou = await req('POST', `/api/ia/propostas/${id}/confirmar`, { cookie: dono, corpo: {} });
+  assert.equal(falhou.status, 400);
+  assert.match(falhou.dados.erro, /Cliente não encontrado/);
+  const c = await req('GET', `/api/ia/conversas/${conversaProp}`, { cookie: dono });
+  assert.equal(c.dados.propostas.find((x) => x.id === id).estado, 'pendente');
+  assert.ok(!(await req('GET', '/api/tarefas', { cookie: dono })).dados.tarefas.some((t) => t.titulo === 'Tarefa do passageiro'));
+});
+
+test('proposta vence em 24 horas', async () => {
+  roteiro = [chamar('tarefa_propor', { titulo: 'Tarefa velha' }), dizer('Proposta na tela.')];
+  const id = (await perguntar(dono, { texto: 'crie a tarefa velha', conversa_id: conversaProp })).de('proposta')[0].id;
+  await pglite.exec('RESET ROLE');
+  await pglite.query(`UPDATE ia_propostas SET criado_em = now() - interval '25 hours' WHERE id = $1`, [id]);
+  await pglite.exec('SET ROLE rito_app');
+  const r = await req('POST', `/api/ia/propostas/${id}/confirmar`, { cookie: dono, corpo: {} });
+  assert.equal(r.status, 409);
+  assert.match(r.dados.erro, /venceu/);
 });

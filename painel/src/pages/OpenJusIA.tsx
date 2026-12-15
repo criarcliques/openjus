@@ -1,11 +1,12 @@
 // OPENJUS IA — o assistente do escritório. A pessoa pergunta em português; a IA consulta agenda, prazos, publicações,
 // processos, clientes, assinaturas e honorários (só o que quem pergunta pode ver) e responde em fluxo. Só consulta: não
-// altera nada nem envia mensagem a ninguém.
+// cria nada sozinha: monta a proposta (tarefa, compromisso, prazo) e a pessoa confirma. Não envia mensagem a ninguém.
 import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { AlertTriangle, ArrowUp, Check, Copy, Loader2, Lock, Plus, Square, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { ErroApi, type SessaoRito } from '../lib/api';
 import { iaApi, type ConversaIa, type EstadoIa, type ParteIa } from '../lib/api-ia';
-import { transmitir, type CartaoIa } from '../lib/ia/stream';
+import { transmitir, type CartaoIa, type PropostaIa } from '../lib/ia/stream';
+import { consumirPergunta, EVENTO_PERGUNTA } from '../lib/voz/ponte';
 import { Botao, Pagina, Topo, Vazio } from '../ui/kit';
 import { OjIa } from '../ui/icones';
 import '../ui/ia.css';
@@ -80,11 +81,49 @@ function Cartao({ cartao }: { cartao: CartaoIa }) {
   );
 }
 
+const NOME_PROPOSTA: Record<PropostaIa['tipo'], string> = { tarefa: 'Tarefa', compromisso: 'Compromisso', prazo: 'Prazo' };
+const DESTINO_PROPOSTA: Record<PropostaIa['tipo'], string> = { tarefa: 'agenda', compromisso: 'agenda', prazo: 'prazos' };
+
+/** A IA propõe; só o clique em Confirmar cria. */
+function Proposta({ proposta, onDecidida }: { proposta: PropostaIa; onDecidida: (p: PropostaIa) => void }) {
+  const [ocupado, setOcupado] = useState<'confirmar' | 'descartar' | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const decidir = async (acao: 'confirmar' | 'descartar') => {
+    setOcupado(acao); setErro(null);
+    try { onDecidida({ ...proposta, ...(await iaApi.decidirProposta(proposta.id, acao)).proposta }); } catch (e) { setErro(msg(e, 'Não foi possível concluir.')); } finally { setOcupado(null); }
+  };
+  return (
+    <div className="ia-proposta" data-estado={proposta.estado}>
+      <div className="ia-proposta-topo"><span>Proposta de {NOME_PROPOSTA[proposta.tipo].toLowerCase()}</span>
+        {proposta.estado === 'confirmada' && <b><Check className="w-3.5 h-3.5" /> Criado</b>}
+        {proposta.estado === 'descartada' && <b>Descartada</b>}
+        {proposta.estado === 'expirada' && <b>Venceu</b>}
+      </div>
+      <h5>{proposta.titulo}</h5>
+      <dl>{proposta.linhas.map((l, i) => <Fragment key={i}><dt>{l.rotulo}</dt><dd>{l.valor}</dd></Fragment>)}</dl>
+      {proposta.aviso && proposta.estado === 'pendente' && <p className="ia-proposta-aviso">{proposta.aviso}</p>}
+      {erro && <div className="ia-erro"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span>{erro}</span></div>}
+      {proposta.estado === 'pendente' && (
+        <div className="ia-proposta-acoes">
+          <Botao escuro icone={Check} disabled={!!ocupado} onClick={() => void decidir('confirmar')}>{ocupado === 'confirmar' ? 'Criando…' : `Confirmar e criar`}</Botao>
+          <Botao disabled={!!ocupado} onClick={() => void decidir('descartar')}>Descartar</Botao>
+          <small>Nada é criado antes de você confirmar.</small>
+        </div>
+      )}
+      {proposta.estado === 'confirmada' && (
+        <div className="ia-proposta-acoes"><Botao onClick={() => window.dispatchEvent(new CustomEvent('rito:ir', { detail: DESTINO_PROPOSTA[proposta.tipo] }))}>Abrir em {proposta.tipo === 'prazo' ? 'Prazos' : 'Agenda'}</Botao></div>
+      )}
+    </div>
+  );
+}
+
 export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
   const [estado, setEstado] = useState<EstadoIa | null>(null);
   const [conversas, setConversas] = useState<ConversaIa[]>([]);
   const [conversaId, setConversaId] = useState<number | null>(null);
   const [falas, setFalas] = useState<Fala[]>([]);
+  const [propostas, setPropostas] = useState<Record<number, PropostaIa>>({});
+  const guardarProposta = (p: PropostaIa) => setPropostas((ps) => ({ ...ps, [p.id]: p }));
   const [texto, setTexto] = useState('');
   const [respondendo, setRespondendo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -109,6 +148,7 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
       const r = await iaApi.conversa(id);
       setConversaId(id);
       setFalas(r.mensagens.map((m) => ({ chave: novaChave(), id: m.id, papel: m.papel, texto: m.conteudo, partes: m.partes || [], cartoes: [], estado: m.estado, erro: m.erro, nota: m.nota })));
+      setPropostas(Object.fromEntries((r.propostas || []).map((p) => [p.id, p])));
       setAviso(null);
       grudado.current = true;
     } catch (e) { setAviso(msg(e, 'Não foi possível abrir a conversa.')); }
@@ -142,6 +182,7 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
         else if (e.evento === 'ferramenta_fim') mudar((f) => ({ ...f,
           partes: f.partes.map((p) => (p.tipo === 'ferramenta' && p.nome === e.dados.id ? { ...p, resumo: e.dados.resumo, estado: e.dados.estado } : p)),
           cartoes: e.dados.cartao ? [...f.cartoes, e.dados.cartao] : f.cartoes }));
+        else if (e.evento === 'proposta') { guardarProposta(e.dados); mudar((f) => ({ ...f, partes: [...f.partes, { tipo: 'proposta', id: e.dados.id }] })); }
         else if (e.evento === 'habilidade') mudar((f) => ({ ...f, partes: [...f.partes, { tipo: 'habilidade', id: e.dados.id, titulo: e.dados.titulo }] }));
         else if (e.evento === 'erro') mudar((f) => ({ ...f, estado: 'erro', erro: e.dados.mensagem }));
         else if (e.evento === 'fim') { terminou = true; mudar((f) => ({ ...f, id: e.dados.mensagem_id, estado: f.estado === 'erro' ? 'erro' : e.dados.estado })); }
@@ -156,6 +197,15 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
       campo.current?.focus();
     }
   };
+  // pergunta que veio da bolinha de voz: envia ao abrir a tela, ou na hora se a tela já está aberta
+  const enviarRef = useRef(enviar);
+  enviarRef.current = enviar;
+  useEffect(() => {
+    const receber = () => { const t = consumirPergunta(); if (t) void enviarRef.current(t); };
+    receber();
+    window.addEventListener(EVENTO_PERGUNTA, receber);
+    return () => window.removeEventListener(EVENTO_PERGUNTA, receber);
+  }, []);
   const aoTeclar = (e: KeyboardEvent<HTMLTextAreaElement>) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(texto); } };
   const avaliar = async (f: Fala, nota: -1 | 1) => {
     if (!f.id) return;
@@ -171,7 +221,7 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
 
   return (
     <Pagina>
-      <Topo titulo="OpenJus IA" sub="Pergunte em português. A IA consulta o que você pode ver no escritório e responde. Ela só consulta: não altera nada nem envia mensagem a ninguém."
+      <Topo titulo="OpenJus IA" sub="Pergunte em português. A IA consulta o que você pode ver no escritório e responde. Para criar tarefa, compromisso ou prazo, ela monta a proposta e você confirma. Ela não envia mensagem a ninguém."
         acoes={<Botao icone={Plus} onClick={nova} disabled={respondendo}>Nova conversa</Botao>} />
       {semIa ? (
         <Vazio icone={OjIa} titulo="A IA do escritório ainda não está ligada">
@@ -216,9 +266,9 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
                 <div className="ia-fio" aria-live="polite">
                   {falas.map((f) => (f.papel === 'usuario' ? <div key={f.chave} className="ia-eu">{f.texto}</div> : (
                     <div key={f.chave} className="ia-ela">
-                      {f.partes.length > 0 && (
+                      {f.partes.some((p) => p.tipo !== 'proposta') && (
                         <div className="ia-chips">
-                          {f.partes.map((p, i) => (p.tipo === 'habilidade'
+                          {f.partes.map((p, i) => (p.tipo === 'proposta' ? null : p.tipo === 'habilidade'
                             ? <span key={i} className="ia-chip" data-tipo="habilidade">Seguindo a habilidade <b>{p.titulo}</b></span>
                             : <span key={i} className="ia-chip" data-estado={p.estado} title={p.resumo}>
                               {p.estado === 'andando' ? <Loader2 className="w-3 h-3" /> : p.estado === 'erro' ? <X className="w-3 h-3" /> : <Check className="w-3 h-3" />}
@@ -228,6 +278,7 @@ export function PaginaOpenJusIA({ sessao }: { sessao: SessaoRito }) {
                       )}
                       {f.cartoes.map((c, i) => <Cartao key={i} cartao={c} />)}
                       {(f.texto || f.estado === 'andando') && <div className={`ia-texto${f.estado === 'andando' ? ' ia-cursor' : ''}`}>{f.texto ? <Markdown texto={f.texto} /> : f.partes.length === 0 ? <p style={{ color: 'var(--sl-suave)' }}>Pensando</p> : null}</div>}
+                      {f.partes.map((p) => (p.tipo === 'proposta' && propostas[p.id] ? <Proposta key={p.id} proposta={propostas[p.id]} onDecidida={guardarProposta} /> : null))}
                       {f.estado === 'erro' && <div className="ia-erro"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span>{f.erro || 'Não foi possível responder.'}</span></div>}
                       {f.estado === 'cancelada' && <p className="ia-pe">Resposta interrompida.</p>}
                       {f.estado === 'ok' && f.texto && (
