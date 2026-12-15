@@ -4,16 +4,23 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, KeyRound, UserRound } from 'lucide-react';
 import { authApi, ErroApi, type SessaoRito } from '../lib/api';
+import { EntrarOpenJus } from './EntrarOpenJus';
 
 interface Props {
   onAutenticado: (sessao: SessaoRito) => void;
 }
 
 export function TelaAuth({ onAutenticado }: Props) {
-  const [estado, setEstado] = useState<{ primeira_conta: boolean } | null>(null);
+  const [estado, setEstado] = useState<{ primeira_conta: boolean; recuperar_por_email?: boolean } | null>(null);
   useEffect(() => {
     authApi.estado().then(setEstado).catch(() => setEstado({ primeira_conta: false }));
   }, []);
+
+  useEffect(() => {
+    if (estado && !estado.primeira_conta && window.location.pathname === '/') window.history.replaceState(null, '', '/login');
+  }, [estado]);
+
+  if (estado && !estado.primeira_conta) return <EntrarOpenJus onAutenticado={onAutenticado} hasRecuperacaoPorEmail={!!estado.recuperar_por_email} />;
 
   return (
     <div className="k-auth sl-palco k-pagina">

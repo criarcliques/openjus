@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import { banco, bancoAberto, query, linha, linhas, transacao } from './db.js';
 import { falha, texto, opcao, inteiro, verificarSetupTokenCadastro } from './http.js';
+import { emailConfigurado, enviarEmail } from './email.js';
 
 export const PAPEIS = {
   dono: { rotulo: 'Advogado(a) responsável', juridico: true, advogado: true, admin: true },
@@ -185,10 +186,76 @@ function validarFoto(valor) {
 }
 
 // ---------- rotas sem login: /api/auth/* ----------
+const escaparHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+async function enviarEmailRecuperacao(u, token) {
+  const base = String(process.env.RITO_URL_PUBLICA || '').replace(/\/+$/, '');
+  if (!base) throw new Error('Defina RITO_URL_PUBLICA para montar o link de recuperação.');
+  // o token vai depois do # : não aparece nos logs do servidor nem no Referer
+  const link = `${base}/redefinir-senha#${token}`;
+  const primeiroNome = String(u.nome || '').trim().split(/\s+/)[0] || 'Olá';
+  await enviarEmail({
+    para: u.email,
+    assunto: 'Redefinir sua senha · OpenJus',
+    texto: `${primeiroNome}, recebemos um pedido para redefinir a sua senha do OpenJus.\n\n`
+      + `Abra este link para criar uma senha nova (vale por 1 hora e só pode ser usado uma vez):\n${link}\n\n`
+      + 'Se não foi você, ignore este e-mail: a sua senha atual continua valendo.',
+    html: `<div style="font-family:Segoe UI,Arial,sans-serif;color:#171c23;max-width:520px;margin:auto;padding:24px">`
+      + `<h2 style="font-weight:600;letter-spacing:-.03em">Redefinir sua senha<span style="color:#f5ad28">.</span></h2>`
+      + `<p style="color:#5c6570;line-height:1.55">${escaparHtml(primeiroNome)}, recebemos um pedido para redefinir a sua senha do OpenJus.</p>`
+      + `<p style="margin:28px 0"><a href="${escaparHtml(link)}" style="background:#f5ad28;color:#171c23;text-decoration:none;font-weight:700;padding:14px 22px;border-radius:10px;display:inline-block">Criar senha nova</a></p>`
+      + `<p style="color:#5c6570;font-size:14px;line-height:1.55">O link vale por 1 hora e só pode ser usado uma vez. Se não foi você, ignore este e-mail: a sua senha atual continua valendo.</p>`
+      + `</div>`,
+  });
+}
 export async function rotasAuth(req, res, caminho, corpo) {
   // o painel pergunta antes de mostrar o login: instalação sem escritório abre o passo a passo da primeira conta
   if (caminho === '/api/auth/estado' && req.method === 'GET') {
-    return [200, { primeira_conta: !(await existeEscritorio()), cadastro: await cadastroLiberado() }];
+    return [200, { primeira_conta: !(await existeEscritorio()), cadastro: await cadastroLiberado(), recuperar_por_email: emailConfigurado() }];
+  }
+
+  // Esqueci minha senha: responde sempre igual (não revela quem tem conta) e manda o link só se a conta existir.
+  if (caminho === '/api/auth/recuperar' && req.method === 'POST') {
+    if (!emailConfigurado()) falha(503, 'A recuperação por e-mail não está configurada. Fale com o responsável pelo escritório.');
+    const mail = limparEmail(corpo.email).slice(0, 254);
+    if (excedeu(`recuperar-ip:${ipDe(req)}`, 10, 15) || excedeu(`recuperar-email:${mail}`, 3, 60)) {
+      falha(429, 'Muitas solicitações. Espere alguns minutos e tente de novo.');
+    }
+    const u = mail ? (await banco().query(`SELECT u.id, u.nome, u.email FROM usuarios u JOIN contas c ON c.id = u.conta_id
+      WHERE lower(u.email) = $1 AND u.ativo AND c.ativo`, [mail])).rows[0] : null;
+    if (u) {
+      const token = crypto.randomBytes(32).toString('base64url');
+      await banco().query('DELETE FROM recuperacoes_senha WHERE usuario_id = $1 OR expira_em < LOCALTIMESTAMP(0)', [u.id]);
+      await banco().query(`INSERT INTO recuperacoes_senha (id, usuario_id, expira_em, ip)
+        VALUES ($1, $2, LOCALTIMESTAMP(0) + interval '1 hour', $3)`, [sha(token), u.id, ipDe(req).slice(0, 60)]);
+      // envio em segundo plano: a resposta demora o mesmo com ou sem conta
+      enviarEmailRecuperacao(u, token).catch((e) => console.error('[auth] e-mail de recuperação falhou:', e.message));
+    }
+    return [200, { ok: true }];
+  }
+
+  // Link do e-mail: troca a senha, gasta o link e derruba todas as sessões da pessoa.
+  if (caminho === '/api/auth/redefinir' && req.method === 'POST') {
+    if (excedeu(`redefinir-ip:${ipDe(req)}`, 20, 15)) falha(429, 'Muitas tentativas. Espere alguns minutos e tente de novo.');
+    const token = typeof corpo.token === 'string' && /^[A-Za-z0-9_-]{20,100}$/.test(corpo.token) ? corpo.token : null;
+    const senha = validarSenha(corpo.senha);
+    const invalido = 'Este link de recuperação é inválido ou expirou. Peça um novo.';
+    if (!token) falha(400, invalido);
+    const hash = await hashSenha(senha);
+    const cliente = await banco().connect();
+    try {
+      await cliente.query('BEGIN');
+      const r = (await cliente.query(`UPDATE recuperacoes_senha SET usado_em = LOCALTIMESTAMP(0)
+        WHERE id = $1 AND usado_em IS NULL AND expira_em > LOCALTIMESTAMP(0) RETURNING usuario_id`, [sha(token)])).rows[0];
+      if (!r) falha(400, invalido);
+      const ok = await cliente.query(`UPDATE usuarios u SET senha_hash = $2 FROM contas c
+        WHERE u.id = $1 AND c.id = u.conta_id AND u.ativo AND c.ativo`, [r.usuario_id, hash]);
+      if (!ok.rowCount) falha(400, invalido);
+      await cliente.query('DELETE FROM sessoes WHERE usuario_id = $1', [r.usuario_id]);
+      await cliente.query('DELETE FROM recuperacoes_senha WHERE usuario_id = $1', [r.usuario_id]);
+      await cliente.query('COMMIT');
+    } catch (e) { await cliente.query('ROLLBACK').catch(() => {}); throw e; } finally { cliente.release(); }
+    return [200, { ok: true }];
   }
 
   if (caminho === '/api/auth/cadastro' && req.method === 'POST') {

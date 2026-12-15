@@ -2060,7 +2060,7 @@ test('padrões seguros: cadastro fechado em produção, cookie Secure fora de lo
     process.env.NODE_ENV = 'production';
     assert.equal(await cadastroLiberado(), false, 'produção com escritórios já cadastrados: fechado');
     const est = await sessao()('GET', '/api/auth/estado');
-    assert.deepEqual(est.corpo, { primeira_conta: false, cadastro: false });
+    assert.deepEqual(est.corpo, { primeira_conta: false, cadastro: false, recuperar_por_email: false });
     const r = await sessao()('POST', '/api/auth/cadastro', { escritorio: 'Intruso', nome: 'X', email: 'x@exemplo.test', senha: 'senha12345' });
     assert.equal(r.status, 403);
     process.env.CADASTRO_ABERTO = '1';

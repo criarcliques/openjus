@@ -271,7 +271,7 @@ test('cadastro fechado depois da primeira conta: ninguém cria escritório por f
   try {
     const r = await cru('POST', '/api/auth/cadastro', { headers: { 'Content-Type': 'application/json' }, corpo: JSON.stringify({ escritorio: 'Pirata', nome: 'P', email: 'p@ataque.test', senha: 'SenhaForte123' }) });
     assert.equal(r.status, 403);
-    assert.deepEqual((await cru('GET', '/api/auth/estado')).corpo, { primeira_conta: false, cadastro: false });
+    assert.deepEqual((await cru('GET', '/api/auth/estado')).corpo, { primeira_conta: false, cadastro: false, recuperar_por_email: false });
   } finally {
     process.env.CADASTRO_ABERTO = antes;
   }
