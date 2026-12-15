@@ -715,3 +715,13 @@ html.tema-escuro .oj-nota-mencao { background: rgba(245, 173, 40, 0.2); color: v
 .oj-assist-resposta > p:first-child { font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .oj-assist-rodape { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; line-height: 1.45; padding-top: 10px; border-top: 1px solid var(--sl-linha); }
 .oj-assist-rodape > span:first-child { flex: 1 1 260px; }
+
+/* ---------- anexos da tarefa ---------- */
+.oj-anexos { display: grid; gap: 6px; }
+.oj-anexos-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--sl-suave); }
+.oj-anexos-cab > span { display: inline-flex; align-items: center; gap: 6px; }
+.oj-anexo { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px; background: var(--k-campo); }
+.oj-anexo a { flex: 1; min-width: 0; display: grid; }
+.oj-anexo a b { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oj-anexo a small { font-size: 12px; color: var(--sl-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oj-anexo a:hover b { text-decoration: underline; text-decoration-color: var(--oj-amber); text-underline-offset: 3px; }

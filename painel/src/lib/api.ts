@@ -404,6 +404,12 @@ export interface DocumentoArquivo {
   observacoes: string | null;
   criado_em: string;
   criado_por_nome?: string | null;
+  /** anexo de tarefa e versão do arquivo (a lista traz só a versão atual; o histórico traz todas) */
+  tarefa_id?: number | null;
+  tarefa_titulo?: string | null;
+  versao?: number;
+  atual?: boolean;
+  raiz_id?: number;
 }
 
 export interface RegistroAuditoria {
@@ -788,9 +794,13 @@ export const arquivosApi = {
     api<{ documentos: DocumentoArquivo[] }>(
       `/api/documentos${clienteId ? `?cliente=${clienteId}` : ''}`,
     ),
+  daTarefa: (tarefaId: number) => api<{ documentos: DocumentoArquivo[] }>(`/api/documentos?tarefa=${tarefaId}`),
+  historico: (id: number) => api<{ documentos: DocumentoArquivo[] }>(`/api/documentos?historico=${id}`),
   enviar: (dados: {
     cliente_id?: number;
     processo_id?: number;
+    tarefa_id?: number;
+    versao_de_id?: number;
     documento_pai_id?: number;
     titulo: string;
     nome_arquivo: string;

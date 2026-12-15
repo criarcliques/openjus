@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'Anexos nas tarefas e versões dos arquivos',
+    resumo: 'Anexe arquivos na tarefa (eles também vão para a pasta do cliente) e envie novas versões sem perder as anteriores.',
+    tela: 'documentos',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Assistente do processo e Habilidades',
     resumo: 'Na página do processo, a IA resume, lista os próximos passos, escreve ao cliente e rascunha a petição, do jeito que o escritório ensinou.',
     tela: 'habilidades',

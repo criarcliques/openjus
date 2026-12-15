@@ -1,3 +1,5 @@
+import { History } from 'lucide-react';
+import { HistoricoVersoes, NovaVersao } from '../components/Anexos';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
@@ -61,6 +63,7 @@ export function PaginaDocumentos() {
   // Modal upload / adendo
   const [modalUpload, setModalUpload] = useState(false);
   const [paiAdendo, setPaiAdendo] = useState<DocumentoArquivo | null>(null);
+  const [historico, setHistorico] = useState<DocumentoArquivo | null>(null);
   const [tituloArq, setTituloArq] = useState('');
   const [clienteArq, setClienteArq] = useState('');
   const [processoArq, setProcessoArq] = useState('');
@@ -206,20 +209,22 @@ export function PaginaDocumentos() {
         </span>
         <span className="min-w-0">
           <b className="truncate block">{orig.titulo}</b>
-          <small className="truncate block">{orig.assinado ? 'Assinado · ' : ''}{orig.nome_arquivo} · {formatarTamanho(orig.tamanho_bytes)}{adendos.length ? ` · ${adendos.length} adendo${adendos.length > 1 ? 's' : ''}` : ''}</small>
+          <small className="truncate block">{orig.assinado ? 'Assinado · ' : ''}{orig.nome_arquivo} · {formatarTamanho(orig.tamanho_bytes)}{adendos.length ? ` · ${adendos.length} adendo${adendos.length > 1 ? 's' : ''}` : ''}{(orig.versao || 1) > 1 ? ` · versão ${orig.versao}` : ''}</small>
         </span>
       </button>
     ) },
     { id: 'cli', titulo: 'Cliente e processo', ordem: (l) => (l.orig.cliente_nome || '').toLowerCase(), celula: ({ orig }) => (
       <span className="k-celula-nome">
         <Avatar nome={orig.cliente_nome || '?'} tamanho={26} />
-        <span className="min-w-0"><span className="truncate block max-w-[220px]">{orig.cliente_nome || 'Sem cliente'}</span><small className="k-mono k-suave block">{orig.numero_cnj || 'sem processo'}</small></span>
+        <span className="min-w-0"><span className="truncate block max-w-[220px]">{orig.cliente_nome || 'Sem cliente'}</span><small className="k-mono k-suave block">{orig.numero_cnj || 'sem processo'}</small>{orig.tarefa_titulo && <small className="k-suave block truncate max-w-[220px]" title={orig.tarefa_titulo}>Tarefa: {orig.tarefa_titulo}</small>}</span>
       </span>
     ) },
     { id: 'data', titulo: 'Data', classe: 'k-num', ordem: (l) => l.orig.criado_em, celula: ({ orig }) => <span className="k-suave">{formatarDataCurta(orig.criado_em)}</span> },
     { id: 'acao', titulo: '', classe: 'k-acao', celula: ({ orig }) => (
       <div className="flex gap-1.5 justify-end">
         <button type="button" className="sl-btn-escuro sl-btn-mini" onClick={() => setVendo(orig)}><Eye className="w-3.5 h-3.5" /> Ver</button>
+        {!orig.assinado && <NovaVersao doc={orig} onEnviado={async () => { setAviso('Nova versão salva. A anterior ficou no histórico.'); await carregar(); }} onErro={setErro} />}
+        {(orig.versao || 1) > 1 && <button type="button" className="sl-icone-btn k-icone-borda" title="Histórico de versões" aria-label="Histórico de versões" onClick={() => setHistorico(orig)}><History className="w-3.5 h-3.5" /></button>}
         <button type="button" className="sl-icone-btn k-icone-borda" title="Anexar adendo" aria-label="Anexar adendo" onClick={() => abrirUpload(orig)}><GitBranchPlus className="w-3.5 h-3.5" /></button>
         <a className="sl-icone-btn k-icone-borda" title="Baixar" aria-label="Baixar" href={arquivosApi.urlDownload(orig.id)}><Download className="w-3.5 h-3.5" /></a>
       </div>
@@ -291,6 +296,7 @@ export function PaginaDocumentos() {
 
       {vendo && <VerDocumento doc={vendo} onFechar={() => setVendo(null)} />}
 
+      {historico && <HistoricoVersoes doc={historico} onFechar={() => setHistorico(null)} />}
       {/* Modal: Upload ou Adendo */}
       {modalUpload && (
         <div className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4">
