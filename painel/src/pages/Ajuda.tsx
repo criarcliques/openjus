@@ -2,11 +2,12 @@
 // a resposta da base (src/lib/ajuda/base.ts). Não usa IA nem servidor: a dúvida não sai do navegador. Quando a base
 // não tem a resposta, o suporte automático diz que não tem e mostra o atendimento por pessoa.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, ArrowUpRight, ChevronDown, Mail, MessageCircle, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, ChevronDown, Lightbulb, Mail, MessageCircle, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import type { SessaoRito } from '../lib/api';
 import { BASE, CATEGORIAS, SUGESTOES_INICIAIS, type CategoriaAjuda, type ItemAjuda } from '../lib/ajuda/base';
 import { buscar, responder, type Resposta } from '../lib/ajuda/responder';
-import { Botao, Busca, Chips, Grupo, Pagina, Topo, Vazio } from '../ui/kit';
+import { Abas, Botao, Busca, Chips, Grupo, Pagina, Topo, Vazio } from '../ui/kit';
+import { SugerirMelhoria } from '../components/SugerirMelhoria';
 import { OjAjuda, OjResposta } from '../ui/icones';
 import '../ui/ajuda.css';
 
@@ -21,7 +22,7 @@ type Fala =
   | { chave: number; de: 'eu'; texto: string }
   | { chave: number; de: 'suporte'; pergunta: string; resposta: Resposta; util: boolean | null };
 
-function TextoResposta({ item }: { item: ItemAjuda }) {
+function TextoResposta({ item, onSugerir }: { item: ItemAjuda; onSugerir: () => void }) {
   return (
     <div className="aj-texto">
       {item.resposta.split('\n\n').map((p, i) => <p key={i}>{p}</p>)}
@@ -30,6 +31,9 @@ function TextoResposta({ item }: { item: ItemAjuda }) {
         <button type="button" className="aj-abrir" onClick={() => irPara(item.tela!)}>
           {item.rotuloTela}<ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} />
         </button>
+      )}
+      {item.acao === 'sugerir' && (
+        <button type="button" className="aj-abrir" onClick={onSugerir}>Abrir Sugerir melhoria<ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} /></button>
       )}
     </div>
   );
@@ -63,6 +67,10 @@ function Humano({ pergunta, admin }: { pergunta?: string; admin: boolean }) {
 
 export function PaginaAjuda({ sessao }: { sessao: SessaoRito }) {
   const admin = sessao.permissoes.admin;
+  // duas abas: tirar dúvida (suporte automático + perguntas frequentes) e sugerir melhoria (feedback do produto)
+  const [aba, setAba] = useState<'duvida' | 'sugerir'>('duvida');
+  const [rascunho, setRascunho] = useState('');
+  const sugerir = (texto = '') => { setRascunho(texto); setAba('sugerir'); window.scrollTo({ top: 0 }); };
   // ---------- suporte automático ----------
   const [falas, setFalas] = useState<Fala[]>([]);
   const [texto, setTexto] = useState('');
@@ -97,7 +105,10 @@ export function PaginaAjuda({ sessao }: { sessao: SessaoRito }) {
 
   return (
     <Pagina>
-      <Topo titulo="Ajuda" sub="Escreva a sua dúvida e receba a resposta na hora, ou procure nas perguntas frequentes." />
+      <Topo titulo="Ajuda" sub="Tire uma dúvida na hora ou diga o que o OpenJus deveria fazer melhor." />
+      <Abas opcoes={[{ id: 'duvida', rotulo: 'Tirar dúvida', icone: OjAjuda }, { id: 'sugerir', rotulo: 'Sugerir melhoria', icone: Lightbulb }]} valor={aba} onChange={setAba} />
+      {aba === 'sugerir' && <SugerirMelhoria key={rascunho} sessao={sessao} inicial={rascunho} />}
+      {aba === 'duvida' && (<>
 
       <Grupo icone={OjResposta} titulo="Suporte automático"
         extra={falas.length > 0 ? <Botao icone={RotateCcw} onClick={() => setFalas([])}>Recomeçar</Botao> : undefined}>
@@ -117,7 +128,7 @@ export function PaginaAjuda({ sessao }: { sessao: SessaoRito }) {
               <div key={f.chave} className="aj-ela">
                 {f.resposta.tipo === 'resposta' && (<>
                   <b className="aj-titulo-resposta">{f.resposta.item.pergunta}</b>
-                  <TextoResposta item={f.resposta.item} />
+                  <TextoResposta item={f.resposta.item} onSugerir={() => sugerir()} />
                   {f.resposta.relacionadas.length > 0 && (
                     <div className="aj-sugestoes">
                       <span className="aj-rotulo">Também pode ajudar</span>
@@ -152,6 +163,7 @@ export function PaginaAjuda({ sessao }: { sessao: SessaoRito }) {
                 {f.resposta.tipo === 'nada' && (<>
                   <p>Não encontrei resposta para isso na ajuda, e prefiro não chutar. Tente com outras palavras ou fale com uma pessoa:</p>
                   <Humano pergunta={f.pergunta} admin={admin} />
+                  <button type="button" className="aj-abrir" onClick={() => sugerir(f.pergunta)}><Lightbulb className="w-3.5 h-3.5" strokeWidth={2} />Sugerir que o OpenJus faça isso</button>
                 </>)}
               </div>
             ))}
@@ -177,7 +189,7 @@ export function PaginaAjuda({ sessao }: { sessao: SessaoRito }) {
                     <span><b>{i.pergunta}</b>{(termo.trim() || categoria === 'todas') && <small>{nomeCategoria(i.categoria)}</small>}</span>
                     <ChevronDown className="w-4 h-4" strokeWidth={1.8} />
                   </button>
-                  {abriu && <div id={`aj-${i.id}`} className="aj-resposta"><TextoResposta item={i} /></div>}
+                  {abriu && <div id={`aj-${i.id}`} className="aj-resposta"><TextoResposta item={i} onSugerir={() => sugerir()} /></div>}
                 </div>
               );
             })}
@@ -189,8 +201,10 @@ export function PaginaAjuda({ sessao }: { sessao: SessaoRito }) {
         <div className="aj-contato">
           <p>Fale com uma pessoa do suporte. Diga o nome do escritório, a tela em que estava e o que esperava que acontecesse. Não envie senha nem dados de cliente.</p>
           <Humano admin={admin} />
+          <p className="aj-nota">Tem uma ideia para o produto? <button type="button" className="aj-link" onClick={() => sugerir()}>Sugira uma melhoria</button>.</p>
         </div>
       </Grupo>
+      </>)}
     </Pagina>
   );
 }

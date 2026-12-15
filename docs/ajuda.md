@@ -34,7 +34,46 @@ VITE_SUPORTE_EMAIL=suporte@exemplo.com
 
 Sem elas, a tela avisa que não há canal cadastrado (e só o responsável vê a instrução de como cadastrar).
 
+## Sugerir melhoria (feedback do produto)
+
+A segunda aba da Ajuda. A pessoa escolhe o tipo (ideia de melhoria, algo que não funciona, elogio), a área do sistema,
+escreve título e descrição e diz com que frequência aquilo pesa no trabalho. Embaixo, a lista do que já enviou, com a
+situação e a resposta da equipe do produto.
+
+| O quê | Onde |
+| --- | --- |
+| Tabela (RLS por escritório) | `api/migracoes/079_sugestoes.sql` |
+| Rotas | `api/src/sugestoes.js`: `GET/POST /api/sugestoes`, `DELETE /api/sugestoes/:id` |
+| Tela | `painel/src/components/SugerirMelhoria.tsx` |
+| Testes | `api/testes/sugestoes.test.js` |
+
+Regras:
+
+- Todo cargo pode enviar. Cada pessoa vê as próprias; o responsável pelo escritório vê as de toda a equipe.
+- Quem enviou pode retirar enquanto a situação é "recebida". Até 10 envios por pessoa por hora.
+- O suporte automático, quando não acha resposta, oferece o botão "Sugerir que o OpenJus faça isso", que abre o
+  formulário com a pergunta já escrita.
+
+### Como a equipe do produto recebe e responde
+
+Com `SUGESTOES_EMAIL` definido no `api/.env` (e o SMTP configurado), cada sugestão nova segue por e-mail com o nome do
+escritório e de quem enviou. Sem isso, as sugestões ficam só no banco.
+
+Ainda não há tela para a equipe do produto: como a tabela é isolada por escritório, ler tudo e responder é feito no
+banco, com um usuário que não passa pela RLS (superusuário):
+
+```sql
+-- o que chegou, do mais recente para o mais antigo
+SELECT s.id, c.nome AS escritorio, s.tipo, s.area, s.impacto, s.situacao, s.titulo, s.criado_em
+FROM sugestoes s JOIN contas c ON c.id = s.conta_id ORDER BY s.criado_em DESC;
+
+-- responder e mudar a situação (recebida, em_analise, planejada, entregue, nao_agora)
+UPDATE sugestoes SET situacao = 'planejada', resposta = 'Entra na próxima versão.', respondido_em = now() WHERE id = 123;
+```
+
 ## O que falta
 
 - As respostas descrevem o que o README e as telas dizem em 15/12/2026. Mudou a tela, mude a resposta.
 - As dúvidas sem resposta não são registradas. Guardá-las (sem dado pessoal) mostraria o que falta na base.
+- Painel da equipe do produto para ler, agrupar e responder sugestões de todos os escritórios sem ir ao banco.
+- Votos em sugestões de outros escritórios (mural público): exige decidir o que um escritório pode ver do outro.

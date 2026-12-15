@@ -23,6 +23,7 @@ test('a base está íntegra: ids únicos, categoria válida, tela que existe, te
     assert.ok(i.pergunta.trim().endsWith('?') || i.pergunta.includes('.'), `pergunta de ${i.id}`);
     assert.ok(i.resposta.trim().length > 40, `resposta de ${i.id}`);
     if (i.tela) assert.ok(TELAS.has(i.tela), `tela de ${i.id}: ${i.tela}`);
+    assert.ok(!(i.tela && i.acao), `${i.id}: tela ou ação, não as duas`);
     assert.equal(!!i.tela, !!i.rotuloTela, `botão de ${i.id}`);
   }
   for (const c of cats) assert.ok(BASE.some((i) => i.categoria === c), `categoria vazia: ${c}`);

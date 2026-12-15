@@ -16,6 +16,8 @@ export interface ItemAjuda {
   passos?: string[];
   /** tela que resolve a dúvida */
   tela?: string;
+  /** em vez de tela: abre a aba Sugerir melhoria da própria Ajuda */
+  acao?: 'sugerir';
   /** nome do botão que abre a tela */
   rotuloTela?: string;
   /** outros jeitos de perguntar a mesma coisa (palavras soltas, sem acento obrigatório) */
@@ -447,8 +449,9 @@ export const BASE: ItemAjuda[] = [
   {
     id: 'sugestao', categoria: 'dados',
     pergunta: 'Como sugiro uma melhoria ou aviso de um erro?',
-    resposta: 'Conte ao suporte o problema do escritório que a ideia resolve, antes da solução: é isso que ajuda a priorizar. Como o OpenJus é aberto, quem programa também pode abrir uma issue ou mandar a melhoria direto no repositório do projeto.',
-    chaves: 'sugestao sugerir ideia melhoria pedir funcionalidade feature feedback reclamacao reportar bug issue github',
+    resposta: 'Na aba "Sugerir melhoria", aqui na Ajuda. Escolha se é uma ideia, algo que não funciona ou um elogio, diga em que parte do sistema e descreva. Conte o problema do escritório que a ideia resolve, antes da solução: é isso que ajuda a priorizar.\n\nA sugestão fica na sua lista com a situação (recebida, em análise, planejada, entregue ou não agora) e a resposta da equipe. Enquanto estiver como "recebida", você pode retirar.',
+    acao: 'sugerir',
+    chaves: 'sugestao sugerir ideia melhoria pedir funcionalidade feature feedback reclamacao reportar bug elogio opiniao falta recurso roadmap',
   },
   {
     id: 'falar-suporte', categoria: 'dados',
