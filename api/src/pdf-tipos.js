@@ -8,7 +8,7 @@
 //      dados pessoais viram marcadores (src/sigilo.js). A resposta só é aceita se cobrir todas as páginas, em ordem,
 //      sem buraco nem sobreposição, e só com tipos do catálogo; fora disso valem as regras.
 // Nada é guardado: nem o texto, nem o resultado.
-import { falha } from './http.js';
+import { falha, depoisDaConexao } from './http.js';
 import { excedeu } from './auth.js';
 import { gerarTexto, lerIa, apresentarIa, PROVEDORES } from './ia.js';
 import { ocultar, novoMapa } from './sigilo.js';
@@ -188,7 +188,8 @@ export async function rotasPdf(req, caminho, corpo, u) {
     let pronta = cfg && apresentarIa(cfg).pronta ? cfg : null;
     // a revisão pela IA pode levar um minuto: em rajada, cai para as regras (que respondem na hora) em vez de enfileirar a IA
     if (pronta && excedeu(`pdf-ia:${u.conta_id}:${u.id}`, 6, 1)) pronta = null;
-    return [200, await separarDocumentos(textos, { cfg: pronta })];
+    // só texto e IA daqui em diante: a espera acontece sem segurar a conexão do banco
+    return depoisDaConexao(async () => [200, await separarDocumentos(textos, { cfg: pronta })]);
   }
   return null;
 }

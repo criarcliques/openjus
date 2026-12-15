@@ -8,6 +8,7 @@ import { exigirDono } from './auth.js';
 import { registrarAuditoria } from './auditoria.js';
 import { caminhoArquivo } from './wa-midia.js';
 import fs from 'node:fs/promises';
+import { esquecerNasConversasDaIa } from './ia/esquecer.js';
 
 export async function rotasLgpd(req, caminho, corpo, u) {
   let r;
@@ -149,6 +150,8 @@ export async function rotasLgpd(req, caminho, corpo, u) {
           [antes.nome],
         )
         : { rowCount: 0 };
+      // conversas do OpenJus IA de toda a equipe: nome, documento, telefone e e-mail do titular saem do texto
+      const ia = await esquecerNasConversasDaIa({ clienteId: id, titular: antes });
       await registrarAuditoria({
         usuario: u,
         acao: 'lgpd.anonimizar_cliente',
@@ -163,6 +166,8 @@ export async function rotasLgpd(req, caminho, corpo, u) {
           mensagens_whatsapp: msgsAnon,
           termos_monitorados: termosUpd.rowCount || 0,
           consultas_registro: consultasUpd.rowCount || 0,
+          mensagens_ia: ia.mensagens,
+          propostas_ia: ia.propostas,
         },
         req,
         obrigatoria: true,
@@ -175,6 +180,8 @@ export async function rotasLgpd(req, caminho, corpo, u) {
           conversas_whatsapp: convIds.length,
           mensagens_whatsapp: msgsAnon,
           midias_whatsapp: midiasApagadas.length,
+          mensagens_ia: ia.mensagens,
+          propostas_ia: ia.propostas,
           termos_monitorados: termosUpd.rowCount || 0,
           consultas_registro: consultasUpd.rowCount || 0,
         },
@@ -188,7 +195,7 @@ export async function rotasLgpd(req, caminho, corpo, u) {
     return [200, {
       cliente: depois,
       anonimizados: resumo,
-      mensagem: 'Dados cadastrais, leads, conversas/mensagens de WhatsApp, termos monitorados e consultas do titular anonimizados (LGPD).',
+      mensagem: 'Dados cadastrais, leads, conversas/mensagens de WhatsApp, conversas do OpenJus IA, termos monitorados e consultas do titular anonimizados (LGPD).',
       retidos_por_dever_legal: 'Autos/processos, arquivos assinados no cofre e lançamentos fiscais permanecem retidos por dever legal de guarda e sigilo da advocacia.',
     }];
   }
