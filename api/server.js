@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abrirBanco, ajustarConexoesDoBancoLocal, banco as banco_, comConta, conferirPapelDaAplicacao, fecharBanco } from './src/db.js';
 import { migrar } from './src/migrar.js';
-import { enviar, lerJson, ErroHttp, cabecalhosSeguranca } from './src/http.js';
+import { enviar, lerJson, ErroHttp, cabecalhosSeguranca, concluirResposta } from './src/http.js';
 import { verificarLimiteEscritaPublico, verificarLimiteEscritaUsuario } from './src/seguranca-http.js';
 import { rotasAuth, rotasConta, usuarioDaRequisicao, contextoProcessos } from './src/auth.js';
 import { rotasProcessos } from './src/rotas-processos.js';
@@ -368,6 +368,8 @@ export async function tratar(req, res) {
       if (ehEscrita) invalidarConta(u.conta_id);
     }
     if (!resposta) return enviar(res, 404, { erro: 'Rota não encontrada.' });
+    // a rota deixou trabalho demorado para depois (src/http.js, depoisDaConexao): roda agora, com a conexão já devolvida
+    resposta = await concluirResposta(resposta);
     // o que sai para quem tem cargo: só as conversas do alcance, só os grupos da busca que ele vê, sem R$ se não pode
     if (comCargo(u)) resposta = await comConta(u.conta_id, () => filtrarResposta(u, caminho, req.method, resposta), ctxProcessos);
     if (chave && resposta[0] === 200) {

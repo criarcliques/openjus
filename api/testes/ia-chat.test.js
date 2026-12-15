@@ -671,3 +671,70 @@ test('o prompt apresenta o papel por extenso', async () => {
   assert.match(p, /Fulana \(Estagiário\(a\)\)/);
   assert.match(p, /segunda-feira, 14\/12\/2026/);
 });
+
+// ---------------------------------------------------------------- conexão do banco e LGPD ----------------------------------------------------------------
+test('esperar a IA não segura a conexão do banco: com uma conexão só, o resto do escritório segue respondendo', async () => {
+  // o teste roda com PG_MAX_CONEXOES=1: se a rota segurasse a conexão durante a IA, o GET abaixo ficaria preso
+  let soltar;
+  const espera = new Promise((ok) => { soltar = ok; });
+  const antes = ollama.listeners('request')[0];
+  ollama.removeAllListeners('request');
+  ollama.on('request', (q, res) => { q.resume(); q.on('end', async () => { await espera; res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ message: { content: '[{"tipo":"procuracao","inicio":1,"fim":2}]' }, done: true })); }); });
+  try {
+    const paginas = ['PROCURAÇÃO AD JUDICIA outorgante fulano de tal', 'continuação da procuração com poderes especiais'];
+    const lenta = req('POST', '/api/pdf/classificar', { cookie: dono, corpo: { paginas } });
+    await new Promise((ok) => setTimeout(ok, 300));
+    const enquanto = await Promise.race([req('GET', '/api/tarefas', { cookie: dono }), new Promise((ok) => setTimeout(() => ok({ status: 'preso' }), 4000))]);
+    assert.equal(enquanto.status, 200, 'a conexão ficou livre durante a espera pela IA');
+    soltar();
+    const r = await lenta;
+    assert.equal(r.status, 200, JSON.stringify(r.dados));
+    assert.equal(r.dados.paginas, 2);
+    assert.ok(Array.isArray(r.dados.documentos) && r.dados.documentos.length >= 1);
+  } finally {
+    soltar();
+    ollama.removeAllListeners('request');
+    ollama.on('request', antes);
+  }
+});
+
+test('padrão do titular: casa nome, e-mail, CPF e telefone como aparecem em texto; nome curto sozinho não entra', async () => {
+  const { padraoDoTitular } = await import('../src/ia/esquecer.js');
+  const p = padraoDoTitular({ nome: 'Joaquim  Fictício Teste', cpf_cnpj: '52998224725', telefone: '5581999990000', email: 'jo.aquim+x@exemplo.test' });
+  const re = new RegExp(p, 'giu');
+  for (const t of ['o JOAQUIM FICTÍCIO TESTE ligou', 'CPF 529.982.247-25', 'cpf 52998224725', 'tel (81) 99999-0000', 'jo.aquim+x@exemplo.test']) assert.equal(t.replace(re, '#').includes('#'), true, t);
+  assert.equal('Joaquim sozinho e o número 5299 não'.replace(re, '#').includes('#'), false);
+  assert.equal(padraoDoTitular({ nome: 'Ana' }), null);
+  assert.equal(padraoDoTitular({}), null);
+});
+
+test('LGPD: anonimizar o cliente limpa as conversas da IA de toda a equipe e descarta a proposta pendente', async () => {
+  const cl = await req('POST', '/api/clientes', { cookie: dono, corpo: { nome: 'Esquecida Fictícia Teste', cpf_cnpj: '111.444.777-35', telefone: '(81) 98888-7777' } });
+  const idCl = cl.dados.cliente?.id ?? cl.dados.id;
+  // a conversa é do ADVOGADO (não de quem vai anonimizar), com o nome na pergunta, na resposta e numa proposta pendente
+  roteiro = [chamar('tarefa_propor', { titulo: 'Ligar para a cliente', cliente_id: idCl }), dizer('A Esquecida Fictícia Teste (CPF 111.444.777-35, tel 81 98888-7777) tem uma tarefa proposta.')];
+  const r = await perguntar(outro, { texto: 'Crie tarefa para ligar para Esquecida Fictícia Teste' });
+  const conversa = r.de('inicio')[0].conversa_id;
+  const proposta = r.de('proposta')[0].id;
+  const outraConversa = (await perguntar(outro, { texto: 'pergunta sem relação com ninguém' })).de('inicio')[0]?.conversa_id;
+
+  const an = await req('POST', `/api/clientes/${idCl}/anonimizar`, { cookie: dono, corpo: { confirmar: true } });
+  assert.equal(an.status, 200, JSON.stringify(an.dados));
+  assert.equal(an.dados.anonimizados.mensagens_ia, 2);
+  assert.equal(an.dados.anonimizados.propostas_ia, 1);
+
+  const c = await req('GET', `/api/ia/conversas/${conversa}`, { cookie: outro });
+  const tudo = JSON.stringify(c.dados);
+  assert.ok(!/Esquecida|111\.444|11144477735|98888/.test(tudo), tudo.slice(0, 600));
+  assert.match(c.dados.mensagens[1].conteudo, /^A \[anonimizado LGPD\] \(CPF \[anonimizado LGPD\], tel \[anonimizado LGPD\]\) tem uma tarefa proposta\.$/);
+  assert.equal(c.dados.conversa.titulo.includes('[anonimizado LGPD]'), true);
+  assert.equal(c.dados.propostas[0].estado, 'descartada');
+  assert.equal((await req('POST', `/api/ia/propostas/${proposta}/confirmar`, { cookie: outro, corpo: {} })).status, 409);
+  await pglite.exec('RESET ROLE');
+  const nomes = (await pglite.query('SELECT nomes_conhecidos FROM ia_conversas WHERE id = $1', [conversa])).rows[0].nomes_conhecidos;
+  await pglite.exec('SET ROLE rito_app');
+  assert.ok(!JSON.stringify(nomes).includes('Esquecida'));
+  // o resto continua intacto e a privacidade entre pessoas voltou ao normal depois da limpeza
+  if (outraConversa) assert.equal((await req('GET', `/api/ia/conversas/${outraConversa}`, { cookie: outro })).dados.mensagens[0].conteudo, 'pergunta sem relação com ninguém');
+  assert.equal((await req('GET', `/api/ia/conversas/${conversa}`, { cookie: dono })).status, 404, 'o responsável segue sem ver a conversa alheia');
+});

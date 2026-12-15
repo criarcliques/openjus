@@ -724,7 +724,9 @@ test('Habilidades e assistente do processo: instruções entram no pedido, fatos
   const fetchFn = async (_url, opcoes) => { enviado = JSON.parse(opcoes.body); return new Response(JSON.stringify({ message: { content: 'Senhora Ária, o processo segue em andamento.' } }), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
   try {
     const dona = { id: donoA, conta_id: contaA, papel: 'dono', nome: 'Marina Alfa' };
-    const resp = await db.comConta(contaA, () => rotasAssistenteProcesso({ method: 'POST', headers: {} }, `/api/processos/${pid}/assistente`, { pedido: 'mensagem_cliente' }, dona, null, { fetchFn }));
+    // a rota lê os fatos com a conexão e deixa a espera pela IA para depois de devolvê-la (src/http.js, depoisDaConexao)
+    const { concluirResposta } = await import('../src/http.js');
+    const resp = await concluirResposta(await db.comConta(contaA, () => rotasAssistenteProcesso({ method: 'POST', headers: {} }, `/api/processos/${pid}/assistente`, { pedido: 'mensagem_cliente' }, dona, null, { fetchFn })));
     assert.equal(resp[0], 200);
     assert.equal(resp[1].texto, 'Senhora Ária, o processo segue em andamento.');
     assert.equal(resp[1].na_nuvem, false);

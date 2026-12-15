@@ -42,6 +42,14 @@ export function enviar(res, status, corpo, cabecalhos = {}) {
   res.end(texto);
 }
 
+// Trabalho demorado que NÃO precisa do banco (esperar a IA responder, por exemplo): a rota prepara o que precisa com a
+// conexão, devolve depoisDaConexao(fn) e o server.js só chama fn depois de devolver a conexão ao pool. fn → [status, corpo].
+// Sem isto, cada pedido à IA segurava uma conexão por até um minuto, e uma rajada esgotava o pool do escritório inteiro.
+export const DEPOIS = Symbol('depois-da-conexao');
+export const depoisDaConexao = (fn) => [200, { [DEPOIS]: fn }];
+/** Conclui a resposta de uma rota: roda o que ela deixou para depois (se deixou). Chamar FORA do comConta. */
+export const concluirResposta = async (resposta) => (typeof resposta?.[1]?.[DEPOIS] === 'function' ? resposta[1][DEPOIS]() : resposta);
+
 const LIMITE_CORPO = 256 * 1024;
 export async function lerJson(req, limite = LIMITE_CORPO) {
   if (req.method === 'GET' || req.method === 'HEAD') return {};

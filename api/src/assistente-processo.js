@@ -8,7 +8,7 @@
 // Limites: processo em segredo de justiça não vai para a IA; com provedor na nuvem, CPF, telefone, e-mail e os nomes
 // dos clientes saem trocados por marcadores (src/sigilo.js) e voltam no texto final; a resposta é sempre rascunho.
 import { linha, linhas, query } from './db.js';
-import { falha, texto, opcao, booleano } from './http.js';
+import { falha, texto, opcao, booleano, depoisDaConexao } from './http.js';
 import { exigirJuridico, exigirAdvogado } from './auth.js';
 import { lerIa, gerarTexto, PROVEDORES } from './ia.js';
 import { ocultar, revelar, novoMapa, AVISO_MARCADORES } from './sigilo.js';
@@ -113,13 +113,16 @@ export async function rotasAssistenteProcesso(req, caminho, corpo, u, _params, {
     const esconder = (s) => (nuvem ? ocultar(s, mapa, { nomes: f.nomes }) : s);
     const p = montarPedido({ fatos: esconder(f.texto), pedido, pergunta: pergunta ? esconder(pergunta) : null, habilidades,
       hoje: new Date().toLocaleDateString('pt-BR', { timeZone: process.env.APP_TIMEZONE || 'America/Sao_Paulo' }) });
-    let saida;
-    try {
-      saida = await gerarTexto({ sistema: nuvem ? `${p.sistema}\n${AVISO_MARCADORES}` : p.sistema, usuario: p.usuario }, { cfg: { ...cfg, maxTokens: pedido === 'peca' ? 1800 : 900 }, fetchFn: fetchFn || fetch, lancarErro: true, ignorarPausa: true });
-    } catch (e) { falha(502, `A IA não respondeu: ${String(e.message || e).slice(0, 200)}`); }
-    if (!saida) falha(502, 'A IA não devolveu texto. Tente de novo.');
-    return [200, { pedido, texto: nuvem ? revelar(saida, mapa) : saida, provedor: PROVEDORES[cfg.provedor].nome, na_nuvem: nuvem, habilidades: p.usadas,
-      aviso: 'Rascunho gerado por IA a partir do que está no sistema. Confira nos autos antes de usar.' }];
+    // os fatos já foram lidos: a espera pela IA acontece sem segurar a conexão do banco
+    return depoisDaConexao(async () => {
+      let saida;
+      try {
+        saida = await gerarTexto({ sistema: nuvem ? `${p.sistema}\n${AVISO_MARCADORES}` : p.sistema, usuario: p.usuario }, { cfg: { ...cfg, maxTokens: pedido === 'peca' ? 1800 : 900 }, fetchFn: fetchFn || fetch, lancarErro: true, ignorarPausa: true });
+      } catch (e) { falha(502, `A IA não respondeu: ${String(e.message || e).slice(0, 200)}`); }
+      if (!saida) falha(502, 'A IA não devolveu texto. Tente de novo.');
+      return [200, { pedido, texto: nuvem ? revelar(saida, mapa) : saida, provedor: PROVEDORES[cfg.provedor].nome, na_nuvem: nuvem, habilidades: p.usadas,
+        aviso: 'Rascunho gerado por IA a partir do que está no sistema. Confira nos autos antes de usar.' }];
+    });
   }
   return null;
 }
