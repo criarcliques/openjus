@@ -59,7 +59,7 @@ export async function fatosParaAssistente(processoId) {
 /** Monta o que vai para a IA. Puro: recebe fatos, pedido, pergunta e as habilidades que valem. */
 export function montarPedido({ fatos, pedido, pergunta, habilidades = [], hoje }) {
   const h = habilidades.filter((x) => x.quando === 'sempre' || x.quando === pedido);
-  const sistema = [SISTEMA, h.length ? `Instruções do escritório, que você deve seguir:\n${h.map((x) => `- ${x.nome}: ${x.instrucoes}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+  const sistema = [SISTEMA, h.length ? `Instruções do escritório, que você deve seguir:\n${h.map((x) => `- ${x.nome}: ${String(x.instrucoes).slice(0, 4000)}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
   const usuario = [`Hoje é ${hoje}.`, `FATOS DO PROCESSO\n${fatos}`, `PEDIDO\n${PEDIDOS[pedido].instrucao}${pergunta ? `\n${pergunta}` : ''}`].join('\n\n');
   return { sistema, usuario, usadas: h.map((x) => x.nome) };
 }
@@ -70,20 +70,22 @@ export async function rotasAssistenteProcesso(req, caminho, corpo, u, _params, {
 
   // ======================= HABILIDADES =======================
   if (caminho === '/api/habilidades' && m === 'GET') {
-    return [200, { habilidades: await linhas('SELECT id, nome, quando, instrucoes, ativa, atualizado_em FROM habilidades ORDER BY lower(nome)'),
+    return [200, { habilidades: await linhas('SELECT id, nome, quando, quando_usar, instrucoes, ativa, atualizado_em FROM habilidades ORDER BY lower(nome)'),
       pedidos: Object.entries(PEDIDOS).filter(([id]) => id !== 'livre').map(([id, p]) => ({ id, nome: p.nome })) }];
   }
   const lerHabilidade = () => ({
     nome: texto(corpo.nome, { campo: 'o nome', max: 80, obrigatorio: true }),
     quando: opcao(corpo.quando, QUANDO, { campo: 'quando usar', padrao: 'sempre' }),
-    instrucoes: texto(corpo.instrucoes, { campo: 'as instruções', max: 4000, obrigatorio: true }),
+    // quando_usar: a situação, em texto livre, em que o OpenJus IA (o chat) deve carregar esta habilidade; vazio = só no assistente do processo
+    quando_usar: texto(corpo.quando_usar, { campo: 'a situação de uso', max: 400 }) || '',
+    instrucoes: texto(corpo.instrucoes, { campo: 'as instruções', max: 25000, obrigatorio: true }),
     ativa: booleano(corpo.ativa, true),
   });
   if (caminho === '/api/habilidades' && m === 'POST') {
     exigirAdvogado(u); // a instrução muda o que a IA escreve para todo o escritório
     if ((await linha('SELECT count(*)::int AS n FROM habilidades')).n >= 40) falha(400, 'O escritório já tem 40 habilidades. Junte ou apague alguma.');
     const h = lerHabilidade();
-    return [201, { habilidade: await linha('INSERT INTO habilidades (nome, quando, instrucoes, ativa, criado_por) VALUES ($1, $2, $3, $4, $5) RETURNING id, nome, quando, instrucoes, ativa', [h.nome, h.quando, h.instrucoes, h.ativa, u.id]) }];
+    return [201, { habilidade: await linha('INSERT INTO habilidades (nome, quando, instrucoes, ativa, criado_por, quando_usar) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, nome, quando, quando_usar, instrucoes, ativa', [h.nome, h.quando, h.instrucoes, h.ativa, u.id, h.quando_usar]) }];
   }
   if ((r = caminho.match(/^\/api\/habilidades\/(\d+)$/)) && (m === 'PUT' || m === 'DELETE')) {
     exigirAdvogado(u);
@@ -91,7 +93,7 @@ export async function rotasAssistenteProcesso(req, caminho, corpo, u, _params, {
     if (!(await linha('SELECT 1 FROM habilidades WHERE id = $1', [id]))) falha(404, 'Habilidade não encontrada.');
     if (m === 'DELETE') { await query('DELETE FROM habilidades WHERE id = $1', [id]); return [200, { ok: true }]; }
     const h = lerHabilidade();
-    return [200, { habilidade: await linha('UPDATE habilidades SET nome = $2, quando = $3, instrucoes = $4, ativa = $5, atualizado_em = now() WHERE id = $1 RETURNING id, nome, quando, instrucoes, ativa', [id, h.nome, h.quando, h.instrucoes, h.ativa]) }];
+    return [200, { habilidade: await linha('UPDATE habilidades SET nome = $2, quando = $3, instrucoes = $4, ativa = $5, quando_usar = $6, atualizado_em = now() WHERE id = $1 RETURNING id, nome, quando, quando_usar, instrucoes, ativa', [id, h.nome, h.quando, h.instrucoes, h.ativa, h.quando_usar]) }];
   }
 
   // ======================= ASSISTENTE DO PROCESSO =======================

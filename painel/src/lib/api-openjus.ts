@@ -316,7 +316,9 @@ export const notasApi = {
 
 // ---------- habilidades do escritório e assistente do processo ----------
 export type PedidoAssistente = 'resumir' | 'proximos_passos' | 'mensagem_cliente' | 'peca' | 'livre';
-export interface Habilidade { id: number; nome: string; quando: 'sempre' | Exclude<PedidoAssistente, 'livre'>; instrucoes: string; ativa: boolean }
+export interface Habilidade { id: number; nome: string; quando: 'sempre' | Exclude<PedidoAssistente, 'livre'>; instrucoes: string; ativa: boolean;
+  /** situação, em texto livre, em que o OpenJus IA (o chat) carrega esta habilidade; vazio = só no assistente do processo */
+  quando_usar?: string }
 export interface RespostaAssistente { pedido: PedidoAssistente; texto: string; provedor: string; na_nuvem: boolean; habilidades: string[]; aviso: string }
 export const habilidadesApi = {
   listar: () => api<{ habilidades: Habilidade[] }>('/api/habilidades'),

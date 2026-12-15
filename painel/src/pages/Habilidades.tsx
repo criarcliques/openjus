@@ -26,7 +26,7 @@ export function PaginaHabilidades({ sessao }: { sessao: SessaoRito }) {
   return (
     <Pagina>
       <Topo linha={<Migalha para="configuracoes" rotulo="Configurações" />} titulo="Habilidades do escritório"
-        sub="Escreva uma vez como o seu escritório faz cada tarefa. O assistente do processo segue essas instruções para toda a equipe."
+        sub="Escreva uma vez como o seu escritório faz cada tarefa. O assistente do processo e o OpenJus IA seguem essas instruções para toda a equipe."
         acoes={advogado ? <Botao escuro icone={Plus} onClick={() => setForm({ nome: '', quando: 'sempre', instrucoes: '', ativa: true })}>Nova habilidade</Botao> : undefined} />
       {erro && <div className="k-aviso" data-tom="urgente"><AlertTriangle className="w-4 h-4 mt-0.5" />{erro}</div>}
       {lista && lista.length === 0 && (
@@ -66,6 +66,7 @@ function FormHabilidade({ inicial, onFechar, onSalvo }: { inicial: Habilidade | 
   const [nome, setNome] = useState(inicial.nome);
   const [quando, setQuando] = useState(inicial.quando);
   const [instrucoes, setInstrucoes] = useState(inicial.instrucoes);
+  const [quandoUsar, setQuandoUsar] = useState(inicial.quando_usar || '');
   const [ativa, setAtiva] = useState(inicial.ativa);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -73,7 +74,7 @@ function FormHabilidade({ inicial, onFechar, onSalvo }: { inicial: Habilidade | 
     e.preventDefault();
     if (!nome.trim() || !instrucoes.trim()) return setErro('Preencha o nome e as instruções.');
     setOcupado(true); setErro(null);
-    const d = { nome: nome.trim(), quando, instrucoes: instrucoes.trim(), ativa };
+    const d = { nome: nome.trim(), quando, instrucoes: instrucoes.trim(), ativa, quando_usar: quandoUsar.trim() };
     try { if (id) await habilidadesApi.salvar(id, d); else await habilidadesApi.criar(d); await onSalvo(); } catch (err) { setErro(msg(err, 'Não foi possível salvar.')); setOcupado(false); }
   }
   async function apagar() {
@@ -86,9 +87,12 @@ function FormHabilidade({ inicial, onFechar, onSalvo }: { inicial: Habilidade | 
       <form onSubmit={salvar} className="k-form">
         <div className="k-form k-form-2">
           <Campo rotulo="Nome"><input className="k-input" value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} autoFocus /></Campo>
-          <Campo rotulo="Quando usar"><select value={quando} onChange={(e) => setQuando(e.target.value as Habilidade['quando'])}>{Object.entries(QUANDO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Campo>
+          <Campo rotulo="No assistente do processo"><select value={quando} onChange={(e) => setQuando(e.target.value as Habilidade['quando'])}>{Object.entries(QUANDO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Campo>
         </div>
-        <Campo rotulo="Instruções"><textarea className="k-textarea" rows={7} value={instrucoes} maxLength={4000} onChange={(e) => setInstrucoes(e.target.value)} /></Campo>
+        <Campo rotulo="Instruções"><textarea className="k-textarea" rows={7} value={instrucoes} maxLength={25000} onChange={(e) => setInstrucoes(e.target.value)} /></Campo>
+        <Campo rotulo="No OpenJus IA (chat), usar quando">
+          <input className="k-input" value={quandoUsar} maxLength={400} placeholder="Ex.: quando pedirem mensagem de cobrança de honorários. Em branco, o chat não usa." onChange={(e) => setQuandoUsar(e.target.value)} />
+        </Campo>
         <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" checked={ativa} onChange={(e) => setAtiva(e.target.checked)} /> Em uso</label>
         <div className="oj-nota">As instruções mudam o jeito de escrever, não os fatos: o assistente continua usando só o que está no processo.</div>
         {erro && <div className="k-modal-erro">{erro}</div>}
