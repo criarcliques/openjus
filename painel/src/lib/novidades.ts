@@ -13,6 +13,12 @@ export interface Novidade {
 export const NOVIDADES: Novidade[] = [
   {
     data: '2026-12-14',
+    titulo: 'OpenJus IA cria tarefa, compromisso e prazo, com a sua confirmação',
+    resumo: 'Peça no chat e a IA monta a proposta na tela. Nada é criado antes de você clicar em Confirmar; no prazo, o sistema calcula o vencimento.',
+    tela: 'ia',
+  },
+  {
+    data: '2026-12-14',
     titulo: 'Etiquetas no Quadro, no Financeiro e na lista de processos',
     resumo: 'Filtre por etiqueta nas três telas. A Agenda ganhou menu lateral com o mês, os tipos e o que vem a seguir, e a página do processo junta notas, assistente e campos em abas.',
     tela: 'quadro',

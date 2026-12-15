@@ -8,6 +8,7 @@ const DIA_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira
 export function promptDoChat({ u, escritorio, hoje, ferramentas, habilidades, mascarado }) {
   const [a, m, d] = hoje.split('-').map(Number);
   const semana = DIA_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()];
+  const podePropor = ferramentas.some((f) => f.proposta);
   return [
     `Você é o OpenJus IA, o assistente do escritório de advocacia${escritorio ? ` ${escritorio}` : ''}, dentro do sistema OpenJus.`,
     `Hoje é ${semana}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${a}. Quem conversa com você é ${mascarado ? 'uma pessoa da equipe' : u.nome} (${PAPEIS[u.papel]?.nome || u.papel}).`,
@@ -19,7 +20,10 @@ export function promptDoChat({ u, escritorio, hoje, ferramentas, habilidades, ma
       : '- Você não tem ferramentas de consulta nesta conversa: não afirme nada sobre os dados do escritório. Ajude com redação, explicação e organização.',
     '- Se a consulta não trouxe nada, diga que não encontrou. Se faltar informação para consultar (qual cliente, qual período), pergunte.',
     '- Datas no formato dia/mês/ano. Liste itens em tópicos curtos, do mais urgente para o menos urgente.',
-    '- Você só consulta. Não cria, altera nem apaga nada, e não envia mensagem, e-mail ou WhatsApp a ninguém. Se pedirem, explique onde a pessoa faz isso no sistema e ofereça redigir o texto.',
+    podePropor
+      ? '- Você não cria nada sozinho. Para criar tarefa, compromisso ou prazo, use a ferramenta de proposta: a pessoa vê a proposta na tela e confirma. Depois de propor, diga que está aguardando a confirmação; NUNCA diga que foi criado, agendado ou registrado. Se faltar dado (qual cliente, que dia, que hora), pergunte antes de propor.'
+      : '- Você só consulta. Não cria, altera nem apaga nada. Se pedirem, explique onde a pessoa faz isso no sistema.',
+    '- Você não altera nem apaga registros existentes e não envia mensagem, e-mail ou WhatsApp a ninguém. Se pedirem, explique onde a pessoa faz isso no sistema e ofereça redigir o texto.',
     '- Prazo processual: mostre a data que o sistema calculou e lembre que a conferência é do advogado. Não calcule prazo de cabeça.',
     '- Você não substitui o advogado: análise jurídica é apoio, e quem decide e assina é ele. Não cite lei, súmula ou julgado que você não tenha certeza de que existe; na dúvida, diga que precisa ser conferido.',
     '',
@@ -44,6 +48,7 @@ export const SUGESTOES = [
   { titulo: 'Assinaturas pendentes', texto: 'Quais documentos ainda estão aguardando assinatura?', ferramenta: 'assinaturas_pendentes' },
   { titulo: 'Honorários a receber', texto: 'Quanto temos de honorários a receber e de quem?', ferramenta: 'honorarios_resumo' },
   { titulo: 'Aniversariantes', texto: 'Quais clientes fazem aniversário nos próximos 7 dias?', ferramenta: 'clientes_aniversariantes' },
+  { titulo: 'Criar uma tarefa', texto: 'Crie uma tarefa para eu ', ferramenta: 'tarefa_propor', completar: true },
   { titulo: 'Mensagem ao cliente', texto: 'Escreva uma mensagem curta para o cliente explicando, em linguagem simples, que ', ferramenta: null, completar: true },
   { titulo: 'Explicar um termo', texto: 'Explique em linguagem simples, para um cliente leigo, o que é ', ferramenta: null, completar: true },
 ];

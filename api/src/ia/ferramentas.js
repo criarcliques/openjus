@@ -1,11 +1,13 @@
-// Ferramentas de CONSULTA do OpenJus IA. A IA não lê o banco: ela pede uma destas ferramentas, e a consulta roda com
-// a identidade de quem perguntou (mesma conexão, mesma RLS, mesmo cargo). Nenhuma delas grava nada.
+// Ferramentas do OpenJus IA. A IA não lê o banco: ela pede uma destas ferramentas, e a consulta roda com a identidade
+// de quem perguntou (mesma conexão, mesma RLS, mesmo cargo). As de consulta não gravam nada; as *_propor gravam só
+// uma proposta, que a pessoa confirma na tela (fim do arquivo).
 // Cada ferramenta: { nome, descricao, parametros (JSON Schema), modulo?, juridico?, chip(args), executar(args, c) }.
 // executar → { dados (vai para a IA), resumo (uma linha, sem dado pessoal, fica no registro), nomes? (para a máscara), cartao? (a tela mostra) }
 import { linha, linhas } from '../db.js';
 import { ehJuridico, ehAdvogado } from '../auth.js';
 import { pode, temEspecial, comCargo } from '../cargos.js';
 import { hoje, somarDias, diasEntre } from '../datas.js';
+import { criarProposta, motivoSemCriar } from './propostas.js';
 
 const DATA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', formato: 'AAAA-MM-DD' };
 const brData = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : null);
@@ -238,6 +240,80 @@ const FERRAMENTAS = [
   },
 ];
 
+// ---------------------------------------------------------------- propostas ----------------------------------------------------------------
+// Estas não criam nada: gravam uma PROPOSTA que a pessoa confirma ou descarta na tela (src/ia/propostas.js).
+const HORA = { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$', formato: 'HH:MM (24 horas)' };
+const ROTULO_COMP = { atendimento: 'Atendimento', audiencia: 'Audiência', pericia: 'Perícia', outro: 'Compromisso' };
+const INSTRUCAO_PROPOSTA = 'Proposta criada e mostrada na tela. NADA foi criado ainda: a pessoa precisa clicar em Confirmar. Diga isso em uma frase e não repita os dados.';
+
+/** Data e hora do escritório → instante (ISO). O fuso decide o deslocamento, inclusive em quem tem horário de verão. */
+export function instanteLocal(dia, hora, fuso) {
+  const comoUtc = new Date(`${dia}T${hora}:00Z`);
+  const partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(comoUtc).map((p) => [p.type, p.value]));
+  const visto = new Date(`${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}:00Z`);
+  return new Date(comoUtc.getTime() - (visto.getTime() - comoUtc.getTime())).toISOString();
+}
+
+/** Confere cliente e processo da proposta e devolve os nomes para o cartão. */
+async function vinculos(a, u) {
+  const cliente = a.cliente_id ? await linha('SELECT id, nome FROM clientes WHERE id = $1', [a.cliente_id]) : null;
+  if (a.cliente_id && !cliente) return { erro: 'Cliente não encontrado. Use clientes_buscar para achar o id.' };
+  const processo = a.processo_id && ehJuridico(u) ? await linha('SELECT id, numero_cnj FROM processos WHERE id = $1', [a.processo_id]) : null;
+  if (a.processo_id && !processo) return { erro: 'Processo não encontrado ou fora do seu acesso. Use processos_buscar para achar o id.' };
+  return { cliente, processo, linhas: [...(cliente ? [{ rotulo: 'Cliente', valor: cliente.nome }] : []), ...(processo ? [{ rotulo: 'Processo', valor: processo.numero_cnj }] : [])], nomes: cliente ? [cliente.nome] : [] };
+}
+async function propor({ u, conversaId }, tipo, dados, cartao, nomes) {
+  const p = await criarProposta({ u, conversaId, tipo, dados, cartao });
+  if (p.erro) return p;
+  return { dados: { proposta_id: p.id, estado: 'aguardando_confirmacao', instrucao: INSTRUCAO_PROPOSTA }, resumo: `proposta de ${tipo} aguardando confirmação`, nomes, proposta: p };
+}
+
+FERRAMENTAS.push(
+  {
+    nome: 'tarefa_propor', modulo: 'agenda', proposta: 'tarefa',
+    descricao: 'Propõe criar uma tarefa. Não cria: a pessoa confirma na tela. Use quando pedirem para anotar, lembrar ou criar uma tarefa.',
+    parametros: { type: 'object', additionalProperties: false, required: ['titulo'], properties: { titulo: { type: 'string', maxLength: 200 }, descricao: { type: 'string', maxLength: 2000 }, vencimento: DATA, cliente_id: { type: 'integer', minimum: 1 }, processo_id: { type: 'integer', minimum: 1 } } },
+    chip: () => 'Montando a proposta de tarefa',
+    async executar(a, c) {
+      const v = await vinculos(a, c.u);
+      if (v.erro) return v;
+      const dados = { titulo: a.titulo.trim(), ...(a.descricao ? { descricao: a.descricao } : {}), ...(a.vencimento ? { vencimento: a.vencimento } : {}), ...(v.cliente ? { cliente_id: v.cliente.id } : {}), ...(v.processo ? { processo_id: v.processo.id } : {}) };
+      return propor(c, 'tarefa', dados, { titulo: dados.titulo, linhas: [...(a.vencimento ? [{ rotulo: 'Vencimento', valor: brData(a.vencimento) }] : []), ...v.linhas, { rotulo: 'Responsável', valor: 'você' }, ...(a.descricao ? [{ rotulo: 'Descrição', valor: curto(a.descricao, 300) }] : [])] }, v.nomes);
+    },
+  },
+  {
+    nome: 'compromisso_propor', modulo: 'agenda', proposta: 'compromisso',
+    descricao: 'Propõe marcar um compromisso com um cliente (atendimento, audiência, perícia). Não cria: a pessoa confirma na tela. Precisa do id do cliente (clientes_buscar), da data e da hora.',
+    parametros: { type: 'object', additionalProperties: false, required: ['cliente_id', 'data', 'hora'], properties: { tipo: { type: 'string', enum: ['atendimento', 'audiencia', 'pericia', 'outro'] }, titulo: { type: 'string', maxLength: 200 }, cliente_id: { type: 'integer', minimum: 1 }, processo_id: { type: 'integer', minimum: 1 }, data: DATA, hora: HORA, modalidade: { type: 'string', enum: ['presencial', 'online', 'telefone'] }, local: { type: 'string', maxLength: 300 } } },
+    chip: () => 'Montando a proposta de compromisso',
+    async executar(a, c) {
+      const v = await vinculos(a, c.u);
+      if (v.erro) return v;
+      const inicio = instanteLocal(a.data, a.hora, c.fuso);
+      if (new Date(inicio) < c.agora) return { erro: 'A data e a hora já passaram. Confirme a data com a pessoa.' };
+      const tipo = a.tipo || 'atendimento';
+      const dados = { tipo, cliente_id: v.cliente.id, inicio, ...(a.titulo ? { titulo: a.titulo.trim() } : {}), ...(v.processo ? { processo_id: v.processo.id } : {}), ...(a.modalidade ? { modalidade: a.modalidade } : {}), ...(a.local ? { local: a.local } : {}) };
+      return propor(c, 'compromisso', dados, { titulo: a.titulo?.trim() || ROTULO_COMP[tipo], linhas: [{ rotulo: 'Tipo', valor: ROTULO_COMP[tipo] }, { rotulo: 'Quando', valor: `${brData(a.data)} às ${a.hora}` }, ...v.linhas, ...(a.modalidade ? [{ rotulo: 'Modalidade', valor: a.modalidade }] : []), ...(a.local ? [{ rotulo: 'Local', valor: a.local }] : [])],
+        aviso: 'Se os lembretes do escritório estiverem ligados, o cliente recebe o lembrete automático deste compromisso pelo WhatsApp.' }, v.nomes);
+    },
+  },
+  {
+    nome: 'prazo_propor', modulo: 'processos', juridico: true, proposta: 'prazo',
+    descricao: 'Propõe registrar um prazo processual. Não cria: o advogado confirma na tela. Informe o vencimento, OU o início e a quantidade de dias (o sistema calcula o vencimento com feriados e o calendário do tribunal). Nunca calcule o vencimento você mesmo.',
+    parametros: { type: 'object', additionalProperties: false, required: ['descricao'], properties: { descricao: { type: 'string', maxLength: 300 }, vencimento: DATA, inicio: DATA, dias: { type: 'integer', minimum: 1, maximum: 3650 }, dias_uteis: { type: 'boolean' }, processo_id: { type: 'integer', minimum: 1 }, cliente_id: { type: 'integer', minimum: 1 } } },
+    chip: () => 'Montando a proposta de prazo',
+    async executar(a, c) {
+      if (!a.vencimento && !(a.inicio && a.dias)) return { erro: 'Informe o vencimento, ou o início e a quantidade de dias.' };
+      const v = await vinculos(a, c.u);
+      if (v.erro) return v;
+      const uteis = a.dias_uteis !== false;
+      const dados = { descricao: a.descricao.trim(), ...(a.vencimento ? { vencimento: a.vencimento } : { inicio: a.inicio, dias: a.dias, dias_uteis: uteis }), ...(v.processo ? { processo_id: v.processo.id } : {}), ...(v.cliente ? { cliente_id: v.cliente.id } : {}) };
+      return propor(c, 'prazo', dados, { titulo: dados.descricao, linhas: [a.vencimento ? { rotulo: 'Vencimento', valor: brData(a.vencimento) } : { rotulo: 'Contagem', valor: `${a.dias} dias ${uteis ? 'úteis' : 'corridos'} a partir de ${brData(a.inicio)} (o sistema calcula o vencimento ao confirmar)` }, ...v.linhas, { rotulo: 'Responsável', valor: 'você' }],
+        aviso: 'Confira a data e a contagem antes de confirmar: a responsabilidade pelo prazo é do advogado.' }, v.nomes);
+    },
+  },
+);
+
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 export const ferramenta = (nome) => POR_NOME.get(nome) || null;
 
@@ -246,6 +322,7 @@ export function motivoSemAcesso(f, u) {
   if (f.juridico && !ehJuridico(u)) return 'Consulta jurídica: disponível para advogados e estagiários.';
   if (f.advogado && !ehAdvogado(u) && !comCargo(u)) return 'Consulta disponível para advogados.';
   if (f.modulo && comCargo(u) && !pode(u.cargo.permissoes, f.modulo, 'ver')) return 'O seu cargo não tem acesso a essa área.';
+  if (f.proposta) return motivoSemCriar(f.proposta, u);
   return null;
 }
 
