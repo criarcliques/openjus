@@ -12,6 +12,12 @@ export interface Novidade {
 
 export const NOVIDADES: Novidade[] = [
   {
+    data: '2026-12-15',
+    titulo: 'Kit de documentos logo depois do cadastro',
+    resumo: 'Cadastrou o cliente, o OpenJus já oferece procuração, contrato de honorários e declaração de hipossuficiência preenchidos. Um clique gera os PDFs; outro cria os links de assinatura. O que faltar no cadastro é pedido ali mesmo.',
+    tela: 'clientes',
+  },
+  {
     data: '2026-12-14',
     titulo: 'Fale com o OpenJus',
     resumo: 'A bolinha dourada no canto da tela ouve você: diga "abrir prazos" para ir à tela, ou faça uma pergunta e ela vai para o OpenJus IA. O reconhecimento de voz é o do navegador (Chrome, Edge e Safari).',

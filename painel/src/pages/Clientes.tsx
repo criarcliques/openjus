@@ -19,6 +19,7 @@ import { ChaveDoCliente, RepasseDoCliente } from '../components/RepasseCliente';
 import { GerarDocumento } from '../components/GerarDocumento';
 import { Notas } from '../components/Notas';
 import { DadosPessoaisCliente } from '../components/DadosPessoaisCliente';
+import { KitDocumentos } from '../components/KitDocumentos';
 import { CamposDoItem, ChipEtiqueta, EtiquetasDoItem, FiltroEtiquetas, useFiltroEtiquetas } from '../components/Etiquetas';
 import {
  Avatar, Busca, Campo, Chips, dataBr, Grupo, Kpi, Modal, Pagina, Pilula, reais, Tabela, Topo, Vazio, type Coluna,
@@ -52,6 +53,8 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
   const [resp, setResp] = useState<string>('todos');
   const [segmento, setSegmento] = useState<'todos' | 'atrasados' | 'receber' | 'sem-processo' | 'novos'>('todos');
   const [aberto, setAberto] = useState<number | null>(clienteInicial ?? null);
+  // cliente recém-cadastrado: a ficha abre já oferecendo o kit de documentos (procuração, contrato, declaração)
+  const [kitDoNovo, setKitDoNovo] = useState<number | null>(null);
   const [form, setForm] = useState<Cliente | 'novo' | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -122,6 +125,7 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
       await carregar();
       onAtualizarResumo?.();
       setAberto(r.cliente.id);
+      setKitDoNovo(r.cliente.id);
     } catch (e) { setErro(erroMsg(e, 'Não foi possível converter o contato.')); }
   }
   async function arquivarLead(l: Lead) {
@@ -133,7 +137,9 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
       <PaginaDoCliente
         id={aberto}
         sessao={sessao}
-        onVoltar={() => { setAberto(null); void carregar(); }}
+        onVoltar={() => { setAberto(null); setKitDoNovo(null); void carregar(); }}
+        kitAoAbrir={kitDoNovo === aberto}
+        aoFecharKit={() => setKitDoNovo(null)}
         onEditar={(c) => setForm(c)}
         onAbrirCaso={onAbrirCaso}
         recarregarLista={carregar}
@@ -286,7 +292,7 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
             setAviso(novo ? `${c.nome} cadastrado.` : `Cadastro de ${c.nome} atualizado.`);
             await carregar();
             onAtualizarResumo?.();
-            if (novo) setAberto(c.id);
+            if (novo) { setAberto(c.id); setKitDoNovo(c.id); }
           }}
         />
       )}
@@ -295,10 +301,11 @@ export function PaginaClientes({ sessao, onAtualizarResumo, onAbrirCaso, cliente
 }
 
 // ---------------- página de um cliente ----------------
-function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarregarLista, form, fecharForm }: {
+function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarregarLista, form, fecharForm, kitAoAbrir, aoFecharKit }: {
   id: number; sessao: SessaoRito; onVoltar: () => void; onEditar: (c: Cliente) => void; onAbrirCaso?: (id: number) => void;
-  recarregarLista: () => Promise<void>; form: Cliente | 'novo' | null; fecharForm: () => void;
+  recarregarLista: () => Promise<void>; form: Cliente | 'novo' | null; fecharForm: () => void; kitAoAbrir: boolean; aoFecharKit: () => void;
 }) {
+  const [kit, setKit] = useState<'novo' | 'botao' | null>(null);
   const [ficha, setFicha] = useState<FichaCliente | null>(null);
   const [prazos, setPrazos] = useState<Prazo[]>([]);
   const [honorarios, setHonorarios] = useState<Honorario[]>([]);
@@ -308,6 +315,7 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
   const [confirmar, setConfirmar] = useState<'inativar' | 'anonimizar' | null>(null);
   const juridico = sessao.permissoes.juridico;
   const financeiro = sessao.permissoes.admin || podeFaturar(sessao);
+  useEffect(() => { if (kitAoAbrir && juridico) setKit('novo'); }, [kitAoAbrir, juridico]);
 
   const carregar = useCallback(async () => {
     try {
@@ -467,6 +475,14 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
             </div>
           </Grupo>
 
+          {juridico && (
+            <Grupo icone={FileText} titulo="Kit de documentos">
+              <div className="k-lista py-4">
+                <p className="text-[13px] k-suave mb-3">Procuração, contrato de honorários e declarações, preenchidos com o cadastro e prontos para assinar.</p>
+                <button type="button" className="sl-btn-escuro" onClick={() => setKit('botao')}>Gerar documentos</button>
+              </div>
+            </Grupo>
+          )}
           {juridico && <GerarDocumento clienteId={c.id} />}
           <CamposDoItem entidade="cliente" id={c.id} podeEditar podeGerir={sessao.usuario.papel === 'dono'} />
           <DadosPessoaisCliente clienteId={c.id} pessoaJuridica={c.tipo_pessoa === 'PJ'} podeEditar />
@@ -531,6 +547,10 @@ function PaginaDoCliente({ id, sessao, onVoltar, onEditar, onAbrirCaso, recarreg
         <FormCliente cliente={form} onFechar={fecharForm} onSalvo={async () => { fecharForm(); setAviso('Cadastro atualizado.'); await carregar(); await recarregarLista(); }} />
       )}
       {contratoAberto && <VerContrato contrato={contratoAberto} onFechar={() => setContratoAberto(null)} />}
+      {kit && (
+        <KitDocumentos cliente={c} recemCadastrado={kit === 'novo'} podeDefinirPadrao={sessao.permissoes.advogado}
+          onFechar={() => { setKit(null); aoFecharKit(); }} onMudouCadastro={() => void carregar()} />
+      )}
     </Pagina>
   );
 }

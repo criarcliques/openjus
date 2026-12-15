@@ -75,7 +75,8 @@ export async function gerarPdf(doc, { config, titulo = 'Documento', autor = 'Ope
       if (extra.caixaAlta) texto = texto.toUpperCase();
       for (const pedaco of texto.split(/( +|\n)/)) {
         if (!pedaco) continue;
-        if (pedaco === '\n') { fechar(); if (palavras.length) palavras.at(-1).quebra = true; else palavras.push({ frag: [], w: 0, quebra: true }); continue; }
+        // quebra de linha manual. Duas seguidas deixam uma linha em branco (antes se fundiam numa só, e o .docx já deixava)
+        if (pedaco === '\n') { fechar(); if (palavras.length && !palavras.at(-1).quebra) palavras.at(-1).quebra = true; else palavras.push({ frag: [], w: 0, quebra: true }); continue; }
         if (/^ +$/.test(pedaco)) { fechar(); continue; }
         atual ??= { frag: [], w: 0 };
         const w = fonte.widthOfTextAtSize(pedaco, tamanho);
@@ -136,7 +137,9 @@ export async function gerarPdf(doc, { config, titulo = 'Documento', autor = 'Ope
     const max = largura - (o.margemEsq || 0);
     const { linhas, espaco } = quebrar(palavrasDe(trechos, tamanho, o), max, tamanho, o.recuo || 0);
     itens.push({ tipo: 'texto', linhas, espaco, tamanho, max, alturaLinha: o.alturaLinha ?? linhaCorpo, alinhar: o.alinhar || 'justificado', recuo: o.recuo || 0,
-      margemEsq: o.margemEsq || 0, antes: o.antes || 0, depois: o.depois || 0, comProximo: !!o.comProximo, cor: o.cor || tinta });
+      margemEsq: o.margemEsq || 0, antes: o.antes || 0, depois: o.depois || 0, comProximo: !!o.comProximo, cor: o.cor || tinta,
+      // parágrafo curto com quebras de linha manuais (data, traço e nome de quem assina): não se divide entre páginas
+      inteiro: linhas.length <= 8 && trechos.some((t) => t.x.includes('\n')) });
   };
   const imagens = [];
   for (const [idx, b] of doc.blocos.entries()) {
@@ -240,6 +243,7 @@ export async function gerarPdf(doc, { config, titulo = 'Documento', autor = 'Ope
     const total = it.linhas.length;
     // título não fica sozinho no fim da página: precisa caber ele e duas linhas do que vem depois
     if (it.comProximo && !noTopo() && y - total * it.alturaLinha - it.depois - 2 * linhaCorpo < base) novaPagina();
+    if (it.inteiro && !noTopo() && y - total * it.alturaLinha < base) novaPagina();
     let feitas = 0;
     while (feitas < total) {
       const restam = total - feitas;
