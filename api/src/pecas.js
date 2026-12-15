@@ -1,6 +1,9 @@
 // Rotas do editor de peças: peças, versões, modelos, preferências de formatação e .docx.
 // Só a equipe jurídica (advogados e estagiários). Peça de processo que a pessoa não vê também some (RLS, migração 020).
 import { carregarContexto } from './doc/contexto.js';
+import { gerarPdf, ErroPdf } from './doc/pdf.js';
+import { guardarArquivo } from './arquivos.js';
+import { registrarAuditoria } from './auditoria.js';
 import { valoresPorChave } from './doc/variaveis.js';
 import { linha, linhas, query } from './db.js';
 import { falha, texto, inteiro, opcao } from './http.js';
@@ -8,6 +11,8 @@ import { exigirJuridico, exigirDono } from './auth.js';
 import { validarDoc, camposPendentes, preencherCampos, gerarDocx, mesclarConfig, validarConfig, CONFIG_PADRAO, FONTES } from './pecas-doc.js';
 import { MODELOS_PADRAO } from './pecas-modelos.js';
 import { importarArquivo } from './pecas-importar.js';
+
+const nomeDeArquivo = (titulo) => titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 80) || 'peca';
 
 // resposta em arquivo (o servidor envia os bytes em vez de JSON)
 export const ARQUIVO = Symbol.for('rito.arquivo');
@@ -160,7 +165,7 @@ export async function rotasPecas(req, caminho, corpo, u, params) {
     return [201, { peca: nova, pendentes: camposPendentes(nova.conteudo) }];
   }
 
-  if ((r = caminho.match(/^\/api\/pecas\/(\d+)(?:\/(docx|versoes|restaurar|preencher))?(?:\/(\d+))?$/))) {
+  if ((r = caminho.match(/^\/api\/pecas\/(\d+)(?:\/(docx|pdf|pdf-para-documentos|versoes|restaurar|preencher))?(?:\/(\d+))?$/))) {
     const id = Number(r[1]);
     const peca = await linha(`${SELECT_PECA} WHERE pc.id = $1`, [id]);
     if (!peca) falha(404, 'Peça não encontrada.');
@@ -188,8 +193,27 @@ export async function rotasPecas(req, caminho, corpo, u, params) {
 
     if (sub === 'docx' && m === 'GET') {
       const buf = gerarDocx(peca.conteudo, await lerConfigPecas(), { titulo: peca.titulo, autor: peca.atualizado_por_nome || 'Rito' });
-      const nome = `${peca.titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 80) || 'peca'}.docx`;
+      const nome = `${nomeDeArquivo(peca.titulo)}.docx`;
       return [200, arquivo(nome, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buf)];
+    }
+
+    // PDF gerado no servidor, do mesmo conteúdo do .docx (src/doc/pdf.js). Campo {{...}} sem valor segura o PDF: sairia
+    // impresso como se fosse dado. A pessoa pode mandar gerar assim mesmo (?forcar=1), e isso fica na auditoria.
+    if ((sub === 'pdf' && m === 'GET') || (sub === 'pdf-para-documentos' && m === 'POST')) {
+      const pendentes = camposPendentes(peca.conteudo);
+      const forcar = params?.get('forcar') === '1' || corpo?.forcar === true;
+      if (pendentes.length && !forcar) falha(409, `Faltam ${pendentes.length === 1 ? 'um campo' : `${pendentes.length} campos`} para preencher antes do PDF.`, { pendentes });
+      let pdf;
+      try {
+        pdf = await gerarPdf(peca.conteudo, { config: await lerConfigPecas(), titulo: peca.titulo, autor: (await linha('SELECT nome FROM contas WHERE id = conta_atual()'))?.nome || 'OpenJus' });
+      } catch (e) { if (e instanceof ErroPdf) falha(e.status, e.message); throw e; }
+      if (pendentes.length) await registrarAuditoria({ usuario: u, acao: 'documento.pdf_com_pendencias', entidade: 'peca', entidadeId: id, depois: { campos: pendentes.length }, req });
+      const nome = `${nomeDeArquivo(peca.titulo)}.pdf`;
+      if (sub === 'pdf') return [200, arquivo(nome, 'application/pdf', Buffer.from(pdf.bytes))];
+      // guarda o PDF nos documentos do cliente (é dele que sai o envelope de assinatura)
+      const guardado = await guardarArquivo({ buf: Buffer.from(pdf.bytes), titulo: peca.titulo, nomeArquivo: nome, mime: 'application/pdf', clienteId: peca.cliente_id, processoId: peca.processo_id, criadoPor: u.id });
+      await registrarAuditoria({ usuario: u, acao: 'documento.pdf_guardar', entidade: 'peca', entidadeId: id, depois: { documento_id: guardado.id, paginas: pdf.paginas }, req });
+      return [201, { documento_id: guardado.id, paginas: pdf.paginas, avisos: pdf.avisos }];
     }
 
     if (sub === 'versoes' && m === 'GET') {

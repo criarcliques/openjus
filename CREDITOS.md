@@ -46,7 +46,7 @@ O OpenJus é um fork do Rito. O que ele incorpora além do que está acima:
 | projeto | link | licença | para que usamos |
 | --- | --- | --- | --- |
 | Rito | https://github.com/matheusmongarde/rito | MIT | a base inteira do sistema |
-| pdf-lib | https://github.com/Hopding/pdf-lib | MIT | página "Registro de assinaturas" no PDF assinado (`api/src/assinaturas.js`) |
+| pdf-lib | https://github.com/Hopding/pdf-lib | MIT | página "Registro de assinaturas" no PDF assinado (`api/src/assinaturas.js`) e PDF das peças gerado no servidor (`api/src/doc/pdf.js`) |
 | PDF.js (`pdfjs-dist`) | https://github.com/mozilla/pdf.js | Apache-2.0 | mostrar o PDF na página pública de assinatura (`painel/src/publico/VerPdf.tsx`) |
 | Manrope (fonte) | https://github.com/sharanda/manrope | SIL OFL 1.1 | textos do painel e da landing |
 | DM Mono (fonte) | https://github.com/googlefonts/dm-mono | SIL OFL 1.1 | números, datas e metadados |
