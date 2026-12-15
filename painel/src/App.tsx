@@ -47,7 +47,7 @@ import { PaginaRelatorios } from './pages/Relatorios';
 import { BuscaGlobal, type EscolhaBusca } from './components/BuscaGlobal';
 import { PaginaChatEquipe } from './pages/ChatEquipe';
 import {
-  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjIa, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPrevidenciario, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos,
+  OjAgenda, OjAjustes, OjAssinatura, OjAssistente, OjAuditoria, OjAutomacao, OjBomDia, OjCaixa, OjCampanha, OjCargo, OjChat, OjClientes, OjCofre, OjContato, OjContrato, OjConversa, OjDespesa, OjDocumento, OjEquipe, OjFinanceiro, OjFunil, OjGrafico, OjHoras, OjImportar, OjIntimacao, OjJurisprudencia, OjPeca, OjPessoas, OjPeticao, OjPrazo, OjProcesso, OjQuadro, OjRadar, OjInicio, OjWorkflow, OjHabilidade, OjIa, OjRelatorio, OjSelo, OjRaioX, OjCalculo, OjPrevidenciario, OjPdf, OjPdfCapa, OjPdfComprimir, OjPdfDividir, OjPdfImagem, OjPdfJuntar, OjPdfSenha, OjPdfProteger, OjPdfTipos, OjAjuda,
 } from './ui/icones';
 import { PaginaQuadro } from './pages/Quadro';
 import { PaginaPrevidenciario } from './pages/Previdenciario';
@@ -55,6 +55,7 @@ import { PaginaWorkflows } from './pages/Workflows';
 import { PaginaAtividades } from './pages/Atividades';
 import { PaginaHabilidades } from './pages/Habilidades';
 import { PaginaOpenJusIA } from './pages/OpenJusIA';
+import { PaginaAjuda } from './pages/Ajuda';
 import { BolinhaVoz } from './components/voz/BolinhaVoz';
 import { PaginaRaioX } from './pages/RaioX';
 import { PaginaCalculos } from './pages/Calculos';
@@ -154,6 +155,8 @@ const MENU: ItemMenu[] = [
   { id: 'habilidades', rotulo: 'Habilidades da IA', grupo: 'escritorio', icone: OjHabilidade, visivel: (s) => s.permissoes.juridico },
   { id: 'chat', rotulo: 'Chat da equipe', grupo: 'escritorio', icone: OjChat, visivel: () => true },
   { id: 'configuracoes', rotulo: 'Configurações', grupo: 'escritorio', icone: OjAjustes, visivel: () => true },
+  // perguntas frequentes e suporte automático: todo mundo vê, não depende de cargo
+  { id: 'ajuda', rotulo: 'Ajuda', grupo: 'escritorio', icone: OjAjuda, visivel: () => true },
 ];
 
 // cargo (Recepcionista, Estagiário...): cada tela pertence a um módulo; sem "ver" no módulo, a tela some do menu e
@@ -1249,6 +1252,7 @@ export function App() {
               {secao === 'atividades' && <PaginaAtividades sessao={sessao} />}
               {secao === 'ia' && <PaginaOpenJusIA sessao={sessao} />}
               {secao === 'habilidades' && <PaginaHabilidades sessao={sessao} />}
+              {secao === 'ajuda' && <PaginaAjuda sessao={sessao} />}
               {secao === 'workflows' && <PaginaWorkflows sessao={sessao} />}
               {secao === 'previdenciario' && <PaginaPrevidenciario sessao={sessao} />}
               {secao === 'assinaturas' && <PaginaAssinaturas />}

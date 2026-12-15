@@ -1,0 +1,44 @@
+/* Ajuda — perguntas frequentes e suporte automático. Grafite + âmbar, sem gradiente. */
+.aj-chat { border-radius: var(--oj-radius, 12px); background: var(--sl-interno); border: 1px solid var(--sl-linha); overflow: hidden; }
+.aj-fio { display: grid; gap: 18px; align-content: start; max-height: min(56vh, 520px); min-height: 150px; overflow-y: auto; padding: 20px clamp(14px, 3vw, 28px); }
+.aj-inicio { display: grid; gap: 12px; font-size: 14.5px; color: var(--sl-tinta); }
+.aj-eu { justify-self: end; max-width: 85%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--k-escuro, #171C23); color: #F5F3EE; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.aj-ela { display: grid; gap: 10px; max-width: 720px; min-width: 0; padding-left: 14px; border-left: 2px solid var(--oj-amber, #F5AD28); font-size: 14.5px; line-height: 1.6; color: var(--sl-tinta); }
+.aj-titulo-resposta { font-weight: 700; font-size: 15px; }
+.aj-texto { display: grid; gap: 10px; font-size: 14.5px; line-height: 1.6; color: var(--sl-tinta); overflow-wrap: anywhere; }
+.aj-texto ol { list-style: decimal; padding-left: 20px; display: grid; gap: 5px; }
+.aj-abrir { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; background: var(--oj-amber-soft, #FFF2D7); color: var(--oj-amber-texto, #7A5200); cursor: pointer; }
+.aj-abrir:hover { background: color-mix(in srgb, var(--oj-amber, #F5AD28) 34%, var(--sl-interno)); }
+html.tema-escuro .aj-abrir { background: rgba(245, 173, 40, 0.14); color: var(--oj-amber, #F5AD28); }
+.aj-sugestoes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.aj-rotulo { flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--sl-suave); }
+.aj-sugestao { padding: 7px 12px; border-radius: 8px; font-size: 13px; line-height: 1.35; text-align: left; background: var(--k-campo, var(--sl-icone)); color: var(--sl-tinta); box-shadow: 0 0 0 1px var(--sl-linha); cursor: pointer; }
+.aj-sugestao:hover { background: var(--k-hover, var(--sl-grupo)); }
+.aj-util { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--sl-suave); }
+.aj-util button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 8px; color: var(--sl-tinta); box-shadow: 0 0 0 1px var(--sl-linha); cursor: pointer; }
+.aj-util button:hover { background: var(--k-hover, var(--sl-grupo)); }
+.aj-nota, .aj-humano-vazio { font-size: 13px; color: var(--sl-suave); }
+.aj-humano { display: flex; flex-wrap: wrap; gap: 8px; }
+.aj-humano a { text-decoration: none; }
+.aj-caixa { display: flex; align-items: center; gap: 8px; margin: 0 clamp(10px, 2vw, 18px); padding: 6px 6px 6px 14px; border-radius: 12px; background: var(--k-campo, var(--sl-icone)); box-shadow: 0 0 0 1px var(--sl-linha); }
+.aj-caixa:focus-within { box-shadow: 0 0 0 2px var(--oj-amber, #F5AD28); }
+.aj-caixa input { flex: 1; min-width: 0; height: 38px; background: transparent; outline: none; font-size: 14.5px; color: var(--sl-tinta); }
+.aj-caixa input::placeholder { color: var(--sl-suave); }
+.aj-caixa button { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; background: var(--sl-tinta); color: var(--sl-interno); cursor: pointer; }
+.aj-caixa button:disabled { opacity: 0.35; cursor: default; }
+.aj-rodape { padding: 9px 18px 13px; font-size: 11.5px; color: var(--sl-suave); text-align: center; }
+
+.aj-categorias { margin-bottom: 14px; overflow-x: auto; }
+.aj-categorias .k-chips { flex-wrap: wrap; }
+.aj-lista { border: 1px solid var(--sl-linha); border-radius: var(--oj-radius, 12px); background: var(--sl-interno); overflow: hidden; }
+.aj-item + .aj-item { border-top: 1px solid var(--sl-linha); }
+.aj-pergunta { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 18px; text-align: left; cursor: pointer; color: var(--sl-tinta); }
+.aj-pergunta:hover { background: var(--k-hover, var(--sl-grupo)); }
+.aj-pergunta span { flex: 1; min-width: 0; }
+.aj-pergunta b { display: block; font-size: 14.5px; font-weight: 600; }
+.aj-pergunta small { display: block; margin-top: 2px; font-size: 12px; color: var(--sl-suave); }
+.aj-pergunta svg { flex: none; color: var(--sl-suave); transition: transform 160ms ease; }
+.aj-item[data-aberto='true'] .aj-pergunta svg { transform: rotate(180deg); }
+.aj-resposta { padding: 2px 18px 18px; max-width: 760px; }
+.aj-contato { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--sl-linha); border-radius: var(--oj-radius, 12px); background: var(--sl-interno); font-size: 14px; line-height: 1.55; color: var(--sl-tinta); }
+@media (prefers-reduced-motion: reduce) { .aj-pergunta svg { transition: none; } }

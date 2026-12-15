@@ -56,6 +56,7 @@ export type SecaoDestino =
   | 'atendimento-whatsapp'
   | 'conexoes'
   | 'configuracoes'
+  | 'ajuda'
   | 'prazos'
   | 'jurimetria'
   | 'documentos'
