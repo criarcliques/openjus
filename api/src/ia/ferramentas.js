@@ -9,7 +9,10 @@ import { pode, temEspecial, comCargo } from '../cargos.js';
 import { hoje, somarDias, diasEntre } from '../datas.js';
 import { criarProposta, motivoSemCriar } from './propostas.js';
 
-const DATA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', formato: 'AAAA-MM-DD' };
+const DATA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', formato: 'AAAA-MM-DD', dataReal: true };
+// termo de busca dentro de um ILIKE: % e _ digitados valem como texto, não como curinga
+const paraLike = (termo) => termo.replace(/[\\%_]/g, '\\$&');
+const TERMO_CURTO = { erro: 'Termo de busca curto demais: use pelo menos 2 caracteres.' };
 const brData = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : null);
 const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
 const reais = (centavos) => (Number(centavos || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -98,6 +101,7 @@ const FERRAMENTAS = [
     chip: () => 'Procurando processos',
     async executar(a) {
       const termo = a.termo.trim();
+      if (termo.length < 2) return TERMO_CURTO;
       const digitos = termo.replace(/\D/g, '');
       const r = await linhas(`SELECT p.id, p.numero_cnj, p.tribunal, p.classe, p.orgao_julgador, p.arquivado_em IS NOT NULL AS arquivado,
           (SELECT string_agg(c.nome, '; ') FROM processo_clientes pc JOIN clientes c ON c.id = pc.cliente_id WHERE pc.processo_id = p.id) AS clientes
@@ -106,7 +110,7 @@ const FERRAMENTAS = [
           ($2 <> '' AND regexp_replace(p.numero_cnj, '\\D', '', 'g') LIKE '%' || $2 || '%')
           OR p.classe ILIKE '%' || $1 || '%' OR p.assuntos::text ILIKE '%' || $1 || '%'
           OR EXISTS (SELECT 1 FROM processo_clientes pc JOIN clientes c ON c.id = pc.cliente_id WHERE pc.processo_id = p.id AND c.nome ILIKE '%' || $1 || '%'))
-        ORDER BY p.id DESC LIMIT 15`, [termo, digitos.length >= 4 ? digitos : '', a.incluir_arquivados === true]);
+        ORDER BY p.id DESC LIMIT 15`, [paraLike(termo), digitos.length >= 4 ? digitos : '', a.incluir_arquivados === true]);
       return {
         dados: { total: r.length, processos: r.map((p) => ({ id: p.id, numero: p.numero_cnj, tribunal: p.tribunal, classe: p.classe, orgao: p.orgao_julgador, clientes: p.clientes, arquivado: p.arquivado })) },
         resumo: plural(r.length, 'processo encontrado', 'processos encontrados'),
@@ -143,8 +147,10 @@ const FERRAMENTAS = [
     parametros: { type: 'object', additionalProperties: false, required: ['termo'], properties: { termo: { type: 'string', maxLength: 120 } } },
     chip: () => 'Procurando clientes',
     async executar(a) {
+      const termo = a.termo.trim();
+      if (termo.length < 2) return TERMO_CURTO;
       const r = await linhas(`SELECT c.id, c.nome, c.tipo_pessoa, c.ativo, (SELECT count(*)::int FROM processo_clientes pc WHERE pc.cliente_id = c.id) AS processos
-        FROM clientes c WHERE c.nome ILIKE '%' || $1 || '%' ORDER BY c.ativo DESC, lower(c.nome) LIMIT 15`, [a.termo.trim()]);
+        FROM clientes c WHERE c.nome ILIKE '%' || $1 || '%' ORDER BY c.ativo DESC, lower(c.nome) LIMIT 15`, [paraLike(termo)]);
       return {
         dados: { total: r.length, clientes: r.map((c) => ({ id: c.id, nome: c.nome, pessoa: c.tipo_pessoa, ativo: c.ativo, processos: c.processos })) },
         resumo: plural(r.length, 'cliente encontrado', 'clientes encontrados'),
@@ -180,14 +186,18 @@ const FERRAMENTAS = [
     chip: () => 'Procurando aniversariantes',
     async executar(a, { fuso, agora }) {
       const dia = hoje(agora, fuso);
-      const r = await linhas(`SELECT c.nome, d.data_nascimento FROM clientes_dados d JOIN clientes c ON c.id = d.cliente_id WHERE c.ativo AND d.data_nascimento IS NOT NULL`);
-      const ano = Number(dia.slice(0, 4));
+      // os dias da janela como MM-DD: o banco filtra por eles (em vez de trazer todo cliente com data de nascimento).
+      // Quem nasceu em 29/02 comemora em 28/02 nos anos sem 29/02.
+      const proximos = new Map(); // MM-DD → data do aniversário (AAAA-MM-DD)
+      for (let n = 0; n <= (a.dias || 7); n += 1) { const d = somarDias(dia, n); proximos.set(d.slice(5), d); }
+      if (proximos.has('02-28') && !proximos.has('02-29')) proximos.set('02-29', proximos.get('02-28'));
+      const r = await linhas(`SELECT c.nome, d.data_nascimento FROM clientes_dados d JOIN clientes c ON c.id = d.cliente_id
+        WHERE c.ativo AND d.data_nascimento IS NOT NULL AND to_char(d.data_nascimento, 'MM-DD') = ANY($1::text[]) LIMIT 200`, [[...proximos.keys()]]);
       const itens = r.map((x) => {
-        const n = iso(x.data_nascimento);
-        let prox = `${ano}${n.slice(4)}`;
-        if (prox < dia) prox = `${ano + 1}${n.slice(4)}`;
-        return { nome: x.nome, aniversario: brData(prox).slice(0, 5), em_dias: diasEntre(dia, prox), faz: Number(prox.slice(0, 4)) - Number(n.slice(0, 4)) };
-      }).filter((x) => x.em_dias >= 0 && x.em_dias <= (a.dias || 7)).sort((x, y) => x.em_dias - y.em_dias).slice(0, 40);
+        const nascimento = iso(x.data_nascimento);
+        const quando = proximos.get(nascimento.slice(5));
+        return { nome: x.nome, aniversario: brData(quando).slice(0, 5), em_dias: diasEntre(dia, quando), faz: Number(quando.slice(0, 4)) - Number(nascimento.slice(0, 4)) };
+      }).sort((x, y) => x.em_dias - y.em_dias || x.nome.localeCompare(y.nome, 'pt-BR')).slice(0, 40);
       return { dados: { total: itens.length, itens }, resumo: plural(itens.length, 'aniversariante', 'aniversariantes'), nomes: itens.map((i) => i.nome),
         cartao: itens.length ? { tipo: 'lista', titulo: 'Aniversariantes', destino: 'clientes', itens: itens.slice(0, 12).map((i) => ({ principal: i.nome, detalhe: `${i.aniversario} · ${i.faz} anos`, marca: i.em_dias === 0 ? 'hoje' : null })) } : null };
     },

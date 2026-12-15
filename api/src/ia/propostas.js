@@ -3,7 +3,7 @@
 // identidade de quem confirmou. Nada é criado sem o clique da pessoa.
 import { linha, query, transacao } from '../db.js';
 import { falha } from '../http.js';
-import { ehAdvogado, ehJuridico } from '../auth.js';
+import { ehAdvogado } from '../auth.js';
 import { pode, comCargo } from '../cargos.js';
 import { registrarAuditoria } from '../auditoria.js';
 import { rotasEscritorio } from '../rotas-escritorio.js';
@@ -48,7 +48,7 @@ async function ler(id) {
   return p;
 }
 
-export async function rotasPropostas(req, caminho, corpo, u) {
+export async function rotasPropostas(req, caminho, _corpo, u) {
   const r = caminho.match(/^\/api\/ia\/propostas\/(\d+)\/(confirmar|descartar)$/);
   if (!r || req.method !== 'POST') return null;
   const id = Number(r[1]);

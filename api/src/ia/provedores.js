@@ -152,6 +152,39 @@ async function* gemini({ cfg, mensagens, ferramentas, sinal, fetchFn }) {
 const lerJsonOuTexto = (s) => { try { return JSON.parse(s); } catch { return s; } };
 
 // ---------------------------------------------------------------- Ollama ----------------------------------------------------------------
+/**
+ * Alguns modelos locais "pensam em voz alta" entre <think> e </think> mesmo com think desligado. Esse trecho não vai
+ * para a pessoa. O texto chega aos pedaços, então a marca pode vir partida ("<thi" + "nk>"): o fim duvidoso fica retido.
+ */
+export function filtroDePensamento() {
+  const ABRE = '<think>';
+  const FECHA = '</think>';
+  let dentro = false;
+  let retido = '';
+  const comecoDe = (texto, marca) => { for (let n = Math.min(marca.length - 1, texto.length); n > 0; n -= 1) if (marca.startsWith(texto.slice(-n))) return n; return 0; };
+  return {
+    empurrar(delta) {
+      let texto = retido + delta;
+      let saida = '';
+      retido = '';
+      for (;;) {
+        const marca = dentro ? FECHA : ABRE;
+        const i = texto.indexOf(marca);
+        if (i < 0) {
+          const n = comecoDe(texto, marca);
+          if (!dentro) saida += texto.slice(0, texto.length - n);
+          retido = n ? texto.slice(-n) : '';
+          return saida;
+        }
+        if (!dentro) saida += texto.slice(0, i);
+        texto = texto.slice(i + marca.length);
+        dentro = !dentro;
+      }
+    },
+    fim() { const r = dentro ? '' : retido; retido = ''; return r; },
+  };
+}
+
 const semFerramentas = new Set(); // modelos locais que recusaram ferramentas: da próxima vez já vão pelo protocolo em texto
 export function _zerarModelosSemFerramentas() { semFerramentas.clear(); }
 
@@ -180,10 +213,11 @@ async function* ollama(entrada) {
   const chamadas = [];
   let texto = '';
   let uso = null;
+  const pensamento = filtroDePensamento();
+  const soltar = function* soltar(delta) { if (delta) { texto += delta; yield { tipo: 'texto', delta }; } };
   for await (const j of lerNdjson(r, sinal)) {
     if (j.error) throw new ErroIa('indisponivel', 'Ollama: erro durante a resposta.');
-    // alguns modelos "pensam" em voz alta mesmo com think desligado: o trecho entre <think> não vai para a pessoa
-    if (j.message?.content) { texto += j.message.content; yield { tipo: 'texto', delta: j.message.content }; }
+    if (j.message?.content) yield* soltar(pensamento.empurrar(j.message.content));
     for (const t of j.message?.tool_calls || []) {
       if (!t.function?.name) continue;
       n += 1;
@@ -191,6 +225,7 @@ async function* ollama(entrada) {
     }
     if (j.done) uso = j.prompt_eval_count !== undefined ? { entrada: j.prompt_eval_count || 0, saida: j.eval_count || 0 } : null;
   }
+  yield* soltar(pensamento.fim());
   yield* chamadas;
   yield uso ? { tipo: 'uso', ...uso } : { tipo: 'uso', entrada: estimar(JSON.stringify(msgs)), saida: estimar(texto), estimado: true };
   yield { tipo: 'fim', motivo: chamadas.length ? 'ferramentas' : 'parada' };
