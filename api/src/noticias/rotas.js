@@ -13,7 +13,7 @@ import { linha, linhas } from '../db.js';
 import { falha } from '../http.js';
 import { lerAjustes } from '../ajustes.js';
 import { fusoValido, FUSO_PADRAO } from '../fusos.js';
-import { CANAIS, VEICULOS, canaisLigados } from './canais.js';
+import { CANAIS, VEICULOS, canaisLigados, noticiasNoPainel } from './canais.js';
 import { AREAS, AREA_GERAL, TIPOS, DICIONARIO_VERSAO, classificar } from './classificar.js';
 import { situacaoDosCanais } from './coleta.js';
 import { destaques, listar, lerCursor, principalDe, diaLocal, ErroCursor, JANELA_DA_LISTA_DIAS } from './selecao.js';
@@ -82,16 +82,19 @@ function grupoParaResposta(grupo, principal, fuso) {
 
 /**
  * Como está a coleta. 'ok': todos os canais ligados foram conferidos há pouco. 'parcial': algum está atrasado.
- * 'atrasado': todos (ou a coleta está desligada). verificado_em é a conferência mais ANTIGA entre os canais em dia: a
- * hora a partir da qual pode ter saído algo que ainda não está aqui. Canal sem novidade não é canal atrasado.
+ * 'atrasado': todos (ou a coleta está desligada).
+ * verificado_em, com algum canal em dia, é a conferência mais ANTIGA entre eles: a hora a partir da qual pode ter saído
+ * algo que ainda não está aqui. Com todos atrasados, é a última conferência que deu certo (a hora real do que está na
+ * tela). Nunca conferido: nulo. Canal sem novidade não é canal atrasado.
  */
 async function estadoDaColeta(ligados, agora) {
   const canais = (await situacaoDosCanais({ ligados, agora })).filter((c) => c.ligado);
   const emDia = canais.filter((c) => !c.atrasado);
   const atrasados = canais.filter((c) => c.atrasado);
-  const verificado = emDia.map((c) => new Date(c.verificado_em).getTime()).filter(Number.isFinite);
+  const horas = (lista) => lista.map((c) => (c.verificado_em ? new Date(c.verificado_em).getTime() : NaN)).filter(Number.isFinite);
+  const base = emDia.length ? Math.min(...horas(emDia)) : Math.max(...horas(atrasados));
   return {
-    verificado_em: verificado.length ? new Date(Math.min(...verificado)).toISOString() : null,
+    verificado_em: Number.isFinite(base) ? new Date(base).toISOString() : null,
     estado: !emDia.length ? 'atrasado' : atrasados.length ? 'parcial' : 'ok',
     fontes_atrasadas: atrasados.map((c) => ({ id: c.id, nome: c.nome, veiculo: c.veiculo })),
   };
@@ -111,6 +114,7 @@ async function fusoDoPedido(params) {
 export async function rotasNoticias(req, caminho, corpo, u, params, { agora = new Date(), ligados = canaisLigados() } = {}) {
   if (caminho !== '/api/noticias' && caminho !== '/api/noticias/destaques') return null;
   if (req.method !== 'GET') return null;
+  if (!noticiasNoPainel(u.conta_id)) falha(403, 'As notícias jurídicas não estão ligadas para este escritório.');
   const fuso = await fusoDoPedido(params);
   const artigos = await catalogo(ligados);
   const comum = { data_local: diaLocal(agora, fuso), fuso, ...(await estadoDaColeta(ligados, agora)) };

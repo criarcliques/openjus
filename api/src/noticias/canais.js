@@ -119,6 +119,19 @@ export function canaisLigados(env = process.env) {
   return CANAIS.filter((c) => pedidos.includes(c.id));
 }
 
+/**
+ * O bloco de notícias aparece no painel deste escritório? Controle independente da coleta e dos canais:
+ *   NOTICIAS_PAINEL vazio       ninguém vê (as rotas respondem 403 e o painel nem chama)
+ *   NOTICIAS_PAINEL=todos       todo escritório vê
+ *   NOTICIAS_PAINEL=12,40       só os escritórios piloto (ids das contas; "1" é a conta 1, não "ligado")
+ */
+export function noticiasNoPainel(contaId, env = process.env) {
+  const v = String(env.NOTICIAS_PAINEL ?? '').trim().toLowerCase();
+  if (!v) return false;
+  if (v === 'todos') return true;
+  return v.split(',').map((x) => x.trim()).includes(String(contaId));
+}
+
 export const retencaoDoVeiculo = (veiculo, canais = CANAIS) => {
   const dias = canais.filter((c) => c.veiculo === veiculo).map((c) => c.retencaoDias).filter((n) => Number.isInteger(n) && n > 0);
   return Math.min(RETENCAO_DIAS, ...dias);

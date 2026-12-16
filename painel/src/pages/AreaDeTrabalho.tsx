@@ -1,13 +1,14 @@
 // Área de trabalho: a primeira tela do painel. Atalhos para tudo o que a pessoa pode abrir, agrupados por assunto,
 // com uma busca só de opções e, ao lado, o que pede atenção agora e as novidades do OpenJus.
 // O menu lateral continua existindo; esta tela é o mapa dele (resolve o "menu gigante" sem esconder nada).
-import { useMemo, useState, type ComponentType } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { ArrowUpRight, Pin, PinOff, Search, X } from 'lucide-react';
 import type { SessaoRito } from '../lib/api';
 import { primeiroNome, saudacao } from '../lib/format';
 import { Pagina } from '../ui/kit';
 import { NOVIDADES } from '../lib/novidades';
 import type { SecaoDestino } from '../components/RadarInicio';
+import { NoticiasJuridicas } from '../components/NoticiasJuridicas';
 
 export interface AtalhoArea {
   id: SecaoDestino;
@@ -83,6 +84,15 @@ const SECOES: Array<{ titulo: string; ids: SecaoDestino[] }> = [
   { titulo: 'Gestão do escritório', ids: ['equipes', 'equipe', 'cargos', 'chat', 'bomdia', 'habilidades', 'auditoria', 'configuracoes'] },
 ];
 
+// a mesma largura em que a grade vira uma coluna só (openjus.css)
+const ESTREITA = '(max-width: 1100px)';
+const ouvirLargura = (avisar: () => void) => {
+  const m = window.matchMedia(ESTREITA);
+  m.addEventListener('change', avisar);
+  return () => m.removeEventListener('change', avisar);
+};
+const telaEstreita = () => window.matchMedia(ESTREITA).matches;
+
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export function PaginaAreaDeTrabalho({ sessao, telas, resumo, avisosDe, fixos, maxFixos, onFixar, onIrPara, onBuscaGeral }: Props) {
@@ -112,6 +122,29 @@ export function PaginaAreaDeTrabalho({ sessao, telas, resumo, avisosDe, fixos, m
     { rotulo: 'Contatos novos', valor: resumo.leads, para: 'contatos' },
   ].filter((a) => porId.has(a.para as SecaoDestino)) as Array<{ rotulo: string; valor: number; para: SecaoDestino; urgente?: boolean }>;
 
+  // Notícias jurídicas: só para o escritório que está no piloto (sem a chave, o bloco não existe e nada é consultado).
+  // Em tela estreita, as prioridades e as notícias sobem para antes do catálogo, na mesma ordem em que são lidas.
+  const comNoticias = !!sessao.recursos?.noticias;
+  const estreita = useSyncExternalStore(ouvirLargura, telaEstreita);
+  const noTopo = comNoticias && estreita;
+  const painelAgora = agora.length > 0 && (
+    <section className="oj-at-painel" aria-label="Agora no escritório">
+      <h2>Agora no escritório</h2>
+      <ul className="oj-at-agora">
+        {agora.map((a) => (
+          <li key={a.rotulo}>
+            <button type="button" onClick={() => onIrPara(a.para)}>
+              <strong data-urgente={!!a.urgente && a.valor > 0}>{a.valor}</strong>
+              <span>{a.rotulo}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.8} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+  const painelNoticias = comNoticias && <NoticiasJuridicas sessao={sessao} />;
+
   return (
     <Pagina>
       <header className="oj-at-topo">
@@ -139,6 +172,7 @@ export function PaginaAreaDeTrabalho({ sessao, telas, resumo, avisosDe, fixos, m
       </header>
 
       <div className="oj-at-grade">
+        {noTopo && <div className="oj-at-antes">{painelAgora}{painelNoticias}</div>}
         <div className="oj-at-principal">
           {secoes.map((s) => (
             <section key={s.titulo} aria-label={s.titulo}>
@@ -186,22 +220,8 @@ export function PaginaAreaDeTrabalho({ sessao, telas, resumo, avisosDe, fixos, m
         </div>
 
         <aside className="oj-at-lateral">
-          {agora.length > 0 && (
-            <section className="oj-at-painel" aria-label="Agora no escritório">
-              <h2>Agora no escritório</h2>
-              <ul className="oj-at-agora">
-                {agora.map((a) => (
-                  <li key={a.rotulo}>
-                    <button type="button" onClick={() => onIrPara(a.para)}>
-                      <strong data-urgente={!!a.urgente && a.valor > 0}>{a.valor}</strong>
-                      <span>{a.rotulo}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.8} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {!noTopo && painelAgora}
+          {!noTopo && painelNoticias}
 
           <section className="oj-at-painel" aria-label="Novidades do OpenJus">
             <h2>Novidades do OpenJus</h2>

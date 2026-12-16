@@ -156,9 +156,9 @@ export function listar(artigos, { agora = new Date(), area = null, fonte = null,
   const visiveis = artigos.filter((a) => a.tipo !== 'publicidade' && a.publicadoEm.getTime() >= desde);
   const serve = (g) => (!area || g.membros.some((a) => a.areas.includes(area))) && (!fonte || g.membros.some((a) => a.veiculo === fonte));
   const ordenar = (grupos) => grupos.filter(serve).map((g) => {
+    // a posição na lista é a da matéria que aparece: a hora mostrada, o dia do separador e a ordem contam a mesma coisa
     const principal = principalDe(g, fonte);
-    const em = (fonte ? principal : maisRecente(g.membros)).publicadoEm.getTime();
-    return { grupo: g, principal, em };
+    return { grupo: g, principal, em: principal.publicadoEm.getTime() };
   }).sort((x, y) => y.em - x.em || y.grupo.id - x.grupo.id);
 
   const daConsulta = ordenar(agrupar(cursor ? visiveis.filter((a) => a.coletadoEm.getTime() <= t) : visiveis));

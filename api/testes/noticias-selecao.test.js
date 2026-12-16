@@ -34,6 +34,7 @@ before(async () => {
     IA_PROVEDOR: 'nenhum',
     RITO_CHAVE_SEGREDOS: 'chave-de-teste-das-noticias-0123456789',
     NOTICIAS_CANAIS: 'stj,camara-direito-justica,conjur',
+    NOTICIAS_PAINEL: 'todos',
   });
   delete process.env.NOTICIAS_COLETAR;
   delete process.env.DATAJUD_API_KEY;
@@ -321,6 +322,12 @@ test('lista: cronológica, com filtros, cursor que fixa o instante e contagem do
   ];
   assert.equal(sel.listar(grupo, { agora: AGORA }).itens[0].principal.veiculo, 'stj');
   assert.equal(sel.listar(grupo, { agora: AGORA, fonte: 'conjur' }).itens[0].principal.veiculo, 'conjur');
+  // o grupo fica na posição da matéria que aparece: a hora mostrada, o separador de dia e a ordem dizem a mesma coisa
+  const comIsolada = [...grupo, materia('camara', 'Comissão aprova projeto sobre guarda compartilhada', 5.5)];
+  const ordem = (r) => r.itens.map((x) => `${x.principal.veiculo}@${(AGORA.getTime() - x.em) / HORA}`);
+  assert.deepEqual(ordem(sel.listar(comIsolada, { agora: AGORA })), ['camara@5.5', 'stj@6']);
+  assert.deepEqual(ordem(sel.listar(comIsolada, { agora: AGORA, fonte: 'conjur' })), ['conjur@5']);
+  for (const x of sel.listar(comIsolada, { agora: AGORA }).itens) assert.equal(x.em, x.principal.publicadoEm.getTime());
 });
 
 // ---------- rotas ----------
@@ -484,7 +491,9 @@ test('estado da coleta: canal atrasado deixa a resposta "parcial" e é nomeado; 
   // todos parados
   await banco().query(`UPDATE noticias_canais SET verificado_em = now() - interval '2 hours'`);
   r = await ANA('GET', '/api/noticias/destaques');
-  assert.deepEqual([r.corpo.estado, r.corpo.verificado_em, r.corpo.fontes_atrasadas.length], ['atrasado', null, 3]);
+  assert.deepEqual([r.corpo.estado, r.corpo.fontes_atrasadas.length], ['atrasado', 3]);
+  const haHoras = (Date.now() - new Date(r.corpo.verificado_em).getTime()) / HORA;
+  assert.ok(haHoras > 1.9 && haHoras < 2.1, 'com tudo parado, vale a hora real da última conferência');
   assert.ok(r.corpo.itens.length > 0);
   await banco().query('UPDATE noticias_canais SET verificado_em = now(), falhas = 0, erro = NULL');
 });
@@ -538,4 +547,35 @@ test('fonte desligada: os links dela saem de todas as respostas, inclusive de de
     process.env.NOTICIAS_CANAIS = antes;
   }
   assert.ok(todosOsLinks((await ANA('GET', '/api/noticias')).corpo).some((u) => u.startsWith('https://conjur.com.br/')), 'religada, volta');
+});
+
+test('piloto: NOTICIAS_PAINEL liga o bloco para todos, para alguns escritórios ou para ninguém, sem mexer na coleta', async () => {
+  assert.equal(canais.noticiasNoPainel(7, {}), false, 'sem a variável, ninguém vê');
+  assert.equal(canais.noticiasNoPainel(7, { NOTICIAS_PAINEL: '' }), false);
+  assert.equal(canais.noticiasNoPainel(7, { NOTICIAS_PAINEL: 'todos' }), true);
+  assert.equal(canais.noticiasNoPainel(7, { NOTICIAS_PAINEL: '3, 7' }), true);
+  assert.equal(canais.noticiasNoPainel(17, { NOTICIAS_PAINEL: '3, 7' }), false, '17 não é 7');
+  assert.equal(canais.noticiasNoPainel(2, { NOTICIAS_PAINEL: '1' }), false, '"1" é a conta 1, não "ligado para todos"');
+
+  const contaAna = (await ANA('GET', '/api/eu')).corpo.conta.id;
+  assert.equal((await ANA('GET', '/api/eu')).corpo.recursos.noticias, true);
+  const antes = process.env.NOTICIAS_PAINEL;
+  try {
+    // só o escritório da Ana está no piloto
+    process.env.NOTICIAS_PAINEL = String(contaAna);
+    assert.equal((await ANA('GET', '/api/eu')).corpo.recursos.noticias, true);
+    assert.equal((await BRUNO('GET', '/api/noticias/destaques')).status, 200, 'o piloto é do escritório inteiro');
+    assert.equal((await OUTRA('GET', '/api/eu')).corpo.recursos.noticias, false);
+    assert.equal((await OUTRA('GET', '/api/noticias/destaques')).status, 403);
+    assert.equal((await OUTRA('GET', '/api/noticias')).status, 403);
+    // bloco desligado: o painel recebe o aviso em /api/eu e para de chamar; a rota recusa quem insistir
+    process.env.NOTICIAS_PAINEL = '';
+    assert.equal((await ANA('GET', '/api/eu')).corpo.recursos.noticias, false);
+    assert.equal((await ANA('GET', '/api/noticias/destaques')).status, 403);
+    // desligar o bloco não apaga nem pausa nada: o catálogo continua lá
+    assert.ok((await banco().query(`SELECT count(*)::int AS n FROM noticias_artigos WHERE situacao = 'publicado'`)).rows[0].n > 0);
+  } finally {
+    process.env.NOTICIAS_PAINEL = antes;
+  }
+  assert.equal((await OUTRA('GET', '/api/noticias/destaques')).status, 200);
 });

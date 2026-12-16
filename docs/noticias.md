@@ -1,8 +1,8 @@
 # Notícias jurídicas
 
 Manchetes do Direito, coletadas pelo RSS dos veículos, para o advogado ver no painel o que saiu de relevante e abrir a
-matéria no site de origem. Este documento cobre a **etapa 1 (coleta e catálogo)** e a **etapa 2 (seleção e rotas)**.
-O bloco na Área de trabalho vem na etapa seguinte: por enquanto as rotas existem, mas o painel ainda não as chama.
+matéria no site de origem. Este documento cobre as três etapas: **coleta e catálogo**, **seleção e rotas** e o
+**bloco na Área de trabalho**, que entra por uma chave de piloto.
 
 ## O que é guardado
 
@@ -28,6 +28,26 @@ por canal). Para pausar a coleta, tire a variável e reinicie: o que já foi col
 
 `NOTICIAS_CANAIS` recebe os ids separados por vírgula e vale como lista exata: é como se liga um canal que depende de
 autorização e como se desliga um dos canais de padrão.
+
+### Mostrar no painel (piloto)
+
+Coletar não mostra nada a ninguém. O bloco só aparece para os escritórios que a chave `NOTICIAS_PAINEL` nomeia:
+
+```sh
+NOTICIAS_PAINEL=            # vazio: ninguém vê o bloco (padrão)
+NOTICIAS_PAINEL=12,40       # só os escritórios de id 12 e 40 (piloto)
+NOTICIAS_PAINEL=todos       # todos os escritórios da instalação
+```
+
+O id é o da conta do escritório. `1` quer dizer "o escritório 1", não "ligado". A chave vale na reinicialização da API.
+
+São três controles independentes, e nenhum mexe no outro:
+
+| Para | Faça |
+|---|---|
+| Esconder o bloco | Tire o escritório de `NOTICIAS_PAINEL` (ou esvazie). O painel deixa de chamar as rotas, que passam a responder 403. A coleta continua. |
+| Pausar a coleta | Tire `NOTICIAS_COLETAR`. O bloco segue mostrando o que já existe, com o aviso de atualização atrasada. |
+| Remover uma fonte | Tire o canal de `NOTICIAS_CANAIS`. Os links dela somem de todas as respostas. Para uma matéria só, `npm run noticias -- --retirar`. |
 
 ## Comando
 
@@ -83,6 +103,10 @@ Qualquer cargo lê. A resposta é igual para todo mundo: não há nada pessoal n
   em `novas`. Cursor de outra combinação de filtros dá 400.
 - **`portais`:** veículos do cadastro que a instalação não integra, só com o endereço da página inicial.
 - **"Link já aberto"** não passa pelo servidor: fica no navegador de cada pessoa.
+- **Piloto:** escritório fora de `NOTICIAS_PAINEL` recebe 403 nas duas rotas. `GET /api/eu` informa
+  `recursos.noticias`, e é por ele que o painel decide se desenha o bloco.
+- **Ordem da lista:** cada grupo fica na posição da matéria que aparece nele (a do órgão responsável, ou a do veículo
+  escolhido no filtro de fonte). A hora mostrada, o separador de dia e a ordem dizem a mesma coisa.
 
 As rotas leem o catálogo classificado em memória e conferem a cada pedido se o banco mudou. Por isso uma retirada
 (`--retirar`) some já na resposta seguinte, mesmo feita por outro processo. Canal fora de `NOTICIAS_CANAIS` tem os
@@ -128,6 +152,28 @@ mesmo resultado, mesma negação, mesmos números e títulos parecidos (Jaccard 
 "Nega" e "concede" nunca se juntam, nem "vai julgar" e "fixou tese". Representa o grupo a notícia do órgão responsável
 pelo ato; sem ela, a mais recente. Nos títulos reais de 16/12/2026 a regra quase não dispara: só um título em 177
 trazia identificador público. É o esperado: um grupo errado esconde uma notícia, dois itens parecidos não.
+
+## No painel
+
+O bloco "Notícias jurídicas" fica na Área de trabalho, depois de "Agora no escritório" e antes de "Novidades do
+OpenJus" (`painel/src/components/NoticiasJuridicas.tsx`). Em tela estreita, as prioridades e as notícias sobem para
+antes do catálogo de telas, e o celular mostra duas manchetes. "Ver todas as notícias" abre a lista dos últimos sete
+dias num painel lateral, em tela cheia no celular (`NoticiasLista.tsx`).
+
+- **Carrega sozinho.** Atalhos, prazos, conversas e agenda não esperam pelas notícias, nem dependem delas.
+- **Não consulta em segundo plano.** Busca ao abrir a Área de trabalho e, depois, só quando a pessoa volta para a aba
+  passados 15 minutos ou na virada do dia. Com a aba escondida, nada é chamado.
+- **Se a API falhar**, mostra o que já tinha chegado nesta sessão, com a hora real da última conferência e o aviso.
+  Sem nada guardado, mostra "Não foi possível carregar as notícias" e "Tentar novamente".
+- **Poucas notícias hoje:** as vagas que sobram vêm sob "Dias anteriores", com a data. Nenhuma: "Sem destaques recentes."
+- **Lista:** filtros de área e fonte combináveis, 20 por vez em "Mostrar mais". O que é publicado durante a leitura não
+  empurra a lista: aparece o botão "Ver novas notícias". Fechar e reabrir mantém filtros, páginas e rolagem.
+- **"Link já aberto"** fica no `localStorage` do navegador (`oj-noticias-abertas:<conta>:<usuário>`, até 400 marcas,
+  35 dias). Não vai para o servidor, não acompanha a pessoa em outro aparelho e clique não comprova leitura.
+- **Datas** aparecem no fuso do escritório, que é o que as rotas usam por padrão.
+
+**Ainda não é medido.** O painel não registra uso do bloco: não há contagem de cliques, de aberturas da lista nem de
+"dias ativos". Para avaliar o piloto com números, isso precisa ser decidido e construído à parte.
 
 ## Canais homologados em 16/12/2026
 

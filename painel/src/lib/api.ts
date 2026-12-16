@@ -29,6 +29,8 @@ export interface SessaoRito {
   };
   /** cargo da pessoa (Recepcionista, Estagiário...): o painel esconde telas; a API confere de novo */
   cargo?: { id: number; nome: string; cor: string; nivel: number; permissoes: PermissoesCargo } | null;
+  /** recursos ligados por configuração da instalação (ex.: piloto das notícias jurídicas) */
+  recursos?: { noticias?: boolean };
 }
 
 export type AcaoCargo = 'ver' | 'criar' | 'editar' | 'apagar';
