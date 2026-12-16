@@ -24,11 +24,13 @@ const BRASILIA = 'America/Sao_Paulo';
 
 const numeroNo = (texto, regex) => (String(texto || '').match(regex) || [])[1] || null;
 
+// orgao: o veículo é o canal oficial deste órgão (a notícia dele sobre um ato próprio é a fonte primária do ato).
+// site: página inicial, para o atalho "Consultar portais" enquanto o veículo não está integrado.
 export const VEICULOS = {
-  stj: { nome: 'STJ' },
-  camara: { nome: 'Agência Câmara' },
-  migalhas: { nome: 'Migalhas' },
-  conjur: { nome: 'ConJur' },
+  stj: { nome: 'STJ', orgao: 'stj', site: 'https://www.stj.jus.br/' },
+  camara: { nome: 'Agência Câmara', orgao: 'camara', site: 'https://www.camara.leg.br/noticias' },
+  migalhas: { nome: 'Migalhas', site: 'https://www.migalhas.com.br/' },
+  conjur: { nome: 'ConJur', site: 'https://www.conjur.com.br/' },
 };
 
 export const CANAIS = [

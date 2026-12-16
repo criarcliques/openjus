@@ -116,6 +116,7 @@ const REGRAS = [
   [/^\/api\/site(\/|$)/, 'configuracoes'], // site do escritório (a escrita é só do responsável)
   [/^\/api\/(equipe|equipes)$/, null, ['GET']], // nomes da equipe para escolher responsável
   [/^\/api\/ajustes$/, null, ['GET']], // fuso e preferências do escritório
+  [/^\/api\/noticias(\/destaques)?$/, null, ['GET']], // manchetes públicas, iguais para todos: qualquer cargo lê
   [/^\/api\/radar(\/|$)/, 'radar'],
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],

@@ -15,7 +15,7 @@
 //
 // As tabelas são globais (migração 079). Só este módulo escreve nelas.
 import crypto from 'node:crypto';
-import { banco, foraDoContexto } from '../db.js';
+import { banco, foraDoContexto, query } from '../db.js';
 import { CANAIS, RETENCAO_DIAS, canaisLigados, retencaoDoVeiculo } from './canais.js';
 import { buscarCanal, decodificar, ErroRede } from './rede.js';
 import { lerFeed, ErroFeed } from './feed.js';
@@ -277,7 +277,8 @@ export async function reativarCanal(id) {
  * suspenso). Canal sem novidade NÃO é canal atrasado: o que conta é a consulta ter dado certo.
  */
 export async function situacaoDosCanais({ ligados = canaisLigados(), agora = new Date() } = {}) {
-  const { rows } = await banco().query(`SELECT c.*, (SELECT count(*)::int FROM noticias_origens o JOIN noticias_artigos a ON a.id = o.artigo_id
+  // query (e não banco().query): dentro de uma rota, usa a conexão do pedido em vez de pegar outra do pool
+  const { rows } = await query(`SELECT c.*, (SELECT count(*)::int FROM noticias_origens o JOIN noticias_artigos a ON a.id = o.artigo_id
       WHERE o.canal_id = c.id AND a.situacao = 'publicado') AS artigos FROM noticias_canais c`);
   const doBanco = new Map(rows.map((r) => [r.id, r]));
   const idsLigados = new Set(ligados.map((c) => c.id));
