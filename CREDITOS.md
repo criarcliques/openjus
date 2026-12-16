@@ -54,6 +54,7 @@ O OpenJus é um fork do Rito. O que ele incorpora além do que está acima:
 | Modelo de português do Tesseract (`@tesseract.js-data/por`) | https://github.com/tesseract-ocr/tessdata_best | Apache-2.0 | modelo de linguagem do OCR, servido em `/ocr` |
 | @cantoo/pdf-lib | https://github.com/cantoo-scribe/pdf-lib | MIT | Ferramentas de PDF no navegador: juntar, dividir, comprimir, capa e senha AES-256 (`painel/src/lib/pdf/motor.ts`). É a pdf-lib com suporte a PDF protegido |
 | API de séries temporais do Banco Central (SGS) | https://dadosabertos.bcb.gov.br | dados abertos, sem chave | índices dos cálculos: Selic, IPCA, INPC, IPCA-E, IGP-M, TR e taxa legal (`api/src/indices.js`) |
+| RSS de notícias do STJ e da Agência Câmara | https://www.stj.jus.br · https://www.camara.leg.br/noticias | canais RSS públicos dos portais oficiais, sem chave; termos de uso dos portais ainda por revisar (ver [docs/noticias.md](docs/noticias.md)) | manchetes jurídicas: só título, data e link, com a matéria aberta no site de origem (`api/src/noticias/`) |
 
 ### Ilustrações e ícones (v2)
 
