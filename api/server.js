@@ -84,6 +84,7 @@ import { rotasCalculos } from './src/calculos.js';
 import { rotasPdf } from './src/pdf-tipos.js';
 import { rotasDoc } from './src/rotas-doc.js';
 import { iniciarIndices } from './src/indices.js';
+import { iniciarNoticias } from './src/noticias/coleta.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ORIGENS = new Set(String(process.env.CORS_ORIGENS || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -467,6 +468,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   retomarVarreduras().catch((e) => console.error('Raio-X:', e.message)); // OpenJus: varredura interrompida recomeça
   iniciarBomDia(); // OpenJus: resumo do dia no WhatsApp de cada pessoa
   iniciarIndices(); // OpenJus: índices do Banco Central para os cálculos (Selic, IPCA, taxa legal...)
+  iniciarNoticias(); // OpenJus: manchetes jurídicas pelo RSS dos veículos (só com NOTICIAS_COLETAR=1)
   iniciarAutomacao(); // OpenJus: publicação nova vira prazo e tarefa (fila em segundo plano)
   iniciarRotinaDjen();
   iniciarWhatsapp(receber).catch((e) => console.error('WhatsApp:', e.message));

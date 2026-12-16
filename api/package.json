@@ -17,6 +17,7 @@
     "test": "node --test --test-concurrency=1 \"testes/*.test.js\"",
     "banco-local": "node scripts/banco-local.js",
     "legislacao": "node --env-file-if-exists=.env scripts/baixar-legislacao.js",
+    "noticias": "node --env-file-if-exists=.env scripts/coletar-noticias.js",
     "segredos:trocar": "node --env-file-if-exists=.env scripts/trocar-chave-segredos.js",
     "whisper": "node --env-file-if-exists=.env scripts/baixar-whisper.js"
   },
