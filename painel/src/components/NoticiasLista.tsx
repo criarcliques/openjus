@@ -8,6 +8,7 @@ import { RefreshCw, X } from 'lucide-react';
 import { ErroApi } from '../lib/api';
 import { noticiasApi, type FiltrosNoticias, type GrupoNoticia, type ListaNoticias } from '../lib/api-noticias';
 import { etiquetaDoTipo, horaNoFuso, rotuloDoDia } from '../lib/noticias';
+import { medicaoAtiva, registrarUso } from '../lib/uso';
 import { LinkDaMateria } from './NoticiasJuridicas';
 
 const POR_VEZ = 20;
@@ -148,7 +149,10 @@ export function NoticiasLista({ aberta, onFechar, abertos, onAbrirLink, dono }: 
 
   if (!aberta) return null;
 
-  const mudarFiltros = (novo: FiltrosNoticias) => { setFiltros(novo); void carregarInicio(novo); };
+  const mudarFiltros = (novo: FiltrosNoticias) => {
+    if (novo.area || novo.fonte) registrarUso('nt_filtro'); // conta que filtrou; qual filtro, não
+    setFiltros(novo); void carregarInicio(novo);
+  };
   const comFiltro = !!(filtros.area || filtros.fonte);
   const fuso = resposta?.fuso || 'America/Sao_Paulo';
   const hoje = resposta?.data_local || '';
@@ -280,6 +284,12 @@ export function NoticiasLista({ aberta, onFechar, abertos, onAbrirLink, dono }: 
                   <> <span className="oj-nl-atraso">Sem conferência recente: {resposta.fontes_atrasadas.map((f) => f.nome).join(', ')}.</span></>
                 )}
               </p>
+              {medicaoAtiva() && (
+                <p>
+                  <strong>Medição do piloto:</strong> para saber se este bloco é útil, o OpenJus conta, por dia, se você o viu e
+                  quantas matérias abriu. Não registra quais matérias, nem os filtros que você escolheu.
+                </p>
+              )}
               {resposta.portais.length > 0 && (
                 <p className="oj-nl-portais">
                   <strong>Consultar portais:</strong>

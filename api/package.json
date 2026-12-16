@@ -18,6 +18,7 @@
     "banco-local": "node scripts/banco-local.js",
     "legislacao": "node --env-file-if-exists=.env scripts/baixar-legislacao.js",
     "noticias": "node --env-file-if-exists=.env scripts/coletar-noticias.js",
+    "uso": "node --env-file-if-exists=.env scripts/relatorio-uso.js",
     "segredos:trocar": "node --env-file-if-exists=.env scripts/trocar-chave-segredos.js",
     "whisper": "node --env-file-if-exists=.env scripts/baixar-whisper.js"
   },

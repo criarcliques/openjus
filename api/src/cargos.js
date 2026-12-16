@@ -117,6 +117,7 @@ const REGRAS = [
   [/^\/api\/(equipe|equipes)$/, null, ['GET']], // nomes da equipe para escolher responsável
   [/^\/api\/ajustes$/, null, ['GET']], // fuso e preferências do escritório
   [/^\/api\/noticias(\/destaques)?$/, null, ['GET']], // manchetes públicas, iguais para todos: qualquer cargo lê
+  [/^\/api\/uso$/, null, ['POST']], // medição de uso do piloto (src/uso.js): contadores da própria pessoa, sem dado do escritório
   [/^\/api\/radar(\/|$)/, 'radar'],
   // OpenJus
   [/^\/api\/kanban$/, 'agenda'],

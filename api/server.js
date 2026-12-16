@@ -86,6 +86,7 @@ import { rotasDoc } from './src/rotas-doc.js';
 import { iniciarIndices } from './src/indices.js';
 import { iniciarNoticias } from './src/noticias/coleta.js';
 import { rotasNoticias } from './src/noticias/rotas.js';
+import { rotasUso } from './src/uso.js';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ORIGENS = new Set(String(process.env.CORS_ORIGENS || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -106,7 +107,7 @@ function enviarHud(res, arquivo = 'index.html') {
   fs.createReadStream(path.join(PASTA, 'hud', arquivo)).on('error', () => res.destroy()).pipe(res);
 }
 
-const ROTAS_LOGADO = [rotasSugestoes, rotasPrevidenciario, rotasCalculos, rotasPdf, rotasDoc, rotasGerador, rotasIa, rotasWorkflows, rotasEtiquetas, rotasAtividades, rotasAgendaIcs, rotasNotas, rotasAssistenteProcesso, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasNoticias, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
+const ROTAS_LOGADO = [rotasSugestoes, rotasPrevidenciario, rotasCalculos, rotasPdf, rotasDoc, rotasGerador, rotasIa, rotasWorkflows, rotasEtiquetas, rotasAtividades, rotasAgendaIcs, rotasNotas, rotasAssistenteProcesso, rotasRaioX, rotasBomDia, rotasFunil, rotasImportador, rotasCreditoJudicial, rotasPrevisaoCaixa, rotasKanban, rotasLinkProcesso, rotasAutomacao, rotasAssinaturas, rotasCofre, rotasCargos, rotasNumeros, rotasChat, rotasCronograma, rotasNotificacoes, rotasSite, rotasCerebro, rotasAutos, rotasAcervo, rotasPeticoes, rotasMeta, rotasConta, rotasIntegracoes, rotasRadar, rotasJurimetria, rotasRelatorios, rotasIntimacoes, rotasSecretaria, rotasConexoes, rotasTriagem, rotasTranscricao, rotasAtendimentoWhatsapp, rotasWhatsapp, rotasConsultas, rotasWebhooks, rotasMni, rotasColetor, rotasHonorarios, rotasDocumentos, rotasAuditoria, rotasLgpd, rotasCasos, rotasCobranca, rotasApontamentos, rotasDespesas, rotasCatalogos, rotasFaturas, rotasPecas, rotasLegislacao, rotasNoticias, rotasUso, rotasEquipes, rotasProcessos, rotasEscritorio, rotasAjustes];
 
 const LIMITE_UPLOAD_JSON = 8 * 1024 * 1024;
 // petição com anexos: até 15 MB de PDF (≈ 20 MB em base64), ver src/rotas-peticoes.js
@@ -371,7 +372,8 @@ export async function tratar(req, res) {
       }, ctxProcessos); // a RLS esconde os processos (e da secretaria, o conteúdo jurídico) que a pessoa não pode ver
     } finally {
       // invalida mesmo se a escrita falhar no meio (comConta não abre transação global)
-      if (ehEscrita) invalidarConta(u.conta_id);
+      // a medição de uso não muda nenhum dado do escritório: não derruba o cache das telas
+      if (ehEscrita && caminho !== '/api/uso') invalidarConta(u.conta_id);
     }
     if (!resposta) return enviar(res, 404, { erro: 'Rota não encontrada.' });
     // a rota deixou trabalho demorado para depois (src/http.js, depoisDaConexao): roda agora, com a conexão já devolvida

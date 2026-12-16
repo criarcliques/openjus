@@ -8,6 +8,7 @@ import { ArrowRight, ChevronDown, ExternalLink, RefreshCw } from 'lucide-react';
 import type { SessaoRito } from '../lib/api';
 import { noticiasApi, type DestaquesNoticias, type GrupoNoticia, type MateriaNoticia } from '../lib/api-noticias';
 import { assuntoDe, destaquesLembrados, diaNoFuso, donoDasNoticias, horaNoFuso, lembrarDestaques, linksAbertos, marcarAberto } from '../lib/noticias';
+import { blocoVisivel, registrarUso } from '../lib/uso';
 import { NoticiasLista } from './NoticiasLista';
 
 const QUINZE_MINUTOS = 15 * 60 * 1000;
@@ -52,7 +53,7 @@ function Manchete({ g, fuso, comData, aberto, abertos, onAbrir, escondidaNoCelul
       <LinkDaMateria materia={g} aberto={aberto} onAbrir={onAbrir} className="oj-nt-titulo" />
       {n > 0 && (
         <>
-          <button type="button" className="oj-nt-mais" aria-expanded={outras} aria-controls={idOutras} onClick={() => setOutras((v) => !v)}>
+          <button type="button" className="oj-nt-mais" aria-expanded={outras} aria-controls={idOutras} onClick={() => { if (!outras) registrarUso('nt_cobertura'); setOutras((v) => !v); }}>
             Mais {n} {n === 1 ? 'fonte' : 'fontes'}
             <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" data-virado={outras} />
           </button>
@@ -92,6 +93,7 @@ export function NoticiasJuridicas({ sessao }: { sessao: SessaoRito }) {
   const buscadoEm = useRef(0);
   const diaDaBusca = useRef('');
   const botaoLista = useRef<HTMLButtonElement>(null);
+  const secaoRef = useRef<HTMLElement>(null);
 
   const carregar = useCallback(async () => {
     pedido.current?.abort();
@@ -143,10 +145,20 @@ export function NoticiasJuridicas({ sessao }: { sessao: SessaoRito }) {
     return () => document.removeEventListener('visibilitychange', aoVoltar);
   }, [carregar]);
 
-  const abrir = useCallback((id: string) => setAbertos((atuais) => marcarAberto(dono, id, atuais)), [dono]);
+  // a medição do piloto conta que uma fonte foi aberta; qual matéria, não sai daqui
+  const abrir = useCallback((id: string) => { registrarUso('nt_clique'); setAbertos((atuais) => marcarAberto(dono, id, atuais)); }, [dono]);
   const fecharLista = useCallback(() => { setLista(false); window.setTimeout(() => botaoLista.current?.focus(), 0); }, []);
 
   const itens = dados?.itens ?? [];
+  // "visto" só vale com manchetes na tela e pelo menos metade do bloco dentro da janela
+  const temManchetes = itens.length > 0;
+  useEffect(() => {
+    const el = secaoRef.current;
+    if (!temManchetes || !el || typeof IntersectionObserver === 'undefined') return undefined;
+    const obs = new IntersectionObserver(([e]) => blocoVisivel(e.isIntersecting && e.intersectionRatio >= 0.5), { threshold: [0, 0.5] });
+    obs.observe(el);
+    return () => { obs.disconnect(); blocoVisivel(false); };
+  }, [temManchetes]);
   const deHoje = itens.filter((g) => g.periodo !== 'anteriores');
   const anteriores = itens.filter((g) => g.periodo === 'anteriores');
 
@@ -163,7 +175,7 @@ export function NoticiasJuridicas({ sessao }: { sessao: SessaoRito }) {
   // a lista completa fica ao lado do bloco, não dentro: é um diálogo que cobre a tela, com as cores da própria página
   return (
     <>
-    <section className="oj-at-painel oj-nt" aria-labelledby="oj-nt-nome" aria-busy={carregando && !dados}>
+    <section ref={secaoRef} className="oj-at-painel oj-nt" aria-labelledby="oj-nt-nome" aria-busy={carregando && !dados}>
       <h2 id="oj-nt-nome">Notícias jurídicas</h2>
 
       {!dados && carregando && (
@@ -215,7 +227,7 @@ export function NoticiasJuridicas({ sessao }: { sessao: SessaoRito }) {
         </>
       )}
 
-      <button ref={botaoLista} type="button" className="oj-nt-todas" onClick={() => setLista(true)} aria-haspopup="dialog">
+      <button ref={botaoLista} type="button" className="oj-nt-todas" onClick={() => { registrarUso('nt_lista'); setLista(true); }} aria-haspopup="dialog">
         Ver todas as notícias
         <ArrowRight className="w-4 h-4" strokeWidth={1.8} aria-hidden="true" />
       </button>

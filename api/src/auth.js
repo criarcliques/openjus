@@ -10,6 +10,7 @@ import { banco, bancoAberto, query, linha, linhas, transacao } from './db.js';
 import { falha, texto, opcao, inteiro, verificarSetupTokenCadastro } from './http.js';
 import { emailConfigurado, enviarEmail } from './email.js';
 import { noticiasNoPainel } from './noticias/canais.js';
+import { usoMedido } from './uso.js';
 
 export const PAPEIS = {
   dono: { rotulo: 'Advogado(a) responsável', juridico: true, advogado: true, admin: true },
@@ -168,7 +169,7 @@ const publico = (u) => ({
   // cargo (src/cargos.js): o painel usa para esconder telas; a API confere de novo em cada requisição
   cargo: u.cargo ? { id: u.cargo.id, nome: u.cargo.nome, cor: u.cargo.cor, nivel: u.cargo.nivel, permissoes: u.cargo.permissoes } : null,
   // recursos ligados por configuração da instalação: o painel só mostra (e só chama) o que estiver ligado
-  recursos: { noticias: noticiasNoPainel(u.conta_id) },
+  recursos: { noticias: noticiasNoPainel(u.conta_id), medicao: usoMedido(u) },
 });
 
 const comPerfil = (p, extra) => ({ ...p, usuario: { ...p.usuario, telefone: extra?.telefone || null, foto: extra?.foto || null } });

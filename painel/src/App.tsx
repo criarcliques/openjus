@@ -17,6 +17,7 @@ import {
 import { authApi, radarApi, type Notificacao, type SessaoRito } from './lib/api';
 import { atendimentoWhatsappApi } from './lib/api-atendimento';
 import { formatarDataDiaMes, hojeIso } from './lib/format';
+import { iniciarMedicao, registrarSecao } from './lib/uso';
 import { TelaAuth } from './components/TelaAuth';
 import { Notificacoes } from './components/Notificacoes';
 import { Avatar } from './components/Avatar';
@@ -276,6 +277,10 @@ export function App() {
   // telas fixadas no topo do menu (até MAX_FIXOS), por pessoa
   const [fixos, setFixos] = useState<SecaoDestino[]>([]);
   const usuarioId = sessao?.usuario.id;
+  // medição de uso do piloto (lib/uso.ts): só envia se a API disser que está ligada para esta pessoa
+  const medir = !!sessao?.recursos?.medicao;
+  useEffect(() => { iniciarMedicao(sessao); }, [sessao, usuarioId, medir]);
+  useEffect(() => { if (usuarioId) registrarSecao(secao); }, [secao, usuarioId, medir]);
   useEffect(() => {
     setFixos(usuarioId ? (lerLista(chaveFixos(usuarioId)).filter((id) => MENU.some((m) => m.id === id)) as SecaoDestino[]) : []);
   }, [usuarioId]);

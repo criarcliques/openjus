@@ -41,7 +41,7 @@ NOTICIAS_PAINEL=todos       # todos os escritórios da instalação
 
 O id é o da conta do escritório. `1` quer dizer "o escritório 1", não "ligado". A chave vale na reinicialização da API.
 
-São três controles independentes, e nenhum mexe no outro:
+São três controles independentes, e nenhum mexe no outro (a medição do piloto é um quarto, em `docs/medicao.md`):
 
 | Para | Faça |
 |---|---|
@@ -172,8 +172,8 @@ dias num painel lateral, em tela cheia no celular (`NoticiasLista.tsx`).
   35 dias). Não vai para o servidor, não acompanha a pessoa em outro aparelho e clique não comprova leitura.
 - **Datas** aparecem no fuso do escritório, que é o que as rotas usam por padrão.
 
-**Ainda não é medido.** O painel não registra uso do bloco: não há contagem de cliques, de aberturas da lista nem de
-"dias ativos". Para avaliar o piloto com números, isso precisa ser decidido e construído à parte.
+**Medir o piloto** é um controle à parte, desligado por padrão: dias ativos por advogado e uso do bloco, sob
+pseudônimo e sem título nem link. Veja `docs/medicao.md`.
 
 ## Canais homologados em 16/12/2026
 
