@@ -5,7 +5,7 @@ dias? Usaram o bloco? O bloco atrasou o trabalho? Vem **desligada**, e só mede 
 
 ## O que é guardado
 
-Uma linha por pessoa e por dia em que ela usou o painel (tabela `uso_dias`, migração 080). A linha existir já é o dado
+Uma linha por pessoa e por dia em que ela usou o painel (tabela `uso_dias`, migração 081). A linha existir já é o dado
 principal: aquele foi um dia ativo. O resto são contadores do dia.
 
 | Campo | O que é |

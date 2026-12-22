@@ -1,4 +1,4 @@
-// Notícias jurídicas, etapa 1 (migração 079): coleta do RSS dos veículos para o catálogo global.
+// Notícias jurídicas, etapa 1 (migração 080): coleta do RSS dos veículos para o catálogo global.
 //   - só entram os campos do índice (título, link, data, identificador, categorias); corpo e HTML ficam de fora
 //   - repetir a coleta não duplica; duas execuções ao mesmo tempo não coletam o mesmo canal; reserva vencida não grava
 //   - correção de título e troca de endereço mantêm o mesmo artigo; a mesma matéria em dois canais é um artigo só

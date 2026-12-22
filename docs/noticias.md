@@ -10,7 +10,7 @@ Só o índice: título em texto simples, veículo, link, data de publicação, o
 há) e as categorias que o canal informa. Resumo, corpo, imagem, autor e HTML são descartados na leitura do RSS. A
 página da matéria nunca é baixada. Nada disso se relaciona com clientes, processos ou mensagens do escritório.
 
-As tabelas (`noticias_canais`, `noticias_artigos`, `noticias_origens`, migração 079) são globais: uma coleta serve a
+As tabelas (`noticias_canais`, `noticias_artigos`, `noticias_origens`, migração 080) são globais: uma coleta serve a
 todos os escritórios da instalação, e o painel só lê o banco. Abrir o painel nunca dispara consulta aos veículos.
 
 ## Ligar

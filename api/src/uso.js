@@ -4,7 +4,7 @@
 //   USO_MEDIR=1   liga a medição (o painel só envia, e a rota só grava, com isto)
 //   USO_CHAVE     segredo de 32+ caracteres que gera o pseudônimo de cada pessoa. Sem ele, nada é medido.
 //
-// O que é guardado: uma linha por pessoa e por dia (migração 080), com contadores. Nunca título, link, nome de tela,
+// O que é guardado: uma linha por pessoa e por dia (migração 081), com contadores. Nunca título, link, nome de tela,
 // id de usuário ou de escritório. Quem lê o banco sem a chave não chega a ninguém; quem tem a chave (o servidor) refaz o
 // pseudônimo de cada usuário para montar o relatório, que só sai agregado por grupo.
 import crypto from 'node:crypto';
@@ -16,7 +16,7 @@ import { noticiasNoPainel } from './noticias/canais.js';
 import { diaLocal } from './noticias/selecao.js';
 
 export const RETENCAO_DIAS = 180;
-const TETO = 999;          // cada contador para aqui (migração 080)
+const TETO = 999;          // cada contador para aqui (migração 081)
 const POR_PEDIDO = 40;     // eventos num envio só
 const CARGA_MAX_MS = 120000;
 const TRABALHO_MAX_MS = 1800000;

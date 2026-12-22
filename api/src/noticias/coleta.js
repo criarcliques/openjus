@@ -13,7 +13,7 @@
 //      um canal não afeta os outros. 401/403 suspende o canal até alguém revisar.
 // Nada é apagado só porque saiu do RSS: a matéria fica até vencer a retenção (30 dias, ou menos se combinado com a fonte).
 //
-// As tabelas são globais (migração 079). Só este módulo escreve nelas.
+// As tabelas são globais (migração 080). Só este módulo escreve nelas.
 import crypto from 'node:crypto';
 import { banco, foraDoContexto, query } from '../db.js';
 import { CANAIS, RETENCAO_DIAS, canaisLigados, retencaoDoVeiculo } from './canais.js';
